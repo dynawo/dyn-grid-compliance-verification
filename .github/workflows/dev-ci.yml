@@ -57,10 +57,10 @@ jobs:
       - name: Lint with Ruff
         run: |
           uv run --no-sync ruff --version
-          uv run --no-sync ruff check src tests --output-format=github
+          uv run --no-sync ruff check src tests tools --output-format=github
 
       - name: Check format with Ruff
-        run: uv run --no-sync ruff format --check src tests
+        run: uv run --no-sync ruff format --check src tests tools
 
       # pytest.ini puts src on the path for local runs; here the tests import the installed
       # package instead, and measure its coverage in the same run.
