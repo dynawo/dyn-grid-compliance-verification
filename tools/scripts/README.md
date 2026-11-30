@@ -12,6 +12,7 @@
 | `curves_common.sh` | What the four stages share: the anonymizer's settings, and how a curve directory is written. Sourced, not run. |
 | `example_inputs.py` | Writes the inputs of a curve directory — the producer declaration and the F16 one — from `example_inputs.ini`. |
 | `declared_tests.py` | Checks that a run covered every test the PCS and the examples declare. |
+| `overall_results.py` | Counts the overall result of every test in a log of `test_tool.sh`, for its summary. |
 | `fetch_example_curves.sh` | Puts the curves of the examples in a clone, from the asset of a release. The quick alternative to regenerating them. |
 | `models.sh` | The catalogue of Model examples, sourced by both of the above. Adding an example is one edit here. |
 | `extract_curves.sh` | Pulls the curves of a results tree into a flat directory. |
