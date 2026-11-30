@@ -87,15 +87,15 @@ The following checks must pass before merging:
 | Check | Tool | Command |
 |-------|------|---------|
 | Build | uv | `uv build --wheel` |
-| Linting | Ruff | `ruff check src tests` |
-| Formatting | Ruff | `ruff format --check src tests` |
+| Linting | Ruff | `ruff check src tests tools` |
+| Formatting | Ruff | `ruff format --check src tests tools` |
 | Tests | pytest | `pytest -o pythonpath=. --cov=dycov` |
 
 Run them locally, in the environment of the project, before pushing:
 
 ```bash
-dycov_venv/bin/ruff check src tests
-dycov_venv/bin/ruff format --check src tests
+dycov_venv/bin/ruff check src tests tools
+dycov_venv/bin/ruff format --check src tests tools
 dycov_venv/bin/python -m pytest -q
 ```
 
@@ -136,13 +136,13 @@ Key conventions:
 Run Ruff to check your changes before pushing:
 
 ```bash
-dycov_venv/bin/ruff check src tests
+dycov_venv/bin/ruff check src tests tools
 ```
 
 To auto-fix issues where possible:
 
 ```bash
-dycov_venv/bin/ruff check src tests --fix
+dycov_venv/bin/ruff check src tests tools --fix
 ```
 
 ---

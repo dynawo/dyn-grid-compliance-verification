@@ -246,9 +246,9 @@ environment activated. They are the checks CI runs on every pull request.
 `E`, `F`, `W` and `I`):
 
 ```bash
-ruff check src tests            # lint
-ruff format --check src tests   # formatting, as CI verifies it
-ruff format src tests           # formatting, applied
+ruff check src tests tools            # lint
+ruff format --check src tests tools   # formatting, as CI verifies it
+ruff format src tests tools           # formatting, applied
 ```
 
 ### 8.2 Tests
