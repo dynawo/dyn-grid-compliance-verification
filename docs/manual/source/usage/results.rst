@@ -90,8 +90,9 @@ Each OC folder contains the data generated for that specific test:
   ``[Conditions]`` section, the conditions of the test once its definitions
   are resolved, each under the name of the option of the PCS that defines it,
   among them the impedances of the grid and of the fault as the simulation
-  ran them. ``dycov anonymize`` reads it to rebuild the metadata of the
-  dictionaries it generates.
+  ran them, and the nominal voltage of the bus of the test, ``u_nom``, in kV.
+  ``dycov anonymize`` reads it to rebuild the metadata of the dictionaries it
+  generates.
 * **outputs/** — Dynawo's raw simulation outputs. See the
   `Dynawo documentation <https://dynawo.github.io/>`_ for details on the
   content of this folder.
