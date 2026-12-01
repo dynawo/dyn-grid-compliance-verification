@@ -69,8 +69,9 @@ Every simulated test now lists, next to the solver of its simulation, the condit
 once its definitions are resolved: the operating point, the short-circuit ratio or impedance and
 the impedances of the grid, the impedance of the fault, including the one the high-impedance or
 bolted fault search settled on, and the event and its step or the voltages of its dip or swell.
-The same values are recorded in the `[Conditions]` section of the `simulation_inputs.ini` of each
-test.
+Powers are given in MW and Mvar as well as in pu, and voltages in kV, on the nominal voltage of the
+bus of the test (#885). The same values are recorded in the `[Conditions]` section of the
+`simulation_inputs.ini` of each test.
 
 ### The revision of the DTR is set in the configuration
 

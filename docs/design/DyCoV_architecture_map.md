@@ -263,7 +263,8 @@ working_oc_dir/outputs/  logs/ (dynawo.log)  curves/ (curves.csv)  timeLine/  co
 `simulation_inputs.ini` (`files/simulation_files.SIMULATION_INPUTS_FILE`) is written next to the curves
 of each test after it runs, by `DynawoCurves.__record_simulation_inputs`: a `[Simulation]` section with the
 event, the initial operating point and the solver the run ended with, and a `[Conditions]` section with
-what `ModelSetup.conditions_ran_with` resolved (operating point at the bus, `SCR` or `Zcc` as
+what `ModelSetup.conditions_ran_with` resolved (operating point at the bus and its nominal voltage
+`u_nom`, in kV, which the report writes every voltage in kV with besides its pu, `SCR` or `Zcc` as
 `_get_line` took them, the setpoint step at the bus, the dip a HiZ search aims at or the step of the
 grid frequency, `TableFile.grid_events` and the `u_*` stages of a dip or swell table, and the line,
 switched-line and fault impedances the TSO PAR holds once the fault search wrote it,
