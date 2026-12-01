@@ -209,6 +209,9 @@ lacks the figure of the frequency of the converter that the RoCoF tests of the F
   of the columns of the producer's files (#864).
 - `--user-config`, `--debug` and `--diagnostic` go before the command or after it, where after it
   they stopped the run with "unrecognized arguments" (#854).
+- `anonymize` reads the dictionary of a test whose curves file has another name, as the workbook
+  writes it, where it declared the event of that test at t = 0: the anonymized curves declare the
+  event of each test, also when several tests share one file (#870).
 - The SCR jump no longer marks its envelopes as inconsistent when the variations of D and H fall
   on both sides of critical damping: each takes the response of its own regime, as in the RoCoF
   (#761).
