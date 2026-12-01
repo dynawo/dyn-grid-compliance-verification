@@ -76,6 +76,23 @@ def test_the_points_of_the_protection_tables_are_not_parameters_of_their_own(tem
     ]
 
 
+@pytest.mark.parametrize(
+    "name, bound, default",
+    [("TableQwpMaxPwpFiltCom", "QMax", "0.33"), ("TableQwpMinPwpFiltCom", "QMin", "-0.33")],
+)
+def test_a_reactive_limit_table_names_its_bound_and_the_default_dynawo_takes(
+    template, name, bound, default
+):
+    grid = template["Contrôle de parc"]
+    table = {table.name: table for table in _tables(template, "Contrôle de parc")}[name]
+    axis_row = table.first_row + 2
+
+    assert table.title.startswith(f"Tables {bound}(P)")
+    assert f"Dynawo prend {bound} = {default} pu" in table.title
+    assert W._cell(grid, axis_row, table.col + 2).startswith(f"{bound} (")
+    assert [ordinate for _, ordinate in table.points] == [None] * 3
+
+
 @pytest.fixture(scope="module")
 def descriptors() -> Path:
     dynawo_sh = _resolve_dynawo_sh()

@@ -57,6 +57,20 @@
     <!-- Base unit: Un_PDR^2 / SnZone3 -->
     <par type="DOUBLE" name="WPP_XwpDropPu" value="0"/>
     <par type="DOUBLE" name="WPP_tUqFilt" value="0.01"/>
+    <!-- Tables QMax(P). Limites maximales en r&#233;actif au PDR en fonction de P (version 2020 seulement). Laiss&#233;e vide, Dynawo prend QMax = 0.33 pu quel que soit P. -->
+    <par type="DOUBLE" name="WPP_TableQwpMaxPwpFiltCom11" value="0"/>
+    <par type="DOUBLE" name="WPP_TableQwpMaxPwpFiltCom12" value="0.33"/>
+    <par type="DOUBLE" name="WPP_TableQwpMaxPwpFiltCom21" value="0.5"/>
+    <par type="DOUBLE" name="WPP_TableQwpMaxPwpFiltCom22" value="0.33"/>
+    <par type="DOUBLE" name="WPP_TableQwpMaxPwpFiltCom31" value="1"/>
+    <par type="DOUBLE" name="WPP_TableQwpMaxPwpFiltCom32" value="0.33"/>
+    <!-- Tables QMin(P). Limites minimales en r&#233;actif au PDR en fonction de P (version 2020 seulement). Laiss&#233;e vide, Dynawo prend QMin = -0.33 pu quel que soit P. -->
+    <par type="DOUBLE" name="WPP_TableQwpMinPwpFiltCom11" value="0"/>
+    <par type="DOUBLE" name="WPP_TableQwpMinPwpFiltCom12" value="-0.33"/>
+    <par type="DOUBLE" name="WPP_TableQwpMinPwpFiltCom21" value="0.5"/>
+    <par type="DOUBLE" name="WPP_TableQwpMinPwpFiltCom22" value="-0.33"/>
+    <par type="DOUBLE" name="WPP_TableQwpMinPwpFiltCom31" value="1"/>
+    <par type="DOUBLE" name="WPP_TableQwpMinPwpFiltCom32" value="-0.33"/>
     <!-- MeasurementWP_2020 -->
     <!-- Base unit: omegaNom -->
     <par type="DOUBLE" name="WPP_DfMaxPu" value="1"/>

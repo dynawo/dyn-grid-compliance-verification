@@ -113,6 +113,13 @@ so their results do not change. Those tables bound the currents along with `IMax
 `IMaxDipPu`, the reactive one to 0.33 pu around the nominal voltage: a model built from an example
 now shows them, to be adapted with the current limits (#789).
 
+The IEC template states the reactive limits Dynawo gives the 2020 plant controller when its
+tables `TableQwpMaxPwpFiltCom` and `TableQwpMinPwpFiltCom` are left empty, 0.33 pu either way
+whatever the active power, and the second one is now labelled QMin, where it read QMax. The IEC
+2020 examples fill both tables in with those values, in their workbooks and PAR files, so their
+results do not change: a model built from an example now shows them, to be adapted with the
+reactive limits of the plant (#848).
+
 ### The workbooks carry the tests of every revision of the DTR
 
 The rows of the signal sheets are read as the tests of the revision of the DTR being validated,
