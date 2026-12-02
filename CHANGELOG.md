@@ -215,8 +215,8 @@ lacks the figure of the frequency of the converter that the RoCoF tests of the F
   event of each test, also when several tests share one file (#870).
 - Producer curves that declare their event at another instant than the reference curves are
   compared at the event they are aligned on, where the windows and the indicators of the test
-  stayed at the event of the producer curves: the curves were compared at the wrong instants,
-  and the test ended as invalid, often with a stack trace (#874).
+  stayed at the event of the producer curves: a small difference compared the curves at the
+  wrong instants, and a large one ended the test as invalid (#874).
 - The SCR jump no longer marks its envelopes as inconsistent when the variations of D and H fall
   on both sides of critical damping: each takes the response of its own regime, as in the RoCoF
   (#761).
