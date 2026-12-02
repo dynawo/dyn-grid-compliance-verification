@@ -319,6 +319,8 @@ lacks the figure of the frequency of the converter that the RoCoF tests of the F
   switch-off signals of a line, written `TRUE` or `True`, or a switch-off signal with spaces, ran
   as false in Dynawo while DyCoV took them as true, and chose a control mode, a voltage droop or a
   topology the simulation did not have. The log names any such value and its set (#837).
+- The appendix of the report draws the illustration of the step-response characteristics,
+  where it showed the placeholder of a missing figure (#891).
 
 ## 1.3.0 — 2026-10-29
 
