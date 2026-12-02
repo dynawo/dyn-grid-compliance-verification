@@ -11,6 +11,8 @@
 
 import logging
 import re
+import shutil
+import threading
 from pathlib import Path
 from unittest.mock import Mock, patch
 
@@ -789,9 +791,108 @@ def test_copy_latex_files_prefixes_the_templates_and_lets_the_source_replace_a_r
     target = tmp_path / "Latex"
     target.mkdir()
 
-    copy_latex_files(source, target, "Producer")
+    copy_latex_files([source], target, "Producer")
 
     assert (target / "Producer.report.Benchmark.OC.tex").read_text() == "template"
     assert (target / "commonz3.tex").read_text() == "common"
     assert (target / "TSO_logo.pdf").read_text() == "user logo"
     assert (target / "fig_placeholder.pdf").exists()
+
+
+def _latex_layers(tmp_path, content: dict) -> list:
+    layers = []
+    for name, files in content.items():
+        layer = tmp_path / name
+        layer.mkdir()
+        for file, text in files.items():
+            (layer / file).write_text(text)
+        layers.append(layer)
+    return layers
+
+
+def test_a_latex_file_of_a_later_layer_replaces_the_one_of_an_earlier_layer(tmp_path):
+    layers = _latex_layers(
+        tmp_path,
+        {
+            "tool": {"commonz1.tex": "tool", "circuit_z1_fault.tikz": "tool", "x.tex": "tool"},
+            "revision": {"circuit_z1_fault.tikz": "revision"},
+            "user": {"commonz1.tex": "user"},
+        },
+    )
+    target = tmp_path / "Latex"
+    target.mkdir()
+
+    copy_latex_files(layers, target, "Producer")
+
+    assert (target / "commonz1.tex").read_text() == "user"
+    assert (target / "circuit_z1_fault.tikz").read_text() == "revision"
+    assert (target / "Producer.x.tex").read_text() == "tool"
+
+
+def test_each_latex_file_is_written_aside_and_moved_into_place_once(tmp_path, monkeypatch):
+    """#849: a report never reads a file another one is writing, nor the file of a layer it is
+    about to replace."""
+    layers = _latex_layers(
+        tmp_path,
+        {"tool": {"commonz1.tex": "tool"}, "user": {"commonz1.tex": "user"}},
+    )
+    target = tmp_path / "Latex"
+    target.mkdir()
+    destinations = []
+    copy = shutil.copy
+
+    def recording_copy(source, destination):
+        destinations.append(Path(destination))
+        return copy(source, destination)
+
+    monkeypatch.setattr(shutil, "copy", recording_copy)
+
+    copy_latex_files(layers, target, "Producer")
+
+    names = sorted(path.name for path in target.iterdir())
+    assert names == ["TSO_logo.pdf", "commonz1.tex", "fig_placeholder.pdf"] + [
+        "step_response_characteristics.png"
+    ]
+    assert len(destinations) == len(names)
+    assert not {destination.name for destination in destinations} & set(names)
+    assert all(destination.parent == target for destination in destinations)
+
+
+def test_reports_copying_the_same_templates_at_once_never_show_a_partial_one(tmp_path):
+    """#849: the shared templates are read back while other reports copy them."""
+    user_text = "user " * 200_000
+    layers = _latex_layers(
+        tmp_path,
+        {
+            "tool": {"commonz1.tex": "tool " * 200_000},
+            "user": {"commonz1.tex": user_text},
+        },
+    )
+    target = tmp_path / "Latex"
+    target.mkdir()
+    shared = target / "commonz1.tex"
+    copying = threading.Event()
+    seen = set()
+
+    def read_while_copying():
+        while not copying.is_set():
+            if shared.exists():
+                seen.add(shared.read_text())
+
+    reader = threading.Thread(target=read_while_copying)
+    reader.start()
+    for _ in range(5):
+        writers = [
+            threading.Thread(target=copy_latex_files, args=(layers, target, f"Producer{n}"))
+            for n in range(4)
+        ]
+        for writer in writers:
+            writer.start()
+        for writer in writers:
+            writer.join()
+    copying.set()
+    reader.join()
+
+    assert seen <= {user_text}
+    assert shared.read_text() == user_text
+    assert not [path for path in target.iterdir() if path.name.startswith(".")]
