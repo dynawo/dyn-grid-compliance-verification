@@ -305,6 +305,11 @@ lacks the figure of the frequency of the converter that the RoCoF tests of the F
   out of reach into an invalid one (#823).
 - `dycov excel2inputs` keeps the curves already in the folder it writes to when the workbook names
   that same folder for them, where it stopped with a SameFileError (#838).
+- A file of your report templates that the pages of several PCS share, such as `commonz3.tex`,
+  replaces the packaged one in the whole report from the directory of any of those PCS: it
+  applied only when its PCS prepared its pages last, which changed from run to run. When the
+  directories of several PCS hold different copies of it, the report takes the one of the first
+  PCS by name, and the log says so (#892).
 - The lines the log writes once a test is over, while the report of its PCS is prepared, the
   next PCS is loaded or the summary of the run is written, no longer carry the label of that
   test (#825).
