@@ -220,24 +220,20 @@ def _copy_pcs_latex_files(
         f"{pcs.get_name()}: Tool LaTeX path:{latex_tool_path}"
     )
 
+    prefix_name = pcs_results["producer"].replace("_", "")
+    user_shared = manage_files.user_shared_latex_files(latex_user_path.parent)
     if latex_tool_path.exists():
-        manage_files.copy_latex_files(
-            latex_tool_path, working_path, pcs_results["producer"].replace("_", "")
-        )
+        manage_files.copy_latex_files(latex_tool_path, working_path, prefix_name, user_shared)
 
     latex_delta_path = manage_files.dtr_delta_path(latex_tool_path)
     if latex_delta_path is not None:
         dycov_logging.get_logger("Report").debug(
             f"{pcs.get_name()}: DTR delta LaTeX path:{latex_delta_path}"
         )
-        manage_files.copy_latex_files(
-            latex_delta_path, working_path, pcs_results["producer"].replace("_", "")
-        )
+        manage_files.copy_latex_files(latex_delta_path, working_path, prefix_name, user_shared)
 
     if latex_user_path.exists():
-        manage_files.copy_latex_files(
-            latex_user_path, working_path, pcs_results["producer"].replace("_", "")
-        )
+        manage_files.copy_latex_files(latex_user_path, working_path, prefix_name, user_shared)
 
     if not (latex_tool_path.exists() or latex_user_path.exists()):
         dycov_logging.get_logger("Report").error(f"{pcs.get_name()}: Latex Template do not exist")
@@ -835,6 +831,17 @@ def log_summary(sorted_summary: list, parameters: ValidationParameters) -> None:
     _summary_log(sorted_summary, _describe_run(parameters))
 
 
+def _warn_of_differing_user_shared_files(user_templates: Path) -> None:
+    for name, copies in manage_files.differing_user_shared_latex_files(user_templates).items():
+        taken, *others = copies
+        left_aside = "the copy" if len(others) == 1 else "the copies"
+        dycov_logging.get_logger("Report").warning(
+            f"Your report templates hold different copies of {name}, which the pages of several "
+            f"PCS share: the report takes the one of {taken.parent.name}, not {left_aside} of "
+            + ", ".join(copy.parent.name for copy in others)
+        )
+
+
 def create_pdf(
     sorted_summary: list,
     report_results: dict,
@@ -870,6 +877,9 @@ def create_pdf(
         return
 
     reports = _get_reports(sorted_summary, report_results, working_path)
+    _warn_of_differing_user_shared_files(
+        config.get_config_dir() / path_latex_files / parameters.get_producer().get_sim_type_str()
+    )
 
     run = _describe_run(parameters)
     summary_description = "".join(f"{line} \\\\" for line in run.lines())

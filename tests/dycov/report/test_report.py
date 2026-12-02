@@ -535,8 +535,11 @@ def test_no_report_of_a_pcs_defines_a_macro_its_copy_for_another_unit_would_defi
 
 
 class _LatexPcs:
+    def __init__(self, name: str = "PCS_RTE-I16z3"):
+        self._name = name
+
     def get_name(self):
-        return "PCS_RTE-I16z3"
+        return self._name
 
 
 class _LatexProducer:
@@ -600,6 +603,48 @@ def test_a_user_report_template_replaces_the_one_of_the_revision_of_the_dtr(
 
     assert (latex_dir / "Producer.report.GridVoltageDip.Qzero.tex").read_text() == (
         "USER TEMPLATE"
+    )
+
+
+@pytest.mark.parametrize(
+    "order", [("PCS_RTE-I16z3", "PCS_RTE-F16z3"), ("PCS_RTE-F16z3", "PCS_RTE-I16z3")]
+)
+def test_a_file_of_the_user_that_several_pcs_share_is_the_one_every_pcs_copies(
+    tmp_path, monkeypatch, set_user_option, order
+):
+    set_user_option("DTR", "current", "20240215")
+    config_dir = tmp_path / "config"
+    user_dir = config_dir / "templates" / "reports" / "model" / "PPM" / "PCS_RTE-F16z3"
+    user_dir.mkdir(parents=True)
+    (user_dir / "commonz3.tex").write_text("USER COMMON")
+    monkeypatch.setattr(type(report.config), "get_config_dir", lambda self: config_dir)
+    latex_dir = tmp_path / "Latex"
+    latex_dir.mkdir()
+
+    for name in order:
+        report._copy_pcs_latex_files(
+            {"pcs": _LatexPcs(name), "producer": "Producer"},
+            _LatexParameters(),
+            Path("templates/reports"),
+            latex_dir,
+        )
+
+        assert (latex_dir / "commonz3.tex").read_text() == "USER COMMON"
+
+
+def test_the_report_warns_of_a_shared_file_the_user_holds_in_different_copies(tmp_path, caplog):
+    for pcs, text in (("PCS_B", "B"), ("PCS_A", "A"), ("PCS_C", "A"), ("PCS_D", "D")):
+        (tmp_path / pcs).mkdir()
+        (tmp_path / pcs / "commonz3.tex").write_text(text)
+        (tmp_path / pcs / "circuit_GridV.tikz").write_text("same")
+
+    with caplog.at_level(logging.WARNING, logger="DyCoV"):
+        report._warn_of_differing_user_shared_files(tmp_path)
+
+    [warning] = [r.getMessage() for r in caplog.records if r.name == "DyCoV.Report"]
+    assert warning == (
+        "Your report templates hold different copies of commonz3.tex, which the pages of "
+        "several PCS share: the report takes the one of PCS_A, not the copies of PCS_B, PCS_D"
     )
 
 
