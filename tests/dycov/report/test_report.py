@@ -535,8 +535,11 @@ def test_no_report_of_a_pcs_defines_a_macro_its_copy_for_another_unit_would_defi
 
 
 class _LatexPcs:
+    def __init__(self, name: str = "PCS_RTE-I16z3"):
+        self._name = name
+
     def get_name(self):
-        return "PCS_RTE-I16z3"
+        return self._name
 
 
 class _LatexProducer:
@@ -627,6 +630,28 @@ def test_a_user_report_template_under_a_new_name_is_added_to_the_packaged_ones(
 
     assert (latex_dir / "Producer.report.GridVoltageSwell.QMaxBis.tex").exists()
     assert (latex_dir / "Producer.report.GridVoltageSwell.QMax.tex").exists()
+
+
+def test_the_report_templates_of_a_pcs_only_the_revision_of_the_dtr_has_are_copied(
+    tmp_path, monkeypatch
+):
+    delta = tmp_path / "delta"
+    delta.mkdir()
+    (delta / "report.NewTest.OC.tex").write_text("REVISION TEMPLATE")
+    monkeypatch.setattr(report.manage_files, "dtr_delta_path", lambda path: delta)
+    monkeypatch.setattr(type(report.config), "get_config_dir", lambda self: tmp_path / "config")
+    latex_dir = tmp_path / "Latex"
+    latex_dir.mkdir()
+
+    report._copy_pcs_latex_files(
+        {"pcs": _LatexPcs("PCS_RTE-OnlyInTheRevision"), "producer": "Producer"},
+        _LatexParameters(),
+        Path("templates/reports"),
+        latex_dir,
+    )
+
+    assert (latex_dir / "Producer.report.NewTest.OC.tex").read_text() == "REVISION TEMPLATE"
+    assert (latex_dir / "TSO_logo.pdf").exists()
 
 
 class _CircuitPcs:
