@@ -13,14 +13,14 @@ from pathlib import Path
 
 import pandas as pd
 import pytest
-from tests.dycov.curves.anonymizer.conftest import (
-    create_flat_csv_and_log,
-    create_nonflat_csv_and_log,
-)
 
 from dycov.curves.anonymizer import anonymize, pipeline
 from dycov.curves.anonymizer.pipeline import _anonymized_index
 from dycov.files import manage_files
+from tests.dycov.curves.anonymizer.conftest import (
+    create_flat_csv_and_log,
+    create_nonflat_csv_and_log,
+)
 
 
 def test_anonymize_creates_output_files(tmp_dirs):
