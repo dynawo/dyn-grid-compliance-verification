@@ -483,6 +483,15 @@ def test_get_txu_of_a_fault_that_leaves_the_voltage_above_is_zero_whatever_follo
     assert result == 0
 
 
+def test_get_txu_ends_the_fault_at_a_clearing_sampled_just_before_it():
+    """#874: a sample within the integrator tolerance before the clearing is the clearing's, as
+    the filter windows have it; an undershoot after it is no dip of the fault."""
+    time = [0.0, 1.0, 2.0, 3.0 - 1e-9, 4.0, 5.0]
+    curve = [1.0, 1.0, 1.0, 1.0, 0.5, 1.0]
+
+    assert common.get_txu(0.85, time, curve, 1.0, sim_t_event_clear=3.0) == 0
+
+
 def test_get_txu_finds_a_dip_reached_a_few_samples_into_the_fault():
     time = [0, 1, 2, 3, 4, 5, 6, 7]
     curve = [1.0, 1.0, 0.95, 0.9, 0.5, 0.6, 0.9, 1.0]
@@ -700,6 +709,16 @@ def test_get_AVR_x_against_a_null_target_uses_the_absolute_error():
 
     assert pass_check is True
     assert error_time == -1
+
+
+def test_get_AVR_x_checks_the_sample_the_filter_gives_to_the_event():
+    """#874: a sample within the integrator tolerance before the event is filtered with it."""
+    time = [0.0, 1.0, 2.0 - 1e-9, 3.0, 4.0]
+    curve = [1.0, 1.0, 2.0, 1.0, 1.0]
+
+    pass_check, _ = common.get_AVR_x(time, curve, [1.0] * 5, sim_t_event_end=2.0)
+
+    assert pass_check is False
 
 
 # ---------------------------------------------------------------------------
@@ -1070,6 +1089,21 @@ def test_the_response_step_of_a_step_is_its_change():
     assert common.get_response_step(time, [0.0, 0.0, 0.2, 0.16, 0.15], 1) == pytest.approx(0.15)
 
 
+def test_the_sample_the_filter_gives_to_an_event_starts_its_response():
+    """#874: a sample within the integrator tolerance before an event is filtered with it."""
+    time = [0.0, 0.5, 1.0 - 1e-9, 1.5, 2.0]
+
+    assert common.get_response_step(time, [0.0, 0.0, 1.0, 1.0, 1.0], 1.0) == pytest.approx(1.0)
+
+
+def test_the_value_before_an_event_is_read_before_the_sample_the_filter_gives_to_it():
+    assert common.value_before([0.0, 1.0 - 1e-9, 2.0], [5.0, 0.0, 0.0], 1.0) == 5.0
+
+
+def test_the_value_before_the_first_sample_is_the_first_value():
+    assert common.value_before([1.0, 2.0], [5.0, 0.0], 0.5) == 5.0
+
+
 def test_get_overshoot_tolerance_of_a_step_is_the_settling_band_of_the_step():
     result = common.get_overshoot_tolerance([0.0, 0.5, 2.0], setpoint_variation=0.1)
 
@@ -1137,6 +1171,18 @@ def test_get_value_error_measures_the_deviation_from_the_ideal_ramp():
     assert result == pytest.approx(0.1)
 
 
+def test_get_value_error_of_a_ramp_sampled_just_before_its_instants_is_zero():
+    """#874: each sample falls within the integrator tolerance before its instant."""
+    time = [t - 1e-9 for t in (0.0, 0.5, 1.0, 1.5, 2.0, 2.5)]
+    curve = [1.0, 1.0, 1.05, 1.10, 1.15, 1.20]
+
+    result = common.get_value_error(
+        time, curve, sim_t_event_start=2.5, event_duration=2.0, freq0=1.0, freq_peak=0.2
+    )
+
+    assert result == pytest.approx(0.0, abs=1e-9)
+
+
 def test_get_time_lag_of_an_evenly_sampled_ramp_is_zero():
     time = [0.0, 0.5, 1.0, 1.5, 2.0]
     curve = [1.0, 1.05, 1.10, 1.15, 1.20]
@@ -1144,6 +1190,16 @@ def test_get_time_lag_of_an_evenly_sampled_ramp_is_zero():
     result = common.get_time_lag(time, curve, sim_t_event_start=2.0, event_duration=2.0)
 
     assert result == pytest.approx(0.0)
+
+
+def test_get_time_lag_of_a_ramp_sampled_just_before_its_instants_is_their_offset():
+    """#874: each sample falls within the integrator tolerance before its instant."""
+    time = [t - 1e-9 for t in (0.0, 0.5, 1.0, 1.5, 2.0, 2.5)]
+    curve = [1.0, 1.0, 1.05, 1.10, 1.15, 1.20]
+
+    result = common.get_time_lag(time, curve, sim_t_event_start=2.5, event_duration=2.0)
+
+    assert result == pytest.approx(0.0, abs=1e-6)
 
 
 def test_get_time_lag_measures_the_sampling_deviation():
