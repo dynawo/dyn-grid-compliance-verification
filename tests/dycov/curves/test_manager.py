@@ -298,18 +298,26 @@ def test_a_moved_record_is_compared_as_the_record_itself(
     before it, where the reference has it on the event."""
     producer_event = 5.0 + producer_shift
     reference_event = 5.0 + reference_shift
+    (tmp_path / "moved").mkdir()
     cm = _processed(
-        tmp_path,
+        tmp_path / "moved",
         (producer_event, _record(producer_shift, producer_event)),
         (reference_event, _record(reference_shift, reference_event)),
     )
+    (tmp_path / "itself").mkdir()
+    itself = _processed(tmp_path / "itself", (5.0, _record(0.0, 5.0)), (5.0, _record(0.0, 5.0)))
 
     for window in ("before", "after"):
         calculated, reference = cm.get_curves_by_windows(window)
+        expected, _ = itself.get_curves_by_windows(window)
         assert calculated["time"].to_numpy() == pytest.approx(reference["time"].to_numpy())
-        assert calculated["BusPDR_BUS_Voltage"].to_numpy() == pytest.approx(
-            reference["BusPDR_BUS_Voltage"].to_numpy(), abs=1e-9
+        assert calculated["time"].to_numpy() == pytest.approx(
+            expected["time"].to_numpy() + reference_shift
         )
+        for curves in (calculated, reference):
+            assert curves["BusPDR_BUS_Voltage"].to_numpy() == pytest.approx(
+                expected["BusPDR_BUS_Voltage"].to_numpy(), abs=1e-9
+            )
 
 
 @pytest.mark.parametrize("time_base", [0.0, 3.3, 31.99])

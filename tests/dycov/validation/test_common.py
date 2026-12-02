@@ -1096,6 +1096,37 @@ def test_the_sample_the_filter_gives_to_an_event_starts_its_response():
     assert common.get_response_step(time, [0.0, 0.0, 1.0, 1.0, 1.0], 1.0) == pytest.approx(1.0)
 
 
+@pytest.mark.parametrize(
+    "measure, curve",
+    [
+        (
+            lambda time, curve: common.get_reached_time(0.9, time, curve, 2.0)[0],
+            [0.0, 0.0, 1.2, 0.9, 1.0, 1.0],
+        ),
+        (
+            lambda time, curve: common.get_response_time(0.05, time, curve, 2.0),
+            [0.0, 0.0, 1.0, 1.0, 1.0, 1.0],
+        ),
+        (
+            lambda time, curve: common.get_overshoot(time, curve, 2.0),
+            [0.0, 0.0, 1.2, 0.9, 1.0, 1.0],
+        ),
+        (
+            lambda time, curve: common.get_txu(0.85, time, curve, 2.0, sim_t_event_clear=4.0),
+            [1.0, 0.5, 1.0, 0.5, 1.0, 1.0],
+        ),
+    ],
+    ids=["reached_time", "response_time", "overshoot", "txu"],
+)
+def test_a_sample_just_before_the_event_measures_as_a_sample_on_it(measure, curve):
+    """#874: a sample within the integrator tolerance before the event is the event's, as the
+    filter windows have it. Each curve makes the measure depend on the side that sample falls."""
+    on_the_event = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0]
+    just_before = [0.0, 1.0, 2.0 - 1e-9, 3.0, 4.0, 5.0]
+
+    assert measure(just_before, curve) == pytest.approx(measure(on_the_event, curve), abs=1e-6)
+
+
 def test_the_value_before_an_event_is_read_before_the_sample_the_filter_gives_to_it():
     assert common.value_before([0.0, 1.0 - 1e-9, 2.0], [5.0, 0.0, 0.0], 1.0) == 5.0
 
