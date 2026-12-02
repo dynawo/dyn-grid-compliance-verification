@@ -638,11 +638,21 @@ def discard_curves_set_aside(pcs_working_dir: Path) -> None:
         path.unlink()
 
 
+def _latex_assets() -> list:
+    """The resources every report uses, each one the user's when the root of the user's report
+    templates holds a file of its name."""
+    user_root = config.get_config_dir() / config.get_value("Global", "latex_templates_path")
+    return [
+        user_root / asset.name if (user_root / asset.name).is_file() else asset
+        for asset in _LATEX_ASSETS
+    ]
+
+
 def copy_latex_files(source: Path, target: Path, prefix_name: str) -> None:
     """Copy LaTeX files and additional resources to target directory.
 
     The files of the source go last, so a file of the source with the name of a resource
-    replaces it.
+    replaces it, the user's one included.
 
     Parameters
     ----------
@@ -653,7 +663,7 @@ def copy_latex_files(source: Path, target: Path, prefix_name: str) -> None:
     prefix_name : str
         Prefix for LaTeX file names.
     """
-    for asset in _LATEX_ASSETS:
+    for asset in _latex_assets():
         copy_file(asset, target)
 
     tex_pattern = re.compile(r".*\.tex")

@@ -256,6 +256,19 @@ class TestDycovInitializer:
 
         assert declared.read_text() == "[PCS-Benchmarks]\nPCS_RTE-F16z3 = Recorded\n"
 
+    def test_configure_templates_keeps_the_logo_the_user_placed(
+        self, dycov_initializer, tool_path_fixture, mocker
+    ):
+        mocker.patch("dycov.files.manage_files.copy_directory")
+        reports = self.mock_config.get_config_dir.return_value / "templates" / "reports"
+        reports.mkdir(parents=True)
+        (reports / "TSO_logo.pdf").write_bytes(b"user logo")
+
+        dycov_initializer._configure_templates(tool_path_fixture)
+
+        assert (reports / "TSO_logo.pdf").read_bytes() == b"user logo"
+        assert (reports / "fig_placeholder.pdf").read_bytes() == b"PDF content"
+
     def test_a_template_that_cannot_be_copied_is_reported_with_its_traceback(
         self, dycov_initializer, tool_path_fixture, mocker
     ):

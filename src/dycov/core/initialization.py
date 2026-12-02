@@ -314,14 +314,17 @@ class DycovInitializer:
                 tool_path / "templates" / template / "README.md",
                 config_templates_dir / template,
             )
-        manage_files.copy_from_path(
-            tool_path / "templates" / "reports" / "TSO_logo.pdf",
-            config_templates_dir / "reports",
-        )
-        manage_files.copy_from_path(
-            tool_path / "templates" / "reports" / "fig_placeholder.pdf",
-            config_templates_dir / "reports",
-        )
+        self._copy_report_assets(tool_path, config_templates_dir / "reports")
+
+    def _copy_report_assets(self, tool_path: Path, target_dir: Path):
+        """The logo and the placeholder of a missing figure the user leaves at the root of the
+        report templates replace the shipped ones in every report, so the shipped ones go there
+        only to show where, when none is there."""
+        for asset in ("TSO_logo.pdf", "fig_placeholder.pdf"):
+            if not (target_dir / asset).exists():
+                manage_files.copy_from_path(
+                    tool_path / "templates" / "reports" / asset, target_dir
+                )
 
     def _copy_pcs_to_declare(self, tool_path: Path):
         """A PCS whose fiche fixes no test ships the template of the declaration file the
