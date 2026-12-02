@@ -303,6 +303,10 @@ lacks the figure of the frequency of the converter that the RoCoF tests of the F
 - The page of a test without reference curves no longer lists the curves missing from the record
   of the test before it in the same benchmark, which could also turn a test whose fault dip was
   out of reach into an invalid one (#823).
+- The logo and the placeholder of a missing figure placed at the root of `templates/reports` of
+  the configuration directory replace the packaged ones in every report, and so does the
+  illustration of the appendix: the report never read that folder, and every run put the
+  packaged logo and placeholder back over the user's (#893).
 - `dycov excel2inputs` keeps the curves already in the folder it writes to when the workbook names
   that same folder for them, where it stopped with a SameFileError (#838).
 - The lines the log writes once a test is over, while the report of its PCS is prepared, the

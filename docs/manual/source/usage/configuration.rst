@@ -264,6 +264,14 @@ to them. So does any other file of the report placed there, such as the logo
 that several PCS ship under the same name, such as ``commonz3.tex``, has to be
 placed in the directory of each of them.
 
+The root of ``templates/reports/`` holds the files every report uses, whatever
+PCS it runs: the logo ``TSO_logo.pdf``, the placeholder ``fig_placeholder.pdf``
+drawn for a figure that is missing, and the illustration of the appendix,
+``step_response_characteristics.png``. A copy placed there replaces the
+packaged one, and a file of the same name in the directory of a PCS replaces it
+in turn. The initialization leaves the packaged logo and placeholder there, to
+show where they go, and never copies them over yours.
+
 
 Modifying the Benchmarks of a PCS
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
