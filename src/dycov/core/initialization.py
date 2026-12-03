@@ -307,21 +307,12 @@ class DycovInitializer:
             self._copy_dummy_samples(tool_path, template)
         self._copy_pcs_to_declare(tool_path)
 
-        # Copy top-level READMEs and report-specific assets
         manage_files.copy_from_path(tool_path / "templates" / "README.md", config_templates_dir)
         for template in templates_to_configure:
             manage_files.copy_from_path(
                 tool_path / "templates" / template / "README.md",
                 config_templates_dir / template,
             )
-        manage_files.copy_from_path(
-            tool_path / "templates" / "reports" / "TSO_logo.pdf",
-            config_templates_dir / "reports",
-        )
-        manage_files.copy_from_path(
-            tool_path / "templates" / "reports" / "fig_placeholder.pdf",
-            config_templates_dir / "reports",
-        )
 
     def _copy_pcs_to_declare(self, tool_path: Path):
         """A PCS whose fiche fixes no test ships the template of the declaration file the
