@@ -32,6 +32,7 @@ _LATEX_ASSETS = [
     _PKG_ROOT / "templates/reports/TSO_logo.pdf",
     _PKG_ROOT / "templates/reports/fig_placeholder.pdf",
 ]
+_REPORT_FILE_SUFFIXES = (".tex", ".tikz", ".pdf", ".png", ".jpg", ".jpeg")
 CURVES_SET_ASIDE_FILE = "curves_set_aside.pkl"
 _CURVES_FOR_THE_REPORT = ("curves", "reference_curves")
 _CURVES_FOR_NO_ONE = ("curves_error",)
@@ -644,9 +645,15 @@ def _is_shared_latex_file(name: str) -> bool:
     return not re.match(r".*\.tex", name) or bool(re.match(r"common*", name))
 
 
+def _is_shared_report_file(file: Path) -> bool:
+    """A file the report reads, a LaTeX source or a figure, that the pages of several PCS share:
+    a Makefile, a README or a hidden file beside the templates is no part of the report."""
+    return file.suffix in _REPORT_FILE_SUFFIXES and _is_shared_latex_file(file.name)
+
+
 def _user_shared_copies(user_templates: Path) -> dict:
-    """Every copy of each shared file that the directories of the PCS of the user's report
-    templates hold, the copy of the first PCS by name first."""
+    """Every copy of each shared file of the report that the directories of the PCS of the
+    user's report templates hold, the copy of the first PCS by name first."""
     copies = {}
     if not user_templates.is_dir():
         return copies
@@ -657,7 +664,7 @@ def _user_shared_copies(user_templates: Path) -> dict:
     )
     for pcs_dir in pcs_dirs:
         for file in sorted(pcs_dir.iterdir()):
-            if file.is_file() and _is_shared_latex_file(file.name):
+            if file.is_file() and _is_shared_report_file(file):
                 copies.setdefault(file.name, []).append(file)
     return copies
 

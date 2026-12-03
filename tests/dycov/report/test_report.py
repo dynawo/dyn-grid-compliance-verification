@@ -648,6 +648,77 @@ def test_the_report_warns_of_a_shared_file_the_user_holds_in_different_copies(tm
     )
 
 
+def _user_shared_commonz3(tmp_path: Path, monkeypatch, copies: dict) -> Path:
+    config_dir = tmp_path / "config"
+    for pcs, text in copies.items():
+        user_dir = config_dir / "templates" / "reports" / "model" / "PPM" / pcs
+        user_dir.mkdir(parents=True)
+        (user_dir / "commonz3.tex").write_text(text)
+    monkeypatch.setattr(type(report.config), "get_config_dir", lambda self: config_dir)
+    latex_dir = tmp_path / "Latex"
+    latex_dir.mkdir()
+    return latex_dir
+
+
+def test_a_shared_file_of_the_user_replaces_the_one_of_the_revision_of_the_dtr(
+    tmp_path, monkeypatch
+):
+    delta = tmp_path / "delta"
+    delta.mkdir()
+    (delta / "commonz3.tex").write_text("REVISION COMMON")
+    monkeypatch.setattr(report.manage_files, "dtr_delta_path", lambda path: delta)
+    latex_dir = _user_shared_commonz3(tmp_path, monkeypatch, {"PCS_RTE-F16z3": "USER COMMON"})
+
+    report._copy_pcs_latex_files(
+        {"pcs": _LatexPcs(), "producer": "Producer"},
+        _LatexParameters(),
+        Path("templates/reports"),
+        latex_dir,
+    )
+
+    assert (latex_dir / "commonz3.tex").read_text() == "USER COMMON"
+
+
+def test_a_pcs_copies_the_shared_file_of_the_first_pcs_by_name_over_its_own(
+    tmp_path, monkeypatch, set_user_option
+):
+    set_user_option("DTR", "current", "20240215")
+    latex_dir = _user_shared_commonz3(
+        tmp_path, monkeypatch, {"PCS_RTE-F16z3": "FIRST", "PCS_RTE-I16z3": "ITS OWN"}
+    )
+
+    report._copy_pcs_latex_files(
+        {"pcs": _LatexPcs("PCS_RTE-I16z3"), "producer": "Producer"},
+        _LatexParameters(),
+        Path("templates/reports"),
+        latex_dir,
+    )
+
+    assert (latex_dir / "commonz3.tex").read_text() == "FIRST"
+
+
+def test_the_pdf_of_the_report_warns_of_a_shared_file_the_user_holds_in_different_copies(
+    tmp_path, monkeypatch, caplog
+):
+    from types import SimpleNamespace
+
+    from dycov.core.global_variables import MODEL_VALIDATION_PPM
+
+    _user_shared_commonz3(tmp_path, monkeypatch, {"PCS_A": "A", "PCS_B": "B"})
+    monkeypatch.setattr(report, "_describe_run", lambda parameters: SimpleNamespace(lines=list))
+    parameters = SimpleNamespace(
+        get_working_dir=lambda: tmp_path,
+        get_producer=_LatexProducer,
+        get_sim_type=lambda: MODEL_VALIDATION_PPM,
+    )
+
+    with caplog.at_level(logging.WARNING, logger="DyCoV"):
+        report.create_pdf([], {}, parameters, Path("templates/reports"), dry_run=True)
+
+    [warning] = [r.getMessage() for r in caplog.records if r.name == "DyCoV.Report"]
+    assert "different copies of commonz3.tex" in warning
+
+
 def test_the_revision_of_the_dtr_replaces_the_packaged_report_template(
     tmp_path, monkeypatch, set_user_option
 ):

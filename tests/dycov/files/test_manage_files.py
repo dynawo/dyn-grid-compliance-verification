@@ -813,7 +813,11 @@ def test_user_shared_latex_files_takes_each_from_the_first_pcs_by_name_that_hold
             "PCS_B/circuit_GridV.tikz": "B",
             "PCS_B/TSO_logo.pdf": "B",
             "PCS_B/report.Benchmark.OC.tex": "B",
+            "PCS_B/Makefile": "B",
+            "PCS_B/README.md": "B",
+            "PCS_B/.DS_Store": "B",
             "PCS_A/commonz3.tex": "A",
+            "PCS_A/Makefile": "A",
             ".DummySample/commonDummy.tex": "sample",
         },
     )
@@ -877,7 +881,7 @@ def test_copy_latex_files_copies_the_shared_files_of_the_user_in_place_of_the_sh
 
 
 def test_every_pcs_ships_the_same_copy_of_each_file_the_report_shares_among_them():
-    from dycov.files.manage_files import _is_shared_latex_file
+    from dycov.files.manage_files import _LATEX_ASSETS, _is_shared_report_file
 
     templates = Path(__file__).resolve().parents[3] / "src" / "dycov" / "templates"
     deltas = [None, *sorted((templates / "revisions").glob("*/reports"))]
@@ -899,19 +903,14 @@ def test_every_pcs_ships_the_same_copy_of_each_file_the_report_shares_among_them
                 for pcs_dir in layer.iterdir()
                 if pcs_dir.is_dir() and not pcs_dir.name.startswith(("_", "."))
             }
-            contents = {}
+            contents = {asset.name: {asset.read_bytes()} for asset in _LATEX_ASSETS}
             for pcs_name in pcs_names:
                 files = {}
                 for layer in layers:
                     if (layer / pcs_name).is_dir():
                         files.update({file.name: file for file in (layer / pcs_name).iterdir()})
                 for name, file in files.items():
-                    if _is_shared_latex_file(name) and file.suffix in (
-                        ".tex",
-                        ".tikz",
-                        ".pdf",
-                        ".png",
-                    ):
+                    if _is_shared_report_file(file):
                         contents.setdefault(name, set()).add(file.read_bytes())
 
             differing = sorted(name for name, texts in contents.items() if len(texts) > 1)
