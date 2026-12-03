@@ -160,6 +160,15 @@ again from the package, or write `\ProducerFiles.circuit_z1_fault.tikz` and
 lacks the figure of the frequency of the converter that the RoCoF tests of the Fiche I16.2 draw
 (#813).
 
+### The logo at the root of your report templates is used
+
+The logo `TSO_logo.pdf`, the placeholder of a missing figure `fig_placeholder.pdf` and the
+illustration of the appendix `step_response_characteristics.png` placed at the root of
+`templates/reports` of the configuration directory replace the packaged ones in every report:
+the report never read that folder, and every run put the packaged logo and placeholder back
+there. The copies that earlier releases left there are now taken as yours, so delete them unless
+you replaced them, or a later change of the packaged ones will not reach your reports (#893).
+
 ### Fixed
 
 - The summary table of the PDF report lists every test, page after page: it was cut at the end of
@@ -303,10 +312,6 @@ lacks the figure of the frequency of the converter that the RoCoF tests of the F
 - The page of a test without reference curves no longer lists the curves missing from the record
   of the test before it in the same benchmark, which could also turn a test whose fault dip was
   out of reach into an invalid one (#823).
-- The logo and the placeholder of a missing figure placed at the root of `templates/reports` of
-  the configuration directory replace the packaged ones in every report, and so does the
-  illustration of the appendix: the report never read that folder, and every run put the
-  packaged logo and placeholder back over the user's (#893).
 - `dycov excel2inputs` keeps the curves already in the folder it writes to when the workbook names
   that same folder for them, where it stopped with a SameFileError (#838).
 - The lines the log writes once a test is over, while the report of its PCS is prepared, the
