@@ -3,10 +3,9 @@ import os
 from pathlib import Path
 
 from ast_inventory import collect_public_methods
+from cross_check import cross_check
 from run_mypy import run_mypy
 from run_pydocstyle import run_pydocstyle
-
-from cross_check import cross_check
 
 # Always run from repo root
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -24,7 +23,7 @@ def main():
 
     with OUTPUT_FILE.open("w", encoding="utf-8") as f:
         for m in findings:
-            f.write(f"{m['file']}:{m['name']} " f"({m['start']}-{m['end']})\n")
+            f.write(f"{m['file']}:{m['name']} ({m['start']}-{m['end']})\n")
 
             if m["typing_lines"]:
                 lines = ", ".join(map(str, sorted(set(m["typing_lines"]))))

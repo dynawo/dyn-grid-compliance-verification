@@ -555,6 +555,12 @@ turbine is bound by ``IMaxPu`` and ``IMaxDipPu`` and also by ``TableIpMaxUwt``
 and ``TableIqMaxUwt``: left to Dynawo's defaults, the reactive current stays
 under 0.33 pu between 0.925 and 1.075 pu of voltage, whatever ``IMaxPu`` says,
 so give both. The IEC examples fill those two tables with Dynawo's defaults.
+The 2020 plant controller bounds its reactive power reference by
+``TableQwpMaxPwpFiltCom`` and ``TableQwpMinPwpFiltCom``, as functions of its
+active power: left to Dynawo's defaults, they hold it within ±0.33 pu, so give
+both when the plant controls its reactive power (``MwpqMode`` 0, 1 or 2). The
+template states those defaults in the titles of the two tables, and the IEC
+2020 examples fill them in with those values.
 A boolean parameter takes ``True`` or ``False`` from the list of its cell;
 ``vrai``/``faux``, ``oui``/``non`` and ``1``/``0`` are read as well, and any
 other value stops the conversion, naming the sheet and the parameter, since

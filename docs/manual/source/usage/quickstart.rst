@@ -141,7 +141,9 @@ oscillation, ``--compression 0`` keeps every sample, ``--noisestd 0`` adds no
 noise. The output directory receives one folder per producer of the curves it
 is given, if they have one, each with a dictionary per curve and its index
 ``CurvesFiles.ini``, which names only the files anonymized and none of the
-columns of the producer's files; the curves given are left as they are. You
-would use the command ``dycov anonymize``:
+columns of the producer's files; the curves given are left as they are. A
+curves file the index names for a test of another name keeps the dictionary of
+that test, as a workbook writes it. You would use the command
+``dycov anonymize``:
 
 .. include:: helps/anonymize.rst
