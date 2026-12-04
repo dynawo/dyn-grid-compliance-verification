@@ -23,7 +23,7 @@ the envelopes cannot be calculated with. Run everything with:
 
 ```bash
 ./dycov_venv/bin/pytest tests -q
-./dycov_venv/bin/ruff check src/dycov tests
+./dycov_venv/bin/ruff check src tests tools
 ```
 
 ## File structure

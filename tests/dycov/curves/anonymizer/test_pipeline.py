@@ -20,6 +20,7 @@ from tests.dycov.curves.anonymizer.conftest import (
 
 from dycov.curves.anonymizer import anonymize, pipeline
 from dycov.curves.anonymizer.pipeline import _anonymized_index
+from dycov.files import manage_files
 
 
 def test_anonymize_creates_output_files(tmp_dirs):
@@ -277,3 +278,122 @@ def test_a_run_removes_the_copy_an_interrupted_run_into_the_same_output_left(tmp
 
     assert not left.exists()
     assert other.exists()
+
+
+def _curves_named_freely(curves: Path, events: dict, curves_file: str = "Rise_noFRT") -> None:
+    """The layout a workbook writes: each test names a curves file of another name in the index,
+    and its dictionary is named after the test."""
+    time = [t / 100 for t in range(500)]
+    voltage = [1.0 if t < 1.0 else 1.05 for t in time]
+    pd.DataFrame({"time": time, "InternalNode1_BUS_Voltage": voltage}).to_csv(
+        curves / f"{curves_file}.csv", sep=";", index=False
+    )
+    entries = "".join(f"{test} = {curves_file}.csv\n" for test in events)
+    (curves / "CurvesFiles.ini").write_text(
+        f"[Curves-Files]\n{entries}\n[Curves-Dictionary]\n\n"
+        "[Curves-Dictionary-Zone1]\n\n[Curves-Dictionary-Zone3]\n"
+    )
+    for test, event in events.items():
+        (curves / f"{test}.dict").write_text(
+            "[Curves-Metadata]\nis_field_measurements = False\n"
+            f"sim_t_event_start = {event}\nfault_duration = 0.0\nfrequency_sampling = 15.0\n\n"
+            "[Curves-Dictionary]\ntime = time\n"
+            "InternalNode1_BUS_Voltage = InternalNode1_BUS_Voltage\n"
+        )
+
+
+def _event_of(dictionary: Path) -> float:
+    for line in dictionary.read_text().splitlines():
+        if line.startswith("sim_t_event_start"):
+            return float(line.split("=")[1])
+    raise AssertionError(f"{dictionary.name} declares no event")
+
+
+def test_a_curve_named_freely_keeps_the_dictionary_of_its_test(tmp_dirs, caplog):
+    """#870: the dictionary was looked for by the name of the file, and the curves came out
+    declaring their event at t = 0."""
+    curves, out = tmp_dirs
+    test = "PCS_RTE-I16z1.GridVoltageStep.Rise"
+    _curves_named_freely(curves, {test: 1.5})
+
+    with caplog.at_level("WARNING"):
+        anonymize(out, noisestd=0.0, frequency=10.0, curves_folder=curves)
+
+    assert sorted(path.name for path in out.iterdir()) == [
+        "CurvesFiles.ini",
+        f"{test}.dict",
+        "Rise_noFRT.csv",
+    ]
+    assert _event_of(out / f"{test}.dict") == pytest.approx(1.5)
+    assert f"{test} = Rise_noFRT.csv" in (out / "CurvesFiles.ini").read_text()
+    assert "No simulation record found" not in caplog.text
+
+
+def test_tests_that_share_one_recording_keep_their_own_metadata(tmp_dirs):
+    curves, out = tmp_dirs
+    events = {"PCS.Bm.Rise": 1.0, "PCS.Bm.Drop": 2.0}
+    _curves_named_freely(curves, events, curves_file="shared")
+
+    anonymize(out, noisestd=0.0, frequency=10.0, curves_folder=curves)
+
+    for test, event in events.items():
+        assert _event_of(out / f"{test}.dict") == pytest.approx(event)
+    assert not (out / "shared.dict").exists()
+
+
+def test_a_curve_with_a_dictionary_of_its_own_keeps_it(tmp_dirs):
+    curves, out = tmp_dirs
+    _curves_named_freely(curves, {"PCS.Bm.Rise": 3.0})
+    (curves / "Rise_noFRT.dict").write_text(
+        (curves / "PCS.Bm.Rise.dict").read_text().replace("= 3.0", "= 1.0")
+    )
+
+    anonymize(out, noisestd=0.0, frequency=10.0, curves_folder=curves)
+
+    assert _event_of(out / "Rise_noFRT.dict") == pytest.approx(1.0)
+    assert not (out / "PCS.Bm.Rise.dict").exists()
+
+
+def test_the_validation_reads_the_metadata_of_a_curve_named_freely(tmp_dirs, tmp_path):
+    curves, out = tmp_dirs
+    test = "PCS_RTE-I16z1.GridVoltageStep.Rise"
+    _curves_named_freely(curves, {test: 1.5})
+    anonymize(out, noisestd=0.0, frequency=10.0, curves_folder=curves)
+    working = tmp_path / "working"
+    working.mkdir()
+
+    assert manage_files.copy_base_curves_files(out, working, test)
+    assert _event_of(working / f"{test}.dict") == pytest.approx(1.5)
+
+
+def _event_the_validation_reads(curves: Path, test: str, working: Path) -> float:
+    working.mkdir()
+    assert manage_files.copy_base_curves_files(curves, working, test)
+    return _event_of(working / f"{test}.dict")
+
+
+def test_a_curves_file_named_as_its_test_in_another_case_keeps_its_dictionary(
+    tmp_dirs, tmp_path, caplog
+):
+    curves, out = tmp_dirs
+    test = "PCS_RTE-I16z1.GridVoltageStep.Rise"
+    _curves_named_freely(curves, {test: 1.5}, curves_file=test.lower())
+
+    with caplog.at_level("WARNING"):
+        anonymize(out, noisestd=0.0, frequency=10.0, curves_folder=curves)
+
+    assert "No simulation record found" not in caplog.text
+    assert _event_the_validation_reads(out, test, tmp_path / "working") == pytest.approx(1.5)
+
+
+def test_an_index_that_names_the_test_in_another_case_keeps_its_dictionary(tmp_dirs, tmp_path):
+    curves, out = tmp_dirs
+    test = "PCS.Bm.Rise"
+    _curves_named_freely(curves, {test: 2.5}, curves_file="Free")
+    index = curves / "CurvesFiles.ini"
+    index.write_text(index.read_text().replace(f"{test} =", f"{test.lower()} ="))
+
+    anonymize(out, noisestd=0.0, frequency=10.0, curves_folder=curves)
+
+    assert _event_the_validation_reads(curves, test, tmp_path / "source") == pytest.approx(2.5)
+    assert _event_the_validation_reads(out, test, tmp_path / "anonymized") == pytest.approx(2.5)

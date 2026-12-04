@@ -438,7 +438,15 @@ def _curve_files(source_path: Path, base_name: str) -> list[Path]:
     ]
 
 
-def _curve_source(curves_dir: Path, prefix_name: str) -> tuple[Path, str]:
+def dictionary_of(source_path: Path, base_name: str) -> Path | None:
+    """The dictionary of the curve *base_name* in *source_path*, whatever the case of its name."""
+    return next(
+        (file for file in _curve_files(source_path, base_name) if file.suffix.lower() == ".dict"),
+        None,
+    )
+
+
+def curve_source(curves_dir: Path, prefix_name: str) -> tuple[Path, str]:
     """The directory and the base name of the curve of a test, which the [Curves-Files]
     section of CurvesFiles.ini may give another name and place (relative or absolute)."""
     curves_cfg = configparser.ConfigParser(inline_comment_prefixes=("#",))
@@ -477,12 +485,10 @@ def _has_dictionary(copied_files: list[str]) -> bool:
 def _copy_test_dictionary(curves_dir: Path, target_path: Path, prefix_name: str) -> list[str]:
     """The dictionary named after the test, which is how a workbook writes it whatever the name
     of its curves file, so that several tests may share one recording."""
-    dictionaries = [
-        file for file in _curve_files(curves_dir, prefix_name) if file.suffix.lower() == ".dict"
-    ]
-    if not dictionaries:
+    dictionary = dictionary_of(curves_dir, prefix_name)
+    if dictionary is None:
         return []
-    copy_file(dictionaries[0], target_path / f"{prefix_name}.dict")
+    copy_file(dictionary, target_path / f"{prefix_name}.dict")
     return [f"{prefix_name}.dict"]
 
 
@@ -526,7 +532,7 @@ def copy_base_curves_files(source_path: Path, target_path: Path, prefix_name: st
 
         copy_file(ini_file, target_path)
 
-        base_source_path, base_name = _curve_source(curves_dir, prefix_name)
+        base_source_path, base_name = curve_source(curves_dir, prefix_name)
         copied_files = _copy_curve_files_by_name(
             base_source_path, target_path, base_name, prefix_name
         )
