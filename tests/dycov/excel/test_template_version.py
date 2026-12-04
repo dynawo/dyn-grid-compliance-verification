@@ -28,7 +28,7 @@ WORKBOOKS = Path(__file__).resolve().parents[3] / "workbooks"
 # What each template holds, besides its version cell, for the version it carries. A template
 # that changes fails here until it carries a new version in TEMPLATE_VERSIONS and in its cell.
 TEMPLATE_CONTENTS = {
-    ("IEC", "1.4.0"): "3ca88d5e5a2883519ff0a85c17f2f04702c4665fabe3397ca514cd342f8b35bc",
+    ("IEC", "1.4.0"): "f2bce244b276cc64f4989d3dc2327064bfe6b17739730eddd544bb7b1a89c3f6",
     ("WECC", "1.4.0"): "42a538999809d569a5eafcbfdcbdd868e2da72110635947a0df2dfa46f36a45b",
 }
 

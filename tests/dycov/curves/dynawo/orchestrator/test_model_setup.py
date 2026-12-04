@@ -1402,6 +1402,7 @@ class TestConditionsRanWith:
             "pdr_P": pytest.approx(0.6),
             "pdr_Q": pytest.approx(-0.1),
             "pdr_U": pytest.approx(1.02),
+            "u_nom": 20.0,
             "SCR": 3.0,
             "line_RPu": 0.8,
             "line_XPu": 8.0,

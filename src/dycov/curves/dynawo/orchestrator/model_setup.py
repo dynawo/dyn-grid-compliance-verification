@@ -629,7 +629,8 @@ class ModelSetup:
         -------
         dict
             The operating point at the bus of the test (``pdr_P``, ``pdr_Q`` in pu of SnRef,
-            positive when injected, and ``pdr_U``); the definition of the grid, its
+            positive when injected, and ``pdr_U``) and the nominal voltage of that bus in kV
+            (``u_nom``), the base of the voltages in pu; the definition of the grid, its
             short-circuit ratios or its short-circuit impedance ``Zcc`` in pu of SnRef; the
             impedances of the grid and of the fault, as the PAR file of the TSO model holds
             them once the fault is searched (``simulation_files.grid_impedances``); the start
@@ -642,6 +643,7 @@ class ModelSetup:
         conditions = {}
         if self.pdr is not None:
             conditions |= {"pdr_P": -self.pdr.p, "pdr_Q": -self.pdr.q, "pdr_U": self.pdr.u}
+        conditions["u_nom"] = self._owner.get_producer().u_nom
         conditions |= self._grid_definition()
         conditions |= simulation_files.grid_impedances(working_oc_dir / _TSO_PAR)
         conditions["sim_t_event_start"] = event_params["start_time"]

@@ -24,11 +24,13 @@ from dycov.curves.anonymizer.noise import apply_noise_to_curves
 from dycov.curves.anonymizer.reduce import cap_rate, ensure_min_points, simplify_curves
 from dycov.curves.anonymizer.save import save_curve
 from dycov.curves.anonymizer.sources import (
+    adopt_test_dictionaries,
     copy_from_pipeline,
     create_curves_files_ini,
     create_dict_files,
     curve_files,
     extract_metadata_from_logs,
+    write_test_dictionaries,
 )
 from dycov.curves.importer.importer import CurvesImporter
 from dycov.files import manage_files
@@ -97,9 +99,11 @@ def anonymize(
             output_path.mkdir(parents=True, exist_ok=True)
 
             create_curves_files_ini(curves_path)
+            tests_of = adopt_test_dictionaries(curves_path)
             metadata: Dict[str, Dict] = extract_metadata_from_logs(curves_path)
             create_dict_files(curves_path, metadata)
             _process_curves(curves_path, output_path, noisestd, frequency, compression, deripple)
+            write_test_dictionaries(curves_path, output_path, tests_of)
             (output_path / "CurvesFiles.ini").write_text(
                 _anonymized_index(curves_path / "CurvesFiles.ini", output_path)
             )
