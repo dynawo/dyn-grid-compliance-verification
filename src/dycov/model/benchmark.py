@@ -76,9 +76,18 @@ _FREQUENCY_BANDS = {
 }
 
 
-def altered_criteria() -> tuple[str, ...]:
-    """The options of the DTR the configuration of the user changed, as it names them."""
-    return tuple(f"{key} of [{section}]" for section, key in config.overridden_norm_options())
+# The section of the configuration that sets the criteria of the Grid Forming tests alone
+_GRID_FORMING_SECTION = "GFM"
+
+
+def altered_criteria(grid_forming: bool = False) -> tuple[str, ...]:
+    """The options of the DTR the configuration of the user changed, as it names them, among
+    those the tests read: the [GFM] section only matters to the Grid Forming tests."""
+    return tuple(
+        f"{key} of [{section}]"
+        for section, key in config.overridden_norm_options()
+        if grid_forming or section != _GRID_FORMING_SECTION
+    )
 
 
 def _compliance_for_simulation_error(error: SimulationError) -> Compliance:
@@ -1025,10 +1034,12 @@ class Benchmark:
                 / self._name
                 / op_cond.get_name()
             )
+            started_at = time.perf_counter()
             test_report = op_cond.generate(working_oc_dir, self._producer_name)
             if test_report.compliance is not None:
                 dycov_logging.get_logger("Benchmark").info(
-                    f"Done -> {test_report.compliance.to_str()}"
+                    f"Done in {time.perf_counter() - started_at:.1f}s -> "
+                    f"{test_report.compliance.to_str()}"
                 )
             test_reports.append(test_report)
 

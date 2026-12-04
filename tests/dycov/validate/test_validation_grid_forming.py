@@ -17,6 +17,9 @@ from pathlib import Path
 import pytest
 
 from dycov.core.global_variables import ELECTRIC_PERFORMANCE_BESS, ELECTRIC_PERFORMANCE_PPM
+from dycov.electrical.generator_variables import generator_variables
+from dycov.gfm import gfm as gfm_module
+from dycov.gfm.gfm import GridForming
 from dycov.gfm.parameters import GFMParameters
 from dycov.gfm.report import GFMTestReport
 from dycov.model.compliance import Compliance
@@ -42,6 +45,7 @@ class _Producer:
 
     def __init__(self, tmp_path: Path, sim_type: int, gfm_parameters: str, p_max: float):
         self._sim_type = sim_type
+        self._p_max = p_max
         self._curves = tmp_path / "ProducerCurves"
         self._curves.mkdir(parents=True)
         (self._curves / "Producer.ini").write_text(
@@ -51,6 +55,9 @@ class _Producer:
 
     def get_sim_type(self):
         return self._sim_type
+
+    def get_installation_category(self, producer_name=None):
+        return generator_variables.get_generator_category(225, self._p_max, is_storage=True)
 
     def get_filenames(self, zone=0):
         return ["Producer"]
@@ -292,3 +299,66 @@ def test_the_verdicts_of_a_grid_forming_pcs_survive_a_section_that_cannot_be_wri
 
     assert [item.compliance for item in summary_list] == [test.compliance for test in tests]
     assert pcs_results == {}
+
+
+@pytest.mark.parametrize("envelopes_given", [False, True])
+def test_a_revision_without_the_fiche_says_it_runs_no_grid_forming_test(
+    tmp_path, caplog, dtr_revision, envelopes_given
+):
+    dtr_revision("20251013")
+    envelopes = tmp_path / "Envelopes" if envelopes_given else None
+
+    with caplog.at_level(logging.INFO, logger="DyCoV"):
+        pcs_list = _pcs_list(_Parameters(tmp_path, ELECTRIC_PERFORMANCE_BESS, envelopes=envelopes))
+
+    assert not any(isinstance(args, GFMParameters) for _, _, args in pcs_list)
+    reason = (
+        "the DTR revision 20251013 has no Grid Forming tests for a storage installation, which "
+        "the Fiche I18 of the revision 20260723 adds"
+    )
+    said = (
+        "The Grid Forming envelopes given are not used"
+        if envelopes_given
+        else ("The Grid Forming tests are not run")
+    )
+    assert any(record.getMessage().endswith(f"{said}: {reason}") for record in caplog.records)
+
+
+@pytest.mark.parametrize(
+    "value, named",
+    [
+        ("Snom = 0", "Snom = 0 must be a finite number above zero"),
+        ("D = -50", "D = -50 must be a finite number not below zero"),
+    ],
+)
+def test_a_unit_value_no_envelope_can_use_makes_the_test_invalid(tmp_path, caplog, value, named):
+    option = value.split(" = ")[0]
+    gfm_parameters = _GFM_PARAMETERS.replace(
+        next(line for line in _GFM_PARAMETERS.splitlines() if line.startswith(f"{option} =")),
+        value,
+    )
+    parameters = _Parameters(tmp_path, ELECTRIC_PERFORMANCE_BESS, gfm_parameters=gfm_parameters)
+    unit = next(args for pcs, _, args in _pcs_list(parameters) if pcs == _I18)
+
+    report = GridForming().generate(
+        tmp_path / "working" / "OC2", unit, _I18, "S_VolAngStep1", "OC2", "Producer"
+    )
+
+    assert report.compliance == Compliance.InvalidTest
+    assert named in caplog.text
+
+
+def test_envelopes_given_are_read_whatever_the_values_of_the_unit(tmp_path, monkeypatch):
+    (tmp_path / "Envelopes").mkdir()
+    parameters = _Parameters(
+        tmp_path,
+        ELECTRIC_PERFORMANCE_BESS,
+        gfm_parameters=_GFM_PARAMETERS.replace("Snom = 1", "Snom = 0"),
+        envelopes=tmp_path / "Envelopes",
+    )
+    unit = next(args for pcs, _, args in _pcs_list(parameters) if pcs == _I18)
+    monkeypatch.setattr(gfm_module, "read_envelopes", lambda path, title: "the envelopes given")
+
+    envelopes = GridForming()._obtain_envelopes(tmp_path, unit, _I18, f"{_I18}.S_VolAngStep1.OC2")
+
+    assert envelopes == "the envelopes given"

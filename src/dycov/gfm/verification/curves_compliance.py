@@ -115,8 +115,9 @@ def check(
     signal = _on_envelope_time(curves, _CURVES[magnitude], time_array)
     reached = time_array[~np.isnan(signal)]
     if not reached.size or reached[-1] < time_array[-2]:
+        stop = f"at {reached[-1]:.3f} s" if reached.size else "before its start"
         logger.warning(
-            "The producer curves of the test stop before the end of its envelope, at "
+            f"The producer curves of the test stop {stop}, before the end of its envelope at "
             f"{time_array[-1]:.3f} s, so its final band cannot be checked"
         )
         return CurvesCheck(Compliance.WithoutProducerCurves, None, None, [])

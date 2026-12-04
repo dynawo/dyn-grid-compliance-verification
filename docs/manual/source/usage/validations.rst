@@ -660,7 +660,9 @@ Electrical performance verification  (Battery Energy Storage Systems)
 ---------------------------------------------------------------------
 
 A storage unit is given the PCS I2, I5, I6, I7 and I10 of a Power Park Module,
-each operating condition both injecting and consuming, and PCS I18.
+each operating condition both injecting and consuming. Under the revision of
+the DTR of 20260723, an installation of type C or D is given PCS I18 too, and
+no longer PCS I5, which that revision keeps for type B.
 
 PCS I18
 ^^^^^^^

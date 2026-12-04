@@ -23,7 +23,7 @@ _POWER_TOLERANCE = 1e-9
 
 _GFM_SECTION = "GFM Parameters"
 _DEFAULT_SECTION = "DEFAULT"
-_POSITIVE_PRODUCER_VALUES = ("H", "H_Overdamped", "H_Underdamped", "Xeff")
+_POSITIVE_PRODUCER_VALUES = ("H", "H_Overdamped", "H_Underdamped", "Xeff", "Snom")
 _NON_NEGATIVE_PRODUCER_VALUES = ("D", "D_Overdamped", "D_Underdamped")
 
 _T = TypeVar("_T")
@@ -145,13 +145,14 @@ class GFMParameters:
 
     def check_producer_values(self) -> None:
         """
-        Rejects the D, H and Xeff of the producer that the envelopes cannot be calculated with.
+        Rejects the D, H, Xeff and Snom of the producer that the envelopes cannot be calculated
+        with.
 
         Raises
         ------
         ValueError
-            If any of them is not a finite number, if an H or Xeff is not above zero, or if a D
-            is below zero; the message names every such value and the producer file.
+            If any of them is not a finite number, if an H, Xeff or Snom is not above zero, or
+            if a D is below zero; the message names every such value and the producer file.
         """
         producer_config = self._producer.get_config()
         problems = []
@@ -775,8 +776,8 @@ class GFMParameters:
             None,
         )
         if section is not None and config.is_set_by_user(section, "SCR"):
-            dycov_logging.warn_once(
-                "GFMParameters",
+            self.__report_once(
+                f"SCR of {section}",
                 f"The SCR of [{section}] of the user's configuration names SCRmax, which is now "
                 "20, the maximum short-circuit ratio of the DTR Fiche I18; the 10 it was before "
                 "is SCRmed",

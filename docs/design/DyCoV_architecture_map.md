@@ -317,7 +317,8 @@ it is given), which picks the PCS tree: `gfm/BESS` holds the DTR Fiche I18 as on
 (`templates/revisions/20260723/PCS/gfm/BESS`; its scenarios inherit the settings of their test
 from the `*Test` aliases of `config_aliases.ini`, the active power of its OCs and its
 `Pmax/PminMOISTunnel` in pu of Pn, the rest in pu of the converter rating; its PCS fixes `Xeff` 0.27 and `H` 5 whatever the producer
-declares), `gfm/PPM` the four PCS agreed before the fiche. Generator and
+declares, and its `PlantOC1/4/5/6/7` aliases name their `optional_operating_point`, run only on
+`run_OC<n>`, as in I16.2), `gfm/PPM` the four PCS agreed before the fiche. Generator and
 validation list the PCS of the shipped tree, of the delta and of the user's directory. A declared
 `Imax` bounds every envelope (`gfm.py`). `GFMParameters` holds the run (`Parameters` of the CLI,
 or the `ValidationParameters`), whose working and output dirs it uses; its powers come from
@@ -340,7 +341,10 @@ which describes the PGU: `[GFM Parameters]` with an optional `emt`, Pmin from
 `p_max_consumption`), its curves, and the envelopes of `-g` (`<dir>/<producer>/` or `<dir>`).
 `_validate_pcs` sends a GFM PCS to `_check_grid_forming_pcs`, which generates instead of
 simulating, turns each `GFMTestReport` into a `Summary` and writes the section for the tests with
-`show_report()`, with the criteria the user altered (`[GFM]` is a section of the norm). Without
+`show_report()`, with the criteria the user altered (`[GFM]` is a section of the norm, which
+`altered_criteria(grid_forming=True)` names for these tests alone). `GridForming._obtain_envelopes`
+checks the values of the unit (`check_producer_values`, which `generate_gfm_envelopes` also runs
+once) before each test, so a value no envelope can use makes it `InvalidTest`. Without
 envelopes nor `[GFM Parameters]` a test is `Compliance.WithoutEnvelopes`; curves missing U, Ip or
 Iq, or stopping before the end of the envelope, are `WithoutProducerCurves`. `verification/curves_compliance.py` reads the curves through
 `CurvesImporter` (Zone 1 naming), filters them at the `[GFM]` cutoff (30 Hz) per

@@ -205,11 +205,19 @@ class GridForming:
         Optional[Envelopes]
             The envelopes of the test, None when the directory given lacks them or when the unit
             declares no parameters to calculate them.
+
+        Raises
+        ------
+        ValueError
+            If the envelopes are calculated and the unit declares a value no envelope can be
+            obtained with, which the performance verification reads without the check the
+            envelope generation makes.
         """
         envelopes_path = parameters.get_envelopes_path()
         if envelopes_path is None:
             if not parameters.declares_unit_parameters():
                 return None
+            parameters.check_producer_values()
             return self._calculate_test_envelopes(working_path, parameters, pcs_name, title)
 
         test_path = envelopes_path.joinpath(*title.split("."))

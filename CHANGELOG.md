@@ -84,7 +84,15 @@ method, the one the fiche names, of which only the modes that oscillate in their
 numerical noise count. A run on a model leaves those tests out, as does a run on an
 earlier revision or for an installation of another type. The curves of a test hold the active and
 reactive currents and the voltage at the terminals of the converter (the PGU), and cover the whole
-envelope.
+envelope. As in the Fiche I16.2, the tests run at OC2 and OC3, and at the operating points the fiche
+asks for only under current limitation (OC1, OC4 and OC5, and OC6 and OC7 of the steps of the
+voltage) when `run_OC1` … `run_OC7` is set to true in the `[PCS_RTE-I18z1]` section; the envelope
+generation leaves them out the same way. A run on an earlier revision says it runs no Grid Forming
+test, and that the envelopes given with `-g` are not used. The values of `[GFM Parameters]` are
+checked for every test whose envelopes they give, as the envelope generation checks them, so a
+value no envelope can use, such as an `Snom` of 0 or a negative D, makes the tests of the unit
+invalid instead of stopping the run; with `-g` they are not used. The options of `[GFM]` a user changes mark only the Grid Forming tests as departing from the
+norm.
 
 The INI file of a Grid Forming unit declares what it is, `generator_type = BESS` or `PPM`, and
 `dycov generate_gfm_envelopes` stops without it: a storage unit gets the Fiche I18, a power park
@@ -92,7 +100,9 @@ module the four tests agreed with RTE before it, whose envelopes do not change u
 declares an `Imax`. The command now writes a PDF report of the envelopes, the INI dump of every
 test and a `results.json` describing its envelopes, which the performance verification reads back
 with `-g`, and stops when the file gives nothing to generate them from. Since it builds a report, it
-checks for LaTeX before it starts, as the verification does.
+checks for LaTeX before it starts, as the verification does. Run for every PCS of the unit, it
+ends with an error when the revision of the DTR gives it no Grid Forming test, as an earlier
+revision does a storage unit, and it rejects an `Snom` that is not above zero.
 
 The `[GFM Parameters]` section describes the PGU, apart from the installation that `[DEFAULT]`
 describes in a performance verification: its `Snom` and, when they differ, its

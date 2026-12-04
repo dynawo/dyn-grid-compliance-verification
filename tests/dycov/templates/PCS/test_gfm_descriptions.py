@@ -22,6 +22,7 @@ import pytest
 
 import dycov
 from dycov.configuration.cfg import config
+from dycov.model import pcs_layers
 
 _TEMPLATES = Path(dycov.__file__).resolve().parent / "templates"
 _GFM_TEMPLATES = _TEMPLATES / "PCS" / "gfm"
@@ -203,3 +204,43 @@ def test_i18_operating_points_are_given_in_pu_of_the_maximum_active_power():
         "PlantOC6": ("0", "-Qmax"),
         "PlantOC7": ("0", "Qmax"),
     }
+
+
+@pytest.fixture
+def i18(dtr_revision):
+    """The PCS of the fiche as a performance verification loads it, from the delta alone."""
+    dtr_revision("20260723")
+    config.load_pcs_config(None, None, _I18_TEMPLATES / _I18 / "PCSDescription.ini")
+    yield
+    config.load_pcs_config(None)
+
+
+def test_i18_runs_every_test_at_oc2_and_oc3_and_at_the_other_points_when_asked(i18):
+    for scenarios, _, _ in _I18_TESTS.values():
+        for scenario in scenarios:
+            name = f"{_I18}.{scenario}"
+            for oc in config.get_list("PCS-OperatingConditions", name):
+                point = pcs_layers.optional_operating_point(f"{name}.{oc}")
+                assert point == (None if oc in ("OC2", "OC3") else oc), f"{name}.{oc}"
+
+
+def test_i18_leaves_its_optional_points_out_unless_asked(i18):
+    for point in ("OC1", "OC4", "OC5", "OC6", "OC7"):
+        assert config.has_option(_I18, f"run_{point}")
+        assert not pcs_layers.is_run(_I18, f"{_I18}.S_VolAmpStep1.{point}")
+    assert pcs_layers.is_run(_I18, f"{_I18}.S_VolAmpStep1.OC2")
+    assert pcs_layers.is_run(_I18, f"{_I18}.S_VolAmpStep1.OC3")
+
+
+def test_asking_for_an_optional_point_of_i18_runs_it_without_overriding_the_norm(i18):
+    user = config._user_config
+    had_section = user.has_section(_I18)
+    user.read_string(f"[{_I18}]\nrun_OC4 = true\n")
+    try:
+        assert pcs_layers.is_run(_I18, f"{_I18}.S_Rocof1.OC4")
+        assert not pcs_layers.is_run(_I18, f"{_I18}.S_Rocof1.OC5")
+        assert (_I18, "run_OC4") not in config.overridden_norm_options()
+    finally:
+        user.remove_option(_I18, "run_OC4")
+        if not had_section:
+            user.remove_section(_I18)

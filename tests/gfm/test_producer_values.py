@@ -67,6 +67,9 @@ def _generate(run_dycov, folder: Path, output: Path):
             {"Xeff": "0"}, True, ["Xeff = 0 must be a finite number above zero"], id="Xeff zero"
         ),
         pytest.param(
+            {"Snom": "0"}, True, ["Snom = 0 must be a finite number above zero"], id="Snom zero"
+        ),
+        pytest.param(
             {"Xeff": "abc"},
             True,
             ["Xeff = abc must be a finite number above zero"],

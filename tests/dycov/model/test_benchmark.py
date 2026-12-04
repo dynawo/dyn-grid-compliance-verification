@@ -464,3 +464,20 @@ def test_compliance_for_missing_curves(availability, expected):
 )
 def test_compliance_for_simulation_error(error, expected):
     assert _compliance_for_simulation_error(error) == expected
+
+
+def test_the_grid_forming_criteria_the_user_changed_only_concern_the_grid_forming_tests(
+    monkeypatch,
+):
+    class _Config:
+        @staticmethod
+        def overridden_norm_options():
+            return [("GFM", "thr_damping_ratio"), ("GridCode", "thr_P_mxe_before")]
+
+    monkeypatch.setattr(benchmark, "config", _Config())
+
+    assert benchmark.altered_criteria() == ("thr_P_mxe_before of [GridCode]",)
+    assert benchmark.altered_criteria(grid_forming=True) == (
+        "thr_damping_ratio of [GFM]",
+        "thr_P_mxe_before of [GridCode]",
+    )

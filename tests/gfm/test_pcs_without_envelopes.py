@@ -119,3 +119,20 @@ def test_a_pcs_whose_every_test_fails_is_reported_and_left_out(tmp_path, run_dyc
     assert "PCS_User-Aborted.S_VolAngStep1.OC1 cannot be obtained" in log
     assert "PCS_User-Aborted generated no envelopes" in log
     assert [path.name for path in output.iterdir()] == ["PCS_RTE-IGFM1"]
+
+
+def test_a_storage_unit_under_a_revision_without_its_fiche_ends_the_run_with_an_error(
+    tmp_path, run_dycov
+):
+    folder = _producer(tmp_path)
+    ini = folder / "Producer.ini"
+    ini.write_text(ini.read_text().replace("generator_type = PPM", "generator_type = BESS"))
+    (folder / "user_config.ini").write_text("[DTR]\ncurrent = 20251013\n")
+    output = tmp_path / "Results"
+
+    run = _generate(run_dycov, folder, output, tmp_path / "home")
+
+    log = run.stdout + run.stderr
+    assert run.returncode != 0, log
+    assert "The DTR revision 20251013 has no Grid Forming test for a storage unit" in log
+    assert "No envelope was generated" in log

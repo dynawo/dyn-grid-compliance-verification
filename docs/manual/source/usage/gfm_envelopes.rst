@@ -66,6 +66,19 @@ Which tests a unit is given follows from what it is, declared with
        - ``S_Rocof1`` to ``12``
        - OC1 to OC5
 
+  The fiche asks for every test at OC2 and OC3, and at the other operating
+  points only when they drive the unit into current limitation, which the tool
+  cannot see in the parameters of a unit nor in its curves. As in the version
+  Type C/D of the Fiche I16, the PCS runs OC1, OC4 and OC5, and OC6 and OC7 of
+  test 2, only when ``run_OC1``, ``run_OC4``, ``run_OC5``, ``run_OC6`` or
+  ``run_OC7`` is ``true`` in its ``[PCS_RTE-I18z1]`` section. They are empty as
+  shipped, so the envelope generation and the performance verification leave
+  those points out, and the log names them; set them to ``true`` in that
+  section of ``config.ini``, or of a description of your own of the PCS, for
+  the operating points at which the unit reaches current limitation. That is
+  the producer's to declare, so the report does not count it as a departure
+  from the norm.
+
   The scenarios of a test inherit its settings from the alias file next to
   the PCS (``PhaseJumpTest``, ``AmplitudeStepTest``, ``SCRJumpTest`` and
   ``RoCoFTest``). The active power of the operating points is given in pu of
@@ -307,7 +320,9 @@ and the maximum power at injection of ``[DEFAULT]`` give, and only under the
 revision of the DTR that adds it, 20260723. A producer that declares no
 ``[GFM Parameters]``, and whose envelopes are not given, has its Grid Forming
 tests reported as missing the envelopes. With ``-p PCS_RTE-I18z1``, the run
-checks the Grid Forming tests alone.
+checks the Grid Forming tests alone. Only the operating points the PCS runs
+need curves: OC2 and OC3, and the optional points (OC1 and OC4 to OC7) that
+``run_OC<n>`` asks for (see above); the curves of the others are not read.
 
 The curves are those of the producer (``ProducerCurves/<producer>/``), laid
 out as any other set of curves given to DyCoV: a ``CurvesFiles.ini`` and, for
@@ -386,6 +401,12 @@ amplitude, in pu).
 .. note::
    The Matrix Pencil method fits the response with a sum of damped
    exponentials, here six of them, as in RTE's implementation: up to three
-   oscillating modes besides the trend of the curve. A response with more
-   modes than that is fitted with the most significant ones. Every mode that
-   counts is listed, with its amplitude, in the ``results.json`` of the test.
+   oscillating modes besides the trend of the curve. Every mode that counts is
+   listed, with its amplitude, in the ``results.json`` of the test. Six poles
+   do not always find a small oscillation on top of the transient of a test.
+   An oscillation of 0.05 pu at 1 Hz with a damping of 5 %, added to the ideal
+   response of the 64 tests of a unit at OC2 and OC3, is found in 12 of them,
+   with a damping estimated between 9 % and 15 %, and one of 0.02 pu in none;
+   on a flat curve, white noise of 1e-4 pu hides an oscillation of 0.2 pu. A
+   test whose damping check finds no oscillation has therefore not been shown
+   to have none. The settings of the estimate are being agreed with RTE.

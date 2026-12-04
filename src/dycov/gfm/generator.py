@@ -58,6 +58,10 @@ def _generate_pcs(pcs_args: tuple[GFMParameters, str, str]) -> PcsReport:
         return pcs_report
 
 
+# What each tree of Grid Forming PCS is for, as the log names it
+_UNIT_KINDS = {"gfm/BESS": "a storage unit", "gfm/PPM": "a power park module"}
+
+
 class GFMGeneration:
     """Orchestrator class to manage Grid Forming (GFM) envelopes generation."""
 
@@ -76,8 +80,8 @@ class GFMGeneration:
         self._validation_pcs = self.__get_validation_pcs()
         if not self._validation_pcs:
             LOGGER.error(
-                f"The DTR revision {config.get_value('DTR', 'current')} gives the units of "
-                f"{self._parameters.get_producer().get_sim_type_str()} no Grid Forming PCS"
+                f"The DTR revision {config.get_value('DTR', 'current')} has no Grid Forming test "
+                f"for {_UNIT_KINDS[self._parameters.get_producer().get_sim_type_str()]}"
             )
         self._pcs_list = self.__prepare_pcs_list()
 
@@ -187,8 +191,9 @@ class GFMGeneration:
         Returns
         -------
         bool
-            False when the PCS generated tests and none of them got envelopes; True otherwise,
-            also when no PCS could be generated, which each PCS reports on its own.
+            False when the revision of the DTR gives the unit no Grid Forming PCS, or when the
+            PCS generated tests and none of them got envelopes; True otherwise, also when no PCS
+            could be generated, which each PCS reports on its own.
         """
         if use_parallel:
             LOGGER.info(f"Generating envelopes in parallel using {num_processes} processes.")
@@ -213,6 +218,8 @@ class GFMGeneration:
                 self.__keep_envelopes(producer_name, pcs_name)
             manage_files.remove_dir(self._parameters.get_working_dir())
 
+        if not self._pcs_list:
+            return False
         tests = [test for pcs_report in pcs_reports for test in pcs_report.tests]
         return not tests or any(
             test.compliance not in (Compliance.WithoutEnvelopes, Compliance.InvalidTest)

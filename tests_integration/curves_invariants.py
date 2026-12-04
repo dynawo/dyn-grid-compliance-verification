@@ -38,16 +38,17 @@ UNDELIVERED = (
 
 # The Grid Forming tests of the DTR Fiche I18, which the performance of a storage given its
 # curves checks: the examples deliver neither their envelopes nor the parameters to generate them.
+# The fiche asks for the other operating points only under current limitation, which the
+# configuration of the examples does not ask to run.
 I18_TESTS = [
-    f"PCS_RTE-I18z1.{scenario}.OC{oc}"
-    for scenarios, operating_conditions in (
-        ([f"S_VolAngStep{n}" for n in range(1, 13)], 5),
-        ([f"S_VolAmpStep{n}" for n in range(1, 7)], 7),
-        (["S_SCRup1", "S_SCRdown1"], 5),
-        ([f"S_Rocof{n}" for n in range(1, 13)], 5),
+    f"PCS_RTE-I18z1.{scenario}.{oc}"
+    for scenario in (
+        [f"S_VolAngStep{n}" for n in range(1, 13)]
+        + [f"S_VolAmpStep{n}" for n in range(1, 7)]
+        + ["S_SCRup1", "S_SCRdown1"]
+        + [f"S_Rocof{n}" for n in range(1, 13)]
     )
-    for scenario in scenarios
-    for oc in range(1, operating_conditions + 1)
+    for oc in ("OC2", "OC3")
 ]
 
 

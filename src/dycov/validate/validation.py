@@ -8,7 +8,6 @@
 #     demiguelm@aia.es
 #
 
-import configparser
 import logging
 import multiprocessing
 import operator
@@ -32,7 +31,6 @@ from dycov.core.global_variables import (
     REPORT_NAME,
 )
 from dycov.core.graceful_shutdown import terminate_all_children
-from dycov.electrical.generator_variables import generator_variables
 from dycov.files import manage_files
 from dycov.gfm import report as gfm_report
 from dycov.gfm.parameters import GFMParameters
@@ -163,7 +161,7 @@ def _check_grid_forming_pcs(pcs: Pcs, parameters: GFMParameters, summary_list: l
             operating_condition=test.operating_condition,
             compliance=test.compliance,
             report_name=pcs.get_report_name(),
-            altered_criteria=altered_criteria(),
+            altered_criteria=altered_criteria(grid_forming=True),
         )
         for test in tests
     )
@@ -384,9 +382,25 @@ class Validation:
         if not self._checks_grid_forming_curves:
             return set()
 
-        return {
+        grid_forming_pcs = {
             pcs_name for pcs_name in self._validation_pcs if self.__is_grid_forming_pcs(pcs_name)
         }
+        if not grid_forming_pcs and not self._parameters.get_selected_pcs():
+            self.__report_revision_without_grid_forming_pcs()
+        return grid_forming_pcs
+
+    def __report_revision_without_grid_forming_pcs(self) -> None:
+        """Says that the selected revision of the DTR has no Grid Forming tests for the unit,
+        and that the envelopes given, if any, are not used."""
+        logger = dycov_logging.get_logger("Validation")
+        reason = (
+            f"the DTR revision {config.get_value('DTR', 'current')} has no Grid Forming tests "
+            "for a storage installation, which the Fiche I18 of the revision 20260723 adds"
+        )
+        if self._parameters.get_gfm_envelopes_path() is not None:
+            logger.warning(f"The Grid Forming envelopes given are not used: {reason}")
+        else:
+            logger.info(f"The Grid Forming tests are not run: {reason}")
 
     def __is_grid_forming_pcs(self, pcs_name: str) -> bool:
         """Whether the PCS is one of the Grid Forming PCS of the kind of unit verified, which
@@ -534,15 +548,7 @@ class Validation:
             True if the Grid Forming PCS are run for the producer.
         """
         if producer_name not in self._grid_forming_categories:
-            producer_config = configparser.ConfigParser(inline_comment_prefixes=("#",))
-            producer_config.read(
-                self._parameters.get_producer().get_producer_ini(0, producer_name)
-            )
-            category = generator_variables.get_generator_category(
-                producer_config.getfloat("DEFAULT", "u_nom"),
-                producer_config.getfloat("DEFAULT", "p_max_injection"),
-                is_storage=True,
-            )
+            category = self._parameters.get_producer().get_installation_category(producer_name)
             self._grid_forming_categories[producer_name] = category
             if category not in _GRID_FORMING_CATEGORIES:
                 dycov_logging.get_logger("Validation").info(

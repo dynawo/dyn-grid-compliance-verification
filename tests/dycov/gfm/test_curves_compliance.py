@@ -8,6 +8,8 @@
 #     demiguelm@aia.es
 #
 
+import re
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -197,7 +199,7 @@ def test_curves_without_the_voltage_are_missing(tmp_path):
     assert _check(tmp_path).compliance == Compliance.WithoutProducerCurves
 
 
-def test_curves_that_stop_before_the_end_of_the_envelope_are_missing(tmp_path):
+def test_curves_that_stop_before_the_end_of_the_envelope_are_missing(tmp_path, caplog):
     _write_curves(tmp_path / "curves", _ideal)
     curves = pd.read_csv(tmp_path / "curves" / f"{_TEST}.csv", sep=";")
     curves[curves["t"] < _EVENT_IN_CURVES + 3.0].to_csv(
@@ -205,6 +207,7 @@ def test_curves_that_stop_before_the_end_of_the_envelope_are_missing(tmp_path):
     )
 
     assert _check(tmp_path).compliance == Compliance.WithoutProducerCurves
+    assert re.search(r"stop at 2\.99\d s, before the end of its envelope at 5\.000 s", caplog.text)
 
 
 def test_an_oscillation_of_the_voltage_alone_does_not_fail_the_damping(tmp_path):
