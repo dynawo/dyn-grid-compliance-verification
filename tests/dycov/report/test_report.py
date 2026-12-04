@@ -224,6 +224,25 @@ def test_a_test_without_a_type_draws_no_setpoint():
     assert _setpoints_by_figure(drawn) == {}
 
 
+def test_a_setpoint_step_draws_its_setpoint_over_a_curve_of_internal_node1(set_user_option):
+    """A Zone 1 that compares InternalNode1, as the Fiche I16.2 does, draws the active power
+    of the bus, which the figure names in full."""
+    set_user_option(_OC, "setpoint_change_test_type", "PSetpoint")
+    fig_p = FigureDescription(
+        name="fig_P",
+        variables="BusPDR_BUS_ActivePower",
+        ylabel="P",
+        setpoint="ActivePowerSetpointPu",
+    )
+
+    drawn = report._with_stepped_setpoint(fig_p, _OC, 1)
+
+    assert drawn.variables == [
+        {"type": "bus", "variable": "ActivePower"},
+        {"type": "generator", "variable": "ActivePowerSetpointPu"},
+    ]
+
+
 def test_a_setpoint_step_of_zone_3_draws_no_setpoint(set_user_option):
     set_user_option(_OC, "setpoint_change_test_type", "PSetpoint")
     fig_p = FigureDescription(name="fig_P", variables="BusPDR_BUS_ActivePower", ylabel="P")
@@ -360,6 +379,17 @@ def test_build_oc_notices_without_reference_curves():
     assert watermark == "\\SetWatermarkText{INVALID}"
 
 
+@pytest.mark.parametrize(
+    "summary, says_why", [(Compliance.FaultDipUnachievable, True), (Compliance.Compliant, False)]
+)
+def test_the_page_of_a_test_whose_dip_is_out_of_reach_says_why_it_has_no_curves(summary, says_why):
+    """#831: the page said only that the test had no figure, not that it was never simulated."""
+    notices, watermark = report._build_oc_notices({"missed_columns": [], "summary": summary})
+
+    assert ("the fault search found no impedance" in notices) is says_why
+    assert watermark == "\\SetWatermarkText{}"
+
+
 def test_build_oc_notices_without_reference_curves_and_with_missed_columns():
     notices, watermark = report._build_oc_notices(
         {"missed_columns": ["BusPDR_BUS_Voltage"], "incomplete_curves": True}
@@ -372,6 +402,10 @@ def test_build_oc_notices_without_reference_curves_and_with_missed_columns():
 
 def test_a_stable_test_is_labelled_as_such():
     assert report._stability_label(True) == "stable"
+
+
+def test_a_test_whose_stability_is_unknown_is_labelled_not_available():
+    assert report._stability_label("N/A") == "N/A"
 
 
 def test_an_unstable_test_is_labelled_with_a_latex_command_in_red():
@@ -451,3 +485,292 @@ def test_the_summary_of_a_workbook_names_the_workbook_alone(monkeypatch, caplog)
     assert "***Workbook: Producer.xlsx***" in summary
     assert "Model dir" not in summary
     assert "Reference curves dir" not in summary
+
+
+@pytest.mark.parametrize("group_xfmrs, has_group_xfmr", [([], False), (None, True)])
+def test_each_unit_draws_the_switched_line_closing_and_opening_for_the_jumps_of_the_scr(
+    tmp_path, group_xfmrs, has_group_xfmr
+):
+    templates = (
+        Path(report.__file__).resolve().parent.parent
+        / "templates/revisions/20260723/reports/model/BESS/PCS_RTE-I16z1"
+    )
+    (tmp_path / "circuit_z1_switched_line.tikz").write_text(
+        (templates / "circuit_z1_switched_line.tikz").read_text()
+    )
+
+    report._render_zone1_circuits(
+        tmp_path, type("Producer", (), {"group_xfmrs": group_xfmrs}), 1, "Unit"
+    )
+
+    drawn_closing = (tmp_path / "Unit.circuit_z1_switched_line_closes.tikz").read_text()
+    drawn_opening = (tmp_path / "Unit.circuit_z1_switched_line_opens.tikz").read_text()
+    assert "[cspst]" in drawn_closing and "[ospst]" not in drawn_closing
+    assert "[ospst]" in drawn_opening and "[cspst]" not in drawn_opening
+    for drawn in (drawn_closing, drawn_opening):
+        assert "BLOCK" not in drawn
+        assert ("Group\\\\ transformer" in drawn) is has_group_xfmr
+
+    report._render_zone1_circuits(
+        tmp_path, type("Producer", (), {"group_xfmrs": [object()]}), 1, "Other"
+    )
+
+    assert (tmp_path / "Unit.circuit_z1_switched_line_closes.tikz").read_text() == drawn_closing
+    assert (tmp_path / "Unit.circuit_z1_switched_line_opens.tikz").read_text() == drawn_opening
+    assert (tmp_path / "Other.circuit_z1_switched_line_closes.tikz").exists()
+    assert (tmp_path / "Other.circuit_z1_switched_line_opens.tikz").exists()
+
+
+def test_no_report_of_a_pcs_defines_a_macro_its_copy_for_another_unit_would_define_again():
+    templates = Path(report.__file__).resolve().parent.parent / "templates"
+    reports_of_a_pcs = [
+        path
+        for path in templates.rglob("report.*.tex")
+        if "reports" in path.relative_to(templates).parts
+    ]
+
+    assert reports_of_a_pcs
+    for path in reports_of_a_pcs:
+        assert "\\newcommand" not in path.read_text(encoding="utf-8"), path
+
+
+class _LatexPcs:
+    def get_name(self):
+        return "PCS_RTE-I16z3"
+
+
+class _LatexProducer:
+    def get_sim_type_str(self):
+        return "model/PPM"
+
+
+class _LatexParameters:
+    def get_producer(self):
+        return _LatexProducer()
+
+
+_PACKAGED_REPORTS = Path(report.__file__).resolve().parent.parent / "templates"
+_PCS_REPORTS = Path("reports/model/PPM/PCS_RTE-I16z3")
+
+
+def _copy_the_templates(tmp_path: Path, monkeypatch, user_templates: dict) -> Path:
+    config_dir = tmp_path / "config"
+    user_dir = config_dir / "templates" / _PCS_REPORTS
+    user_dir.mkdir(parents=True)
+    for name, text in user_templates.items():
+        (user_dir / name).write_text(text)
+    monkeypatch.setattr(type(report.config), "get_config_dir", lambda self: config_dir)
+    latex_dir = tmp_path / "Latex"
+    latex_dir.mkdir()
+    report._copy_pcs_latex_files(
+        {"pcs": _LatexPcs(), "producer": "Producer"},
+        _LatexParameters(),
+        Path("templates/reports"),
+        latex_dir,
+    )
+    return latex_dir
+
+
+def test_a_user_report_template_replaces_the_packaged_one_of_the_same_name(
+    tmp_path, monkeypatch, set_user_option
+):
+    set_user_option("DTR", "current", "20240215")
+
+    latex_dir = _copy_the_templates(
+        tmp_path, monkeypatch, {"report.GridVoltageSwell.QMax.tex": "USER TEMPLATE"}
+    )
+
+    assert (latex_dir / "Producer.report.GridVoltageSwell.QMax.tex").read_text() == (
+        "USER TEMPLATE"
+    )
+    packaged = _PACKAGED_REPORTS / _PCS_REPORTS / "report.GridVoltageSwell.QMin.tex"
+    assert (latex_dir / "Producer.report.GridVoltageSwell.QMin.tex").read_text() == (
+        packaged.read_text()
+    )
+
+
+def test_a_user_report_template_replaces_the_one_of_the_revision_of_the_dtr(
+    tmp_path, monkeypatch, set_user_option
+):
+    set_user_option("DTR", "current", "20260723")
+
+    latex_dir = _copy_the_templates(
+        tmp_path, monkeypatch, {"report.GridVoltageDip.Qzero.tex": "USER TEMPLATE"}
+    )
+
+    assert (latex_dir / "Producer.report.GridVoltageDip.Qzero.tex").read_text() == (
+        "USER TEMPLATE"
+    )
+
+
+def test_the_revision_of_the_dtr_replaces_the_packaged_report_template(
+    tmp_path, monkeypatch, set_user_option
+):
+    set_user_option("DTR", "current", "20260723")
+
+    latex_dir = _copy_the_templates(tmp_path, monkeypatch, {})
+
+    delta = _PACKAGED_REPORTS / "revisions/20260723" / _PCS_REPORTS
+    assert (latex_dir / "Producer.report.GridVoltageDip.Qzero.tex").read_text() == (
+        (delta / "report.GridVoltageDip.Qzero.tex").read_text()
+    )
+
+
+def test_a_user_report_template_under_a_new_name_is_added_to_the_packaged_ones(
+    tmp_path, monkeypatch, set_user_option
+):
+    set_user_option("DTR", "current", "20240215")
+
+    latex_dir = _copy_the_templates(
+        tmp_path, monkeypatch, {"report.GridVoltageSwell.QMaxBis.tex": "USER TEMPLATE"}
+    )
+
+    assert (latex_dir / "Producer.report.GridVoltageSwell.QMaxBis.tex").exists()
+    assert (latex_dir / "Producer.report.GridVoltageSwell.QMax.tex").exists()
+
+
+class _CircuitPcs:
+    def __init__(self, zone: int):
+        self._zone = zone
+
+    def get_name(self):
+        return f"PCS_RTE-I16z{self._zone}"
+
+    def get_zone(self):
+        return self._zone
+
+
+class _CircuitProducer:
+    def __init__(self, group_xfmrs: list):
+        self.group_xfmrs = group_xfmrs
+
+    def get_category(self):
+        return "B"
+
+    def is_field_measurements(self):
+        return False
+
+
+_ZONE1_SCHEMATIC = "circuit_z1_setpoint.tikz"
+
+
+def _latex_dir_with_the_zone1_schematic(tmp_path: Path) -> Path:
+    shipped = (
+        Path(report.__file__).resolve().parent.parent
+        / "templates/reports/model/PPM/PCS_RTE-I16z1"
+        / _ZONE1_SCHEMATIC
+    )
+    (tmp_path / _ZONE1_SCHEMATIC).write_text(shipped.read_text())
+    (tmp_path / "report.tex").write_text("")
+    return tmp_path
+
+
+def _prepare(latex_dir: Path, zone: int, group_xfmrs: list, producer: str = "Producer") -> None:
+    pcs_results = {"producer": producer, "pcs": _CircuitPcs(zone)}
+    report._pcs_replace(latex_dir, pcs_results, "report.tex", _CircuitProducer(group_xfmrs))
+
+
+def _schematic_of(latex_dir: Path, unit: str = "Producer") -> str:
+    return (latex_dir / f"{unit}.{_ZONE1_SCHEMATIC}").read_text()
+
+
+def test_the_zone1_schematic_follows_the_zone1_model_when_a_zone3_pcs_gets_there_first(
+    tmp_path,
+):
+    latex_dir = _latex_dir_with_the_zone1_schematic(tmp_path)
+
+    _prepare(latex_dir, zone=3, group_xfmrs=[])
+    _prepare(latex_dir, zone=1, group_xfmrs=["Group_Xfmr"])
+
+    schematic = _schematic_of(latex_dir)
+    assert "Group\\\\ transformer" in schematic
+    assert "BLOCK" not in schematic
+
+
+def test_the_zone1_schematic_draws_no_group_transformer_the_zone1_model_lacks(tmp_path):
+    latex_dir = _latex_dir_with_the_zone1_schematic(tmp_path)
+
+    _prepare(latex_dir, zone=1, group_xfmrs=[])
+
+    schematic = _schematic_of(latex_dir)
+    assert "transformer" not in schematic
+    assert "BLOCK" not in schematic
+
+
+def test_a_zone3_pcs_leaves_the_zone1_schematic_to_the_zone1_pcs(tmp_path):
+    latex_dir = _latex_dir_with_the_zone1_schematic(tmp_path)
+    template = (latex_dir / _ZONE1_SCHEMATIC).read_text()
+
+    _prepare(latex_dir, zone=3, group_xfmrs=[])
+
+    assert (latex_dir / _ZONE1_SCHEMATIC).read_text() == template
+    assert not (latex_dir / f"Producer.{_ZONE1_SCHEMATIC}").exists()
+
+
+def test_each_zone1_unit_draws_its_own_schematic_from_the_shared_template(tmp_path):
+    latex_dir = _latex_dir_with_the_zone1_schematic(tmp_path)
+    template = (latex_dir / _ZONE1_SCHEMATIC).read_text()
+
+    _prepare(latex_dir, zone=1, group_xfmrs=["Group_Xfmr"], producer="Unit_A")
+    _prepare(latex_dir, zone=1, group_xfmrs=[], producer="Unit_B")
+
+    assert "Group\\\\ transformer" in _schematic_of(latex_dir, "UnitA")
+    assert "transformer" not in _schematic_of(latex_dir, "UnitB")
+    assert (latex_dir / _ZONE1_SCHEMATIC).read_text() == template
+
+
+def test_the_report_of_a_unit_names_the_files_of_the_unit(tmp_path):
+    latex_dir = _latex_dir_with_the_zone1_schematic(tmp_path)
+    (latex_dir / "report.tex").write_text("{{ producercommand }}")
+
+    _prepare(latex_dir, zone=1, group_xfmrs=[], producer="Unit_B")
+
+    assert "\\renewcommand{\\ProducerFiles}{UnitB}" in (latex_dir / "report.tex").read_text()
+
+
+def _test_of(pcs: str, operating_condition: str = "OC") -> Summary:
+    return Summary(
+        producer_name="Producer",
+        id=1,
+        zone=3,
+        pcs=pcs,
+        benchmark="Benchmark",
+        operating_condition=operating_condition,
+        compliance=Compliance.Compliant,
+        report_name="report.tex",
+    )
+
+
+def test_a_pcs_whose_execution_was_aborted_leaves_the_others_in_the_report(tmp_path, caplog):
+    (tmp_path / "Producer.report.RTE-I16z3.tex").write_text("")
+    tests = [
+        _test_of("PCS_RTE-I16z1", "First"),
+        _test_of("PCS_RTE-I16z1", "Second"),
+        _test_of("PCS_RTE-I16z3"),
+    ]
+    report_results = {
+        "Producer_PCS_RTE-I16z1": {},
+        "Producer_PCS_RTE-I16z3": {"producer": "Producer", "report_name": "report.RTE-I16z3.tex"},
+    }
+
+    with caplog.at_level(logging.WARNING, logger="DyCoV"):
+        reports = report._get_reports(tests, report_results, tmp_path)
+
+    assert reports == ["\\input{Producer.report.RTE-I16z3}"]
+    [warning] = [r.getMessage() for r in caplog.records if r.name == "DyCoV.Report"]
+    assert warning.endswith(
+        "Producer PCS_RTE-I16z1: its execution was aborted, so the report has no page of its tests"
+    )
+
+
+def test_the_summary_table_breaks_across_pages_with_its_header_on_each():
+    template = (
+        Path(report.__file__).resolve().parent.parent / "templates/reports/report.tex"
+    ).read_text()
+    summary = template[
+        template.index("\\section{Summary}") : template.index("{for report in reports}")
+    ]
+
+    assert "\\begin{longtable}" in summary
+    assert "\\endhead" in summary
+    assert "tabularx" not in summary

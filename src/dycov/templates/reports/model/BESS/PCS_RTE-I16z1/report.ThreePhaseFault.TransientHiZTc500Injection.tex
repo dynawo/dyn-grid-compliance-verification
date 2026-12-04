@@ -10,7 +10,7 @@
     \renewcommand{\OCname}{TransientHiZTc500Injection}
 
 
-    \subsection{Transient fault in injection: High-impedance fault ($V=0.7Un, 500ms$)}
+    \subsection{Transient fault in injection: High-impedance fault (dip of $0.7 U_{n}$, 500 ms)}
 
     Checks for compliant behavior of the generating unit under a grid scenario where there
     is a transient three-phase impedant fault with a voltage dip of 0.7 $U_{n}$.
@@ -42,6 +42,23 @@
             \bottomrule
         \end{tabular}
     \end{center}
+
+    \BLOCK{ if ranwith }
+    \noindent\begin{minipage}{\linewidth}
+    Conditions the simulation ran with, once the definitions of the test are resolved:
+    \begin{center}
+        \begin{tabular}{lc}
+            \toprule
+            \textbf{Condition} & \textbf{Value} \\
+            \midrule
+            \BLOCK{for row in ranwith}
+            {{row[0]}}         & {{row[1]}}                         \\
+            \BLOCK{endfor}
+            \bottomrule
+        \end{tabular}
+    \end{center}
+    \end{minipage}
+    \BLOCK{ endif }
 
     \GridSimulationHeaderZone{
         \GridCurvesDescriptionZone

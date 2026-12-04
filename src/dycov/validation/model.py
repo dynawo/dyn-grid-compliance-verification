@@ -14,14 +14,17 @@ import pandas as pd
 
 from dycov.configuration.cfg import config
 from dycov.core.validator import Validator
+from dycov.curves.curves import get_cfg_oc_name
 from dycov.curves.manager import CurvesManager
 from dycov.logging import dycov_logging
 from dycov.model.producer import Producer
 from dycov.validation import common, compared_curves, compliance_list
 from dycov.validation.checks import (
+    NOT_COMPUTABLE,
     calculate_curves_errors,
     calculate_errors,
     check_measurement,
+    combined_check,
     complete_setpoint_tracking,
     is_error_within_threshold,
     save_measurement_errors,
@@ -39,6 +42,9 @@ def _get_column_name(
         return "V"
     if modified_setpoint == "NetworkFrequencyPu":
         return "$\\omega"
+    tracked = compared_curves.by_label(modified_setpoint)
+    if tracked is not None:
+        return tracked.display
 
     return "Q"
 
@@ -72,6 +78,20 @@ class ModelValidator(Validator):
         )
         self._pcs_bm_name = pcs_bm_name
 
+    def __tracked_magnitude(self, oc_name: str) -> str | None:
+        """The label of the magnitude a test whose event drives no setpoint tracks, as its
+        ``tracked_magnitude`` names it."""
+        return config.get_value(
+            get_cfg_oc_name(self._pcs_name, self._bm_name, oc_name), "tracked_magnitude"
+        )
+
+    def __is_transient(self, oc_name: str) -> bool:
+        """Whether the magnitude a test tracks returns from its response to the event, as
+        ``transient_response`` declares it, instead of stepping to a new value."""
+        return config.get_boolean(
+            get_cfg_oc_name(self._pcs_name, self._bm_name, oc_name), "transient_response", False
+        )
+
     def __thresholds_family(self) -> str:
         """The family of [GridCode] thresholds the PCS applies to the controlled magnitude."""
         return config.get_value(self._pcs_name, "setpoint_tracking_thresholds", "")
@@ -90,6 +110,11 @@ class ModelValidator(Validator):
             zone, "active_power", self._get_calculated_curves().columns
         )
         if measurement_name is None:
+            return
+        if abs(self.__reference_value_before(measurement_name, start_event)) < (
+            common.get_ss_tolerance()
+        ):
+            results["t_P90_not_applicable"] = True
             return
 
         # In order to perform the calculation we must have as a starting point in time
@@ -111,15 +136,40 @@ class ModelValidator(Validator):
         results["t_P90_ref"] = t_P90_ref
         results["t_P90_error"] = abs(t_P90_ref - t_P90_calc)
 
+    def __reference_value_before(self, measurement_name: str, instant: float) -> float:
+        """The value of a reference curve right before an instant: the active power a fault
+        test starts from, which is what its recovery is timed against. A unit that injects none
+        has nothing to recover."""
+        values = [
+            value
+            for time, value in zip(
+                self._get_reference_curve_by_name("time"),
+                self._get_reference_curve_by_name(measurement_name),
+            )
+            if time < instant
+        ]
+        return values[-1] if values else self._get_reference_curve_by_name(measurement_name)[0]
+
+    def __response_step(self, measurement_name: str, start_event: float, transient: bool) -> float:
+        """The step of the reference response to an event that steps no setpoint: its change,
+        or the peak of a transient it returns from. The step-response indicators and the
+        tracking errors of such a test are measured against it."""
+        return common.get_response_step(
+            list(self._get_reference_curve_by_name(("time"))),
+            list(self._get_reference_curve_by_name((measurement_name))),
+            start_event,
+            transient,
+        )
+
     def __compare_event_times(
         self,
         measurement_name: str,
         start_event: float,
         setpoint_variation: float,
         results: dict,
+        transient: bool = False,
     ) -> None:
         results["t_event_start"] = start_event
-
         if compliance_list.contains_key(["reaction_time"], self._validations):
             res_reaction_time, res_reaction_target = common.get_reached_time(
                 0.1,
@@ -203,11 +253,13 @@ class ModelValidator(Validator):
                 list(self._get_calculated_curve_by_name(("time"))),
                 list(self._get_calculated_curve_by_name((measurement_name))),
                 start_event,
+                transient,
             )
             ref_overshoot = common.get_overshoot(
                 list(self._get_reference_curve_by_name(("time"))),
                 list(self._get_reference_curve_by_name((measurement_name))),
                 start_event,
+                transient,
             )
             results["calc_overshoot"] = res_overshoot
             results["ref_overshoot"] = ref_overshoot
@@ -250,7 +302,7 @@ class ModelValidator(Validator):
 
     def __is_stabilized(
         self, calculated_curves: pd.DataFrame, measurement_name: str, thr_ss_tol: float
-    ) -> bool:
+    ) -> bool | str:
         # The steady state is judged over the whole post-event window: a slice starting at the
         # settling instant is already inside the steady-state tube by construction.
         try:
@@ -260,9 +312,41 @@ class ModelValidator(Validator):
                 thr_ss_tol,
             )
         except ValueError:
-            return False
+            return NOT_COMPUTABLE
 
-        return is_stabilized
+        return bool(is_stabilized)
+
+    def __stability(self, zone: int, results: dict) -> None:
+        """The stability of the calculated curves after the event, which needs nothing else, so
+        a check that failed before it, or a missing reference, leaves it to be told."""
+        if not compliance_list.contains_key(
+            list(set(_MEAN_ABSOLUTE_ERROR_VALIDATIONS.values())), self._validations
+        ):
+            return
+        try:
+            self.__calculate_stability(zone, self._get_curves_by_windows("after")[0], results)
+        except ValueError:
+            dycov_logging.get_logger("Model Validator").warning(
+                "The stability of the calculated curves could not be told"
+            )
+
+    def __calculate_stability(self, zone: int, calculated_curves: pd.DataFrame, results: dict):
+        """Whether each curve a mean absolute error check compares settles after the event.
+        It depends on the calculated curve alone, so a test without reference curves has it too.
+        """
+        thr_ss_tol = config.get_float("GridCode", "thr_ss_tol", 100.0)
+        for curve in compared_curves.for_zone(zone):
+            validation = _MEAN_ABSOLUTE_ERROR_VALIDATIONS.get(curve.label)
+            if validation is None or not compliance_list.contains_key(
+                [validation], self._validations
+            ):
+                continue
+
+            column = compared_curves.column_of(zone, curve.label, calculated_curves.columns)
+            if column is not None:
+                results[f"mae_{curve.label}_1P_stabilized"] = self.__is_stabilized(
+                    calculated_curves, column, thr_ss_tol
+                )
 
     def __calculate_mean_absolute_error(
         self,
@@ -291,7 +375,6 @@ class ModelValidator(Validator):
             setpoint_variation,
         )
 
-        thr_ss_tol = config.get_float("GridCode", "thr_ss_tol", 100.0)
         for curve in compared_curves.for_zone(zone):
             validation = _MEAN_ABSOLUTE_ERROR_VALIDATIONS.get(curve.label)
             if validation is None or not compliance_list.contains_key(
@@ -307,11 +390,6 @@ class ModelValidator(Validator):
                 list(calculated_curves[column])[res_settlin_t_pos:],
                 list(reference_curves[column])[res_settlin_t_pos:],
                 1.0,
-            )
-            results[f"mae_{curve.label}_1P_stabilized"] = self.__is_stabilized(
-                calculated_curves,
-                column,
-                thr_ss_tol,
             )
 
             calculated_ss = np.average(list(calculated_curves[column])[res_settlin_t_pos:])
@@ -333,12 +411,20 @@ class ModelValidator(Validator):
         freq_peak: float,
         modified_setpoint: str,
         setpoint_variation: float,
+        tracks_response: bool = False,
+        transient: bool = False,
     ) -> dict:
         results = {}
-        step_magnitude = setpoint_variation
-        if setpoint_variation == 0.0:
-            step_magnitude = 1.0
         try:
+            measurement_name = common.get_measurement_name(
+                modified_setpoint, zone, self._get_calculated_curves().columns
+            )
+            response_step = (
+                self.__response_step(measurement_name, start_event, transient)
+                if tracks_response and not setpoint_variation
+                else setpoint_variation
+            )
+            step_magnitude = response_step or 1.0
             results = {
                 "before": calculate_errors(
                     self._get_curves_by_windows("before"), step_magnitude, zone
@@ -365,14 +451,12 @@ class ModelValidator(Validator):
                 results,
             )
 
-            measurement_name = common.get_measurement_name(
-                modified_setpoint, zone, self._get_calculated_curves().columns
-            )
             self.__compare_event_times(
                 measurement_name,
                 start_event,
-                setpoint_variation,
+                response_step,
                 results,
+                transient,
             )
             self.__compare_ideal_ramp(
                 measurement_name,
@@ -397,16 +481,20 @@ class ModelValidator(Validator):
             results["t_event_start"] = start_event
             results["is_invalid_test"] = "N/A"
 
+        self.__stability(zone, results)
         return results
 
     def __without_reference(self, start_event: float) -> dict:
-        """Every check of this validator compares against a reference curve.
+        """Every check of this validator but the stability compares against a reference curve.
 
-        Without one there is nothing to compute, but the test is still reported: each check
-        is marked as not available. The test itself is not invalid, so that the benchmark can
-        report it as missing its reference curves.
+        Without one there is nothing else to compute, but the test is still reported: each
+        check is marked as not available, and its dynamic behaviour is that of the calculated
+        curves. The test itself is not invalid, so that the benchmark can report it as missing
+        its reference curves.
         """
-        return {"t_event_start": start_event, "is_invalid_test": False}
+        results = {"t_event_start": start_event, "is_invalid_test": False}
+        self.__stability(self._producer.get_zone(), results)
+        return results
 
     def __create_results(
         self,
@@ -562,118 +650,27 @@ class ModelValidator(Validator):
         compliance_values: dict,
     ):
         thr_final_ss_mae = config.get_float("GridCode", "thr_final_ss_mae", 0.01)
-        if compliance_list.contains_key(["mean_absolute_error_voltage"], self._validations):
-            if "mae_voltage_1P" in compliance_values:
-                check_results["mae_voltage_1P"] = compliance_values["mae_voltage_1P"]
-                check_results["ss_error_voltage_1P"] = compliance_values["ss_error_voltage_1P"]
-                check_results["mae_voltage_1P_check"] = is_error_within_threshold(
-                    compliance_values["mae_voltage_1P"], thr_final_ss_mae
+        stability = []
+        for label, validation in _MEAN_ABSOLUTE_ERROR_VALIDATIONS.items():
+            if not compliance_list.contains_key([validation], self._validations):
+                continue
+
+            mae = f"mae_{label}_1P"
+            stabilized = compliance_values.get(f"{mae}_stabilized", NOT_COMPUTABLE)
+            check_results[f"{mae}_stabilized"] = stabilized
+            stability.append(stabilized)
+            if mae in compliance_values:
+                check_results[mae] = compliance_values[mae]
+                check_results[f"ss_error_{label}_1P"] = compliance_values[f"ss_error_{label}_1P"]
+                check_results[f"{mae}_check"] = is_error_within_threshold(
+                    compliance_values[mae], thr_final_ss_mae
                 )
-                check_results["mae_voltage_1P_stabilized"] = compliance_values[
-                    "mae_voltage_1P_stabilized"
-                ]
-                check_results["stabilized"] &= check_results["mae_voltage_1P_stabilized"]
-                check_results["compliance"] &= (
-                    check_results["mae_voltage_1P_check"]
-                    & check_results["mae_voltage_1P_stabilized"]
-                )
+                check_results["compliance"] &= check_results[f"{mae}_check"] & (stabilized is True)
             else:
-                check_results["mae_voltage_1P_check"] = "N/A"
-                check_results["mae_voltage_1P_stabilized"] = "N/A"
-                check_results["stabilized"] = False
+                check_results[f"{mae}_check"] = "N/A"
                 check_results["compliance"] = False
 
-        if compliance_list.contains_key(["mean_absolute_error_power_1P"], self._validations):
-            if "mae_active_power_1P" in compliance_values:
-                check_results["mae_active_power_1P"] = compliance_values["mae_active_power_1P"]
-                check_results["ss_error_active_power_1P"] = compliance_values[
-                    "ss_error_active_power_1P"
-                ]
-                check_results["mae_active_power_1P_check"] = is_error_within_threshold(
-                    compliance_values["mae_active_power_1P"], thr_final_ss_mae
-                )
-                check_results["mae_active_power_1P_stabilized"] = compliance_values[
-                    "mae_active_power_1P_stabilized"
-                ]
-                check_results["stabilized"] &= check_results["mae_active_power_1P_stabilized"]
-                check_results["compliance"] &= (
-                    check_results["mae_active_power_1P_check"]
-                    & check_results["mae_active_power_1P_stabilized"]
-                )
-            else:
-                check_results["mae_active_power_1P_check"] = "N/A"
-                check_results["mae_active_power_1P_stabilized"] = "N/A"
-                check_results["stabilized"] = False
-                check_results["compliance"] = False
-
-            if "mae_reactive_power_1P" in compliance_values:
-                check_results["mae_reactive_power_1P"] = compliance_values["mae_reactive_power_1P"]
-                check_results["ss_error_reactive_power_1P"] = compliance_values[
-                    "ss_error_reactive_power_1P"
-                ]
-                check_results["mae_reactive_power_1P_check"] = is_error_within_threshold(
-                    compliance_values["mae_reactive_power_1P"], thr_final_ss_mae
-                )
-                check_results["mae_reactive_power_1P_stabilized"] = compliance_values[
-                    "mae_reactive_power_1P_stabilized"
-                ]
-                check_results["stabilized"] &= check_results["mae_reactive_power_1P_stabilized"]
-                check_results["compliance"] &= (
-                    check_results["mae_reactive_power_1P_check"]
-                    & check_results["mae_reactive_power_1P_stabilized"]
-                )
-            else:
-                check_results["mae_reactive_power_1P_check"] = "N/A"
-                check_results["mae_reactive_power_1P_stabilized"] = "N/A"
-                check_results["stabilized"] = False
-                check_results["compliance"] = False
-
-        if compliance_list.contains_key(["mean_absolute_error_injection_1P"], self._validations):
-            if "mae_active_current_1P" in compliance_values:
-                check_results["mae_active_current_1P"] = compliance_values["mae_active_current_1P"]
-                check_results["ss_error_active_current_1P"] = compliance_values[
-                    "ss_error_active_current_1P"
-                ]
-                check_results["mae_active_current_1P_check"] = is_error_within_threshold(
-                    compliance_values["mae_active_current_1P"], thr_final_ss_mae
-                )
-                check_results["mae_active_current_1P_stabilized"] = compliance_values[
-                    "mae_active_current_1P_stabilized"
-                ]
-                check_results["stabilized"] &= check_results["mae_active_current_1P_stabilized"]
-                check_results["compliance"] &= (
-                    check_results["mae_active_current_1P_check"]
-                    & check_results["mae_active_current_1P_stabilized"]
-                )
-            else:
-                check_results["mae_active_current_1P_check"] = "N/A"
-                check_results["mae_active_current_1P_stabilized"] = "N/A"
-                check_results["stabilized"] = False
-                check_results["compliance"] = False
-
-            if "mae_reactive_current_1P" in compliance_values:
-                check_results["mae_reactive_current_1P"] = compliance_values[
-                    "mae_reactive_current_1P"
-                ]
-                check_results["ss_error_reactive_current_1P"] = compliance_values[
-                    "ss_error_reactive_current_1P"
-                ]
-                check_results["mae_reactive_current_1P_check"] = is_error_within_threshold(
-                    compliance_values["mae_reactive_current_1P"], thr_final_ss_mae
-                )
-                check_results["mae_reactive_current_1P_stabilized"] = compliance_values[
-                    "mae_reactive_current_1P_stabilized"
-                ]
-                check_results["stabilized"] &= check_results["mae_reactive_current_1P_stabilized"]
-                check_results["compliance"] &= (
-                    check_results["mae_reactive_current_1P_check"]
-                    & check_results["mae_reactive_current_1P_stabilized"]
-                )
-            else:
-                check_results["mae_reactive_current_1P_check"] = "N/A"
-                check_results["mae_reactive_current_1P_stabilized"] = "N/A"
-                check_results["stabilized"] = False
-                check_results["compliance"] = False
+        check_results["stabilized"] = combined_check(stability)
 
     def __check(
         self,
@@ -746,7 +743,9 @@ class ModelValidator(Validator):
             check_results["setpoint_tracking_reactive_power_name"] = "Q"
 
         if compliance_list.contains_key(["active_power_recovery"], self._validations):
-            if "t_P90_error" in compliance_values:
+            if compliance_values.get("t_P90_not_applicable"):
+                check_results["t_P90_check"] = "N/A"
+            elif "t_P90_error" in compliance_values:
                 check_results["t_P90_error"] = compliance_values["t_P90_error"]
                 t_P90_threshold = min(compliance_values["t_P90_ref"] * 0.1, 100 / 1000)
                 check_results["t_P90_threshold"] = t_P90_threshold
@@ -849,6 +848,12 @@ class ModelValidator(Validator):
         if event_params["connect_to"] == "NetworkFrequencyPu":
             freq_peak = float(event_params["step_value"])
 
+        tracked_magnitude = self.__tracked_magnitude(oc_name)
+        tracked = tracked_magnitude or compared_curves.tracked_on(
+            self._producer.get_zone(),
+            event_params["connect_to"],
+            self._producer.controls_internal_node2(),
+        )
         model_results = (
             self.__calculate(
                 self._producer.get_zone(),
@@ -856,17 +861,16 @@ class ModelValidator(Validator):
                 event_params["duration_time"],
                 freq0,
                 freq_peak,
-                event_params["connect_to"],
+                tracked,
                 abs(self._setpoint_variation),
+                tracks_response=tracked_magnitude is not None,
+                transient=self.__is_transient(oc_name),
             )
             if has_reference
             else self.__without_reference(event_params["start_time"])
         )
 
-        results = self.__check(
-            model_results,
-            event_params["connect_to"],
-        )
+        results = self.__check(model_results, tracked)
 
         exclusion_windows = self._get_exclusion_windows()
         results["event_exclusion_window_start"] = exclusion_windows.event_start

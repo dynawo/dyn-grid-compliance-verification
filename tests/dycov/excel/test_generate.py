@@ -90,13 +90,36 @@ def test_reference_curves_report_names_what_is_still_missing():
             "tests": 3,
             "copied": 2,
             "missing": ["rise.csv"],
+            "missing_from": [(Path("/curves"), ["rise.csv"])],
             "unfilled": ["PCS_RTE-I16z1.SetPointStep.Active"],
+            "without_row": ["PCS_RTE-I16z3.GridVoltageSwell.Qzero"],
         }
     )
 
     assert "tests described : 3" in report
     assert ".csv missing    : 1" in report and "rise.csv" in report
     assert "metadata to fill: 1" in report and "SetPointStep.Active" in report
+    assert "rows missing    : 1" in report and "GridVoltageSwell.Qzero" in report
+
+
+def test_reference_curves_report_says_where_each_missing_curve_goes():
+    report = G._reference_curves_report(
+        {
+            "target": Path("/out/ReferenceCurves/Producer"),
+            "tests": 3,
+            "copied": 0,
+            "missing": ["a.csv", "b.csv", "c.csv"],
+            "missing_from": [(Path("/wb/../curves"), ["a.csv", "b.csv"]), (None, ["c.csv"])],
+            "unfilled": [],
+            "without_row": [],
+        }
+    )
+
+    assert ".csv missing    : 3" in report
+    assert "excel2inputs and --excel both read, then convert the workbook again" in report
+    assert "/curves: a.csv, b.csv" in report
+    assert "give it one in its results folder cell): c.csv" in report
+    assert "next to the .dict" not in report
 
 
 def test_reference_curves_report_says_when_the_sheets_describe_nothing():
@@ -318,3 +341,17 @@ def test_a_multiple_plant_writes_one_zone1_per_unit_and_all_of_them_in_zone3(
     z3.read(root / "Zone3" / "Producer.ini")
     assert z3.get("DEFAULT", "P_sharing_PV_Array1").strip() == "1"
     assert z3.get("DEFAULT", "P_sharing_PV_Array2").strip() == "0.4"
+
+
+def test_a_workbook_without_the_rows_of_the_revision_is_warned_about(caplog):
+    curves = {"without_row": ["PCS_RTE-I16z3.GridVoltageSwell.Qzero"]}
+
+    G._warn_without_row(Path("Producer.xlsx"), curves)
+
+    assert "Producer.xlsx has no row for PCS_RTE-I16z3.GridVoltageSwell.Qzero" in caplog.text
+
+
+def test_a_workbook_with_every_row_of_the_revision_is_not_warned_about(caplog):
+    G._warn_without_row(Path("Producer.xlsx"), {"without_row": []})
+
+    assert "has no row" not in caplog.text

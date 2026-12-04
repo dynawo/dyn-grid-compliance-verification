@@ -179,8 +179,8 @@ declared the same way.
 
 ## 5. Step 2 — One operating condition per active power level
 
-Each benchmark runs at the three active power levels the fiche fixes, so it
-has three operating conditions. Name them after the level:
+Each benchmark runs at the active power levels the fiche fixes that were
+recorded, one operating condition per level. Name them after the level:
 
 ```ini
 [PCS-OperatingConditions]
@@ -355,10 +355,10 @@ sim_t_event_start = 20
 fault_duration = 0.05
 ```
 
-**Frequency ramp.** The ramp DyCoV simulates is fixed by its `Ramp` frequency
-model: +0.01 pu (0.5 Hz) over 0.25 s, starting at 20 s. A record can be
-declared as this kind only if it shows that excursion, and the event keys
-describe that same ramp to the tests.
+**Frequency ramp.** The event keys are the ramp DyCoV simulates and checks:
+`sim_t_event_start` its start, `fault_duration` its duration and
+`setpoint_step_value` its height, in pu of the nominal frequency, so they
+declare the excursion the record shows.
 
 ```ini
 [PCS_RTE-F16z3.GridFreqRamp.Pmax]
@@ -494,7 +494,7 @@ manual):
 
 | Key | Checks | Needs |
 |---|---|---|
-| `reaction_time` | The time to reach 10 % of the step, simulated vs recorded, within `thr_reaction_time` (10 %). | A step on the controlled magnitude. |
+| `reaction_time` | The time to reach 10 % of the step, simulated vs recorded, within `thr_reaction_time` (10 %); the revisions of the DTR from 20251013 on give no limit, and report the time and its deviation without a verdict. | A step on the controlled magnitude. |
 | `rise_time` | The time to reach 90 % of the step, within `thr_rise_time` (10 %). | Idem. |
 | `settling_time` | The time to enter and stay in the tolerance band of the final value, within `thr_settling_time` (10 %). | Idem. |
 | `overshoot` | The excess of the maximum over the final value, within `thr_overshoot` (15 %). | Idem. |
@@ -617,7 +617,7 @@ in your configuration directory.
   parameters of the model against the mode of the test.
 - **Large errors right after the event**: `sim_t_event_start` of the
   declaration and of the record's `.dict` differ, so the two curves are
-  compared out of phase. A frequency ramp always starts at 20 s.
+  compared out of phase.
 - **Errors far larger than expected everywhere**: `setpoint_step_value` does
   not match the step actually applied; the errors of the controlled magnitude
   are expressed in pu of that value.

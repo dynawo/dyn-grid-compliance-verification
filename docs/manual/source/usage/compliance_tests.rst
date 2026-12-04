@@ -61,6 +61,13 @@ Three keys of the operating condition decide what the tests look at:
   pu of it. For a fault (``bolted_fault`` or ``hiz_fault``) the errors are
   expressed in pu of the magnitude.
 
+An event of the grid that steps no setpoint, as in the tests of the Fiche I18
+that the version Type C/D of the Fiche I16 simulates, names instead the
+magnitude its setpoint-tracking test follows with ``tracked_magnitude``, and
+its errors, with no setpoint step to refer them to, are relative to the step of
+the reference response: its change for a step of the grid voltage, and the peak
+of a transient it returns from for the other tests.
+
 The error metrics, computed per window on the difference between the
 simulated and the reference curve, are the ones of IEC 61400-27-2: **ME**,
 the mean error; **MAE**, the mean absolute error; **MXE**, the maximum
@@ -92,9 +99,12 @@ Step-response characteristics
 ``reaction_time``
   Interval between the step and the instant the controlled magnitude first
   reaches 10 % of the change, on the simulated and on the reference curve.
-  Passes when the simulated time is within ``thr_reaction_time`` (default
-  ``0.10``, i.e. 10 %) of the reference one. Needs a step on the controlled
-  magnitude: a setpoint step or a grid voltage step.
+  Passes when the simulated time is within ``thr_reaction_time`` (``0.10``,
+  i.e. 10 %, in the revision of 15/02/2024) of the reference one. The
+  revisions of the DTR from 20251013 on withdraw that criterion
+  (``thr_reaction_time = none``): the report then gives the time and its
+  deviation, and no verdict. Needs a step on the controlled magnitude: a
+  setpoint step or a grid voltage step.
 
 ``rise_time``
   Interval between the reaction time (the 10 % crossing) and the instant the
@@ -126,13 +136,15 @@ Tracking of the controlled magnitude
 ``setpoint_tracking_controlled_magnitude``
   ME, MAE and MXE of the controlled magnitude in each window, in pu of the
   step. The thresholds are a family of ``[GridCode]`` keys named by the
-  ``setpoint_tracking_thresholds`` key of the PCS: ``thr_reftrack_<metric>_<window>``
-  when the PCS names none (PCS I16: 0.05/0.02/0.03 before and after the
-  event, 0.08/0.05/0.07 during it, for MXE/ME/MAE) and
-  ``thr_FT_reftrack_<metric>_<window>`` for ``FT`` (PCS F16: 0.05/0.03/0.04
-  and 0.10/0.05/0.07). Needs a setpoint step. Activating it also narrows the
-  exclusion intervals of the windows to ``t_windowLPF_excl_start``, since a
-  step has no transient to leave out.
+  ``setpoint_tracking_thresholds`` key of the PCS:
+  ``thr_reftrack_<metric>_<window>`` when the PCS names none (PCS I16:
+  0.05/0.02/0.03 before and after the event, 0.08/0.05/0.07 during it, for
+  MXE/ME/MAE) and ``thr_FT_reftrack_<metric>_<window>`` for ``FT`` (PCS F16:
+  0.05/0.03/0.04 and 0.10/0.05/0.07). Needs a setpoint step, or a
+  ``tracked_magnitude``. Activating it also narrows the exclusion intervals of
+  the windows to ``t_windowLPF_excl_start``, since a step has no transient to
+  leave out; its 20 ms are also those the Fiche I16.2 excludes after the event
+  of a test of the Fiche I18.
 
 ``setpoint_tracking_active_power``, ``setpoint_tracking_reactive_power``
   The same metrics and thresholds applied to the active or the reactive power
@@ -172,7 +184,8 @@ Faults, dips and swells
   Time to recover 90 % of the active power measured one third into the fault,
   on the simulated and on the reference curve. Passes when the difference is
   below the lesser of 10 % of the reference time and 100 ms. Needs a fault or
-  a dip.
+  a dip. Not applicable when the reference carries no active power before the
+  event, within ``thr_ss_tol``: there is nothing to recover.
 
 Frequency ramp
 ^^^^^^^^^^^^^^

@@ -58,8 +58,9 @@ and ``p_min_consumption``), ``Qmax`` and
 and nominal voltages at the PDR). Powers are in pu of the 100 MVA base of
 the simulation, voltages in pu of the nominal voltage. Writing
 ``PmaxConsumption`` in ``pdr_P`` marks a storage operating condition as a
-consumption one. A definition that names an unknown magnitude aborts the
-run, naming the file and line it was read from.
+consumption one. A definition that names an unknown magnitude ends the test
+that reads it as *Invalid test*, naming the file and line it was read from;
+the other tests run.
 
 
 Benchmarks and operating conditions
@@ -83,6 +84,9 @@ PPM; maximum and 50 % consumption, 50 % and maximum injection for a BESS.
 Both are free names, with one exception noted under the voltage dip and
 swell; they name the sections below, the records
 (``PCS_RTE-F16z3.<Benchmark>.<OperatingCondition>.csv``) and the figures.
+
+Declare only the operating conditions recorded: one declared without its
+record is still simulated, and reported as *Missing some reference curves*.
 
 
 The sections of a declared test
@@ -450,11 +454,10 @@ Grid frequency ramp
 ^^^^^^^^^^^^^^^^^^^
 
 The frequency reference of the units follows a ramp, the grid being an
-infinite bus behind a line. The ramp DyCoV simulates is fixed by its
-``Ramp`` frequency model: +0.01 pu (0.5 Hz) over 0.25 s, starting at 20 s.
-A record can only be declared as this kind of test if it shows that
-excursion, and the event keys below describe that same ramp to the
-compliance tests.
+infinite bus behind a line. The event keys below are the ramp DyCoV
+simulates and checks: ``sim_t_event_start`` its start, ``fault_duration``
+its duration and ``setpoint_step_value`` its height, in pu of the nominal
+frequency, so they declare the excursion the record shows.
 
 .. code-block:: ini
 

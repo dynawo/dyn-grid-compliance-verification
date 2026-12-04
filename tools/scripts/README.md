@@ -4,7 +4,7 @@
 | --- | --- |
 | `test_tool.sh` | Runs the bundled examples: model validation, performance verification and envelope generation. Documented below. |
 | `regenerate_curves.sh` | Regenerates every curve directory of the examples, the last step before a release. It is the launcher of the four stages below. See the final section. |
-| `regenerate_f16.sh` | Stage 1: declares the tests of the DTR Fiche F16 in every Model example and announces their records. |
+| `regenerate_f16.sh` | Stage 1: declares the tests of the DTR Fiche F16 in every Model example and announces the delivery of their records. |
 | `regenerate_producer_inis.sh` | Stage 2: writes the producer each curve directory declares. |
 | `regenerate_reference_curves.sh` | Stage 3: runs every Model example and writes its reference curves. |
 | `regenerate_one_example.sh` | The whole cycle of one Model example: run, check, anonymize, write. Stage 3 is this, once per example. |
@@ -12,6 +12,7 @@
 | `curves_common.sh` | What the four stages share: the anonymizer's settings, and how a curve directory is written. Sourced, not run. |
 | `example_inputs.py` | Writes the inputs of a curve directory — the producer declaration and the F16 one — from `example_inputs.ini`. |
 | `declared_tests.py` | Checks that a run covered every test the PCS and the examples declare. |
+| `overall_results.py` | Counts the overall result of every test in a log of `test_tool.sh`, for its summary. |
 | `fetch_example_curves.sh` | Puts the curves of the examples in a clone, from the asset of a release. The quick alternative to regenerating them. |
 | `models.sh` | The catalogue of Model examples, sourced by both of the above. Adding an example is one edit here. |
 | `extract_curves.sh` | Pulls the curves of a results tree into a flat directory. |
@@ -21,7 +22,7 @@
 
 # `test_tool.sh` — Integration Runner for **dycov**
 
-This script orchestrates automated runs of **dycov** to **validate models**, **verify performance**, and **generate envelopes** across the project’s examples. It supports filtering by **IEC** and **WECC** families, controls input/output locations, and runs tasks **in parallel** to speed up execution. At the end of the run, it also **summarizes Overall Result counts** and produces CSV and optional charts.
+This script orchestrates automated runs of **dycov** to **validate models**, **verify performance**, and **generate envelopes** across the project’s examples. It supports filtering by **IEC**, **WECC** and **Grid Forming** families, controls input/output locations, and runs tasks **in parallel** to speed up execution. At the end of the run, it also **summarizes Overall Result counts** and produces CSV and optional charts.
 
 > **Path:** `tools/scripts/test_tool.sh`  
 > **Phases:**
@@ -57,7 +58,7 @@ tools/scripts/test_tool.sh
 
 Running with **no options** will:
 
-*   Include both **IEC** and **WECC** models (defaults).
+*   Include the **IEC**, **WECC** and **Grid Forming** models (defaults).
 *   Run **Validation + Performance + Envelope Generation** (all enabled by default).
 *   Use `./examples` as input and `../Results` as output.
 *   Write the run log to `../Results/test_tool.log`.
@@ -74,8 +75,9 @@ Running with **no options** will:
 -o, --output <path>     Output/results path (default: ../Results)
 -r, --remove            Remove the output path if it exists (clean run)
 
---iec                   Include only IEC families (disables WECC)
---wecc                  Include only WECC families (disables IEC)
+--iec                   Include only IEC families (disables WECC and GFM)
+--wecc                  Include only WECC families (disables IEC and GFM)
+--gfm                   Include only Grid Forming families (disables IEC and WECC)
 
 -v, --validate          Run only the Model Validation
 -p, --performance       Run only the Electrical Performance Verification
@@ -86,8 +88,8 @@ Running with **no options** will:
 
 ### Defaults & interactions
 
-*   Defaults: `iec_models=true`, `wecc_models=true`, `validate=true`, `performance=true`, `generate=true`.
-*   `--iec` disables WECC; `--wecc` disables IEC.
+*   Defaults: `iec_models=true`, `wecc_models=true`, `gfm_models=true`, `validate=true`, `performance=true`, `generate=true`.
+*   `--iec`, `--wecc` and `--gfm` each keep only their own family.
 *   Phase selectors are **exclusive**: choosing one sets the other two to `false`.
 *   `--remove` cleans the output dir before the run.
 
@@ -101,6 +103,7 @@ Running with **no options** will:
 *   **WECC Wind**: `WECC31`, `WECC32`, `WECC4A`, `WECC4B` (`WECC4`, the multi-generator example, is not usable yet and is left out)
 *   **WECC PV**: `WECCCurrentSource`, `WECCVoltageSource1`, `WECCVoltageSource2`, `WECCVoltageSource3`, `WECCVoltageSource4`
 *   **WECC BESS**: `WECC`
+*   **Grid Forming BESS**: `GridFormingDroop` and `GridFormingEpri`, installations of type C validated against the Fiche I16.2: their Zone 1 unit is the droop and the EPRI Grid Forming converter of Dynawo, and their Zone 3 a WECC storage plant of 40 MW at 225 kV, the size that makes them type C
 *   Paths per model:
     *   Input: `${examples_path}/Model/<Family>/<Model>/Dynawo`
     *   References: `${examples_path}/Model/<Family>/<Model>/ReferenceCurves`
@@ -150,7 +153,7 @@ Running with **no options** will:
 ## 6) Examples
 
 ```bash
-# Full run (IEC + WECC; all validations; default paths)
+# Full run (IEC + WECC + Grid Forming; all validations; default paths)
 tools/scripts/test_tool.sh
 
 # Clean run (remove previous results, then run everything)
@@ -205,10 +208,11 @@ tools/scripts/regenerate_curves.sh --launcher "$DYNAWOPATH/dynawo.sh"
 It launches four stages, each a script of its own that can be run alone. The order is not a
 matter of taste:
 
-1.  **`regenerate_f16.sh`** — writes the F16 declaration of every Model example and announces the
-    records of the tests it declares. It has to be first: a declared test of Fiche F16 is run
-    only where its record exists, so the dictionary that names the record goes in before the run,
-    and the run is then what produces the curves the record is made of.
+1.  **`regenerate_f16.sh`** — writes the F16 declaration of every Model example, and the index of
+    its reference curves when it has none, which the tool writes from the model and without which
+    the run does not start. It has to be first: a test of Fiche F16 is run because the
+    declaration names it, so the declaration goes in before the run, and the run is then what
+    produces the curves the record is made of.
 2.  **`regenerate_producer_inis.sh`** — writes the producer each curve directory declares, from
     the model whose curves it ships.
 3.  **`regenerate_reference_curves.sh`** — the reference curves of every Model example. Each
@@ -220,8 +224,18 @@ matter of taste:
     model: the Model ones from the run of stage 3, the Performance ones from a run of their own,
     in performance mode.
 
-Run `--help` on any of them for what it does. Five things are worth knowing before using it:
+Run `--help` on any of them for what it does. Six things are worth knowing before using it:
 
+*   **One regeneration writes the set of one revision of the DTR.** It follows the revision
+    `release.ini` names, the newest the release implements, unless `--dtr <YYYYMMDD>` asks for
+    another one the tool implements. Every run of every stage reads `release.ini`, or, for another
+    revision, a copy of it written in the working path, so asking for one changes nothing in the
+    repository; the F16 declaration of stage 1 takes the power levels, the checks and the figures
+    of the template of the declaration as that revision writes it. Stage 4 reads the run of
+    stage 3, so it follows the revision of that run, and stops when asked for another one; so
+    does `--reuse`, which anonymizes the runs as the revision they followed, and stops when they
+    followed several, or another than the one asked for. A test the revision does not run leaves
+    no curve, and `examples/.curves-release` records the revision with the commit.
 *   **The run stops at the curves.** The anonymizer reads only the curves of each test and
     the record of what its simulation ran with, so the runs of stages 3 and 4 pass
     `--curves-only`: no check, no figure, no report. The summary of each run still lists
@@ -234,8 +248,8 @@ Run `--help` on any of them for what it does. Five things are worth knowing befo
     swings at the bottom of a dip — never an oscillation of the solver, so the script turns it
     off and says so in its own `--help`.
 *   **Nothing is deduced.** The producer of a curve directory is the producer of the example its
-    curves come from, named in `models.sh`; what no model states — the apparent power, the power
-    levels of the F16 tests — is in `example_inputs.ini`. Both are data, not logic.
+    curves come from, named in `models.sh`; what no model states — the apparent power, the steps
+    of the F16 tests — is in `example_inputs.ini`. Both are data, not logic.
 *   **Each directory is written whole.** The curves, their dictionaries and the index of both
     come from the anonymized run, so a test that is no longer run leaves nothing behind, and the
     dictionaries carry the event of the run that produced them rather than a stale one.

@@ -11,7 +11,10 @@ tool runs.
 
 ``--user-config <file>`` reads another configuration file on top of
 ``config.ini`` for one execution: its options take precedence, and those it
-does not set keep the value ``config.ini`` gives them. A file that does not
+does not set keep the value ``config.ini`` gives them. Like ``--debug`` and
+``--diagnostic``, it goes before the command or after it: ``dycov --user-config
+my.ini validate ...`` and ``dycov validate ... --user-config my.ini`` are the
+same. The short ``-d`` of ``--debug`` goes before the command only. A file that does not
 exist or cannot be read stops the run with an error, and a value definition of
 that file DyCoV cannot use is reported with its line in it.
 
@@ -60,8 +63,10 @@ The ``[DTR]`` section holds it:
   another norm in silence.
 
 To run the same producer against two revisions, give each run a file with
-``--user-config`` that sets its ``current``. Only the criteria change, so the
-curves need no regeneration.
+``--user-config`` that sets its ``current``. The curves of a test both
+revisions share need no regeneration; a test one of them adds or changes, such
+as those of the Fiche I16.2 of a storage installation of type C or D under the
+revision 20260723, needs reference curves of its own.
 
 The revision to use is the one in force at the date of the *Proposition
 Technique et Financière* of the installation, because the specifications of
@@ -252,6 +257,13 @@ it changes; the rest keeps the packaged value. It is also the most specific
 file DyCoV reads, so a PCS section written there wins over the same section
 written in ``config.ini``.
 
+A report template placed there replaces the packaged template of the same name,
+and the one of the selected DTR revision; a template under a new name is added
+to them. So does any other file of the report placed there, such as the logo
+``TSO_logo.pdf``. The report of every PCS is compiled in one folder, so a file
+that several PCS ship under the same name, such as ``commonz3.tex``, has to be
+placed in the directory of each of them.
+
 
 Modifying the Benchmarks of a PCS
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -325,8 +337,10 @@ e.g. ``-0.5*Pmax``). The base magnitudes are (all names case-sensitive):
 
 Any base magnitude is accepted in any key — the tool does not restrict, say,
 voltage keys to voltage magnitudes. A definition that cannot be parsed, or
-that names an unknown magnitude, aborts the run with an error identifying the
-configuration file and option it was read from.
+that names an unknown magnitude, ends the test that reads it as *Invalid test*,
+with an error identifying the configuration file and option it was read from;
+the other tests run. ``reference_step_size`` is read only when the report is
+drawn, and a rejected one aborts the report of its PCS.
 
 ``Snom`` and ``Unom`` use the same base as the HTML and report figures (powers in
 per-unit of :math:`S_{nom}`, voltage in per-unit of :math:`U_{nom}`), so the

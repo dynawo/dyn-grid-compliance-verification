@@ -18,8 +18,10 @@ Each output has its own module: this one only decides what to build and reports 
 from __future__ import annotations
 
 import configparser
+import os
 from pathlib import Path
 
+from dycov.configuration.cfg import config as cfg_config
 from dycov.excel import names, par, protection
 from dycov.excel import parse as P
 from dycov.excel import producer_dyd as dyd
@@ -63,6 +65,23 @@ def _submodel_report(units: list, selections: list, control_params: list) -> str
     return "\n".join(lines)
 
 
+def _where_the_curves_go(missing_from: list) -> list:
+    """Where each missing ``.csv`` belongs: in the folder its signal sheet names, which both
+    ``excel2inputs`` and ``--excel`` read, the latter converting the workbook again elsewhere."""
+    lines = [
+        "                    put them in the folder each signal sheet names, which excel2inputs"
+        " and --excel both read, then convert the workbook again:"
+    ]
+    for folder, files in missing_from:
+        where = (
+            os.path.normpath(str(folder))
+            if folder
+            else "(the sheet names no folder: give it one in its results folder cell)"
+        )
+        lines.append("                    %s: %s" % (where, ", ".join(files)))
+    return lines
+
+
 def _reference_curves_report(curves: dict) -> str:
     """Report what the signal sheets produced, and which .csv files are still to be provided."""
     if not curves["tests"]:
@@ -77,16 +96,35 @@ def _reference_curves_report(curves: dict) -> str:
         "  .csv copied     : %d" % curves["copied"],
     ]
     if curves["missing"]:
-        lines.append(
-            "  .csv missing    : %d (copy them next to the .dict files: %s)"
-            % (len(curves["missing"]), ", ".join(curves["missing"][:4]))
-        )
+        lines.append("  .csv missing    : %d" % len(curves["missing"]))
+        lines += _where_the_curves_go(curves.get("missing_from", []))
     if curves["unfilled"]:
         lines.append(
             "  metadata to fill: %d (the workbook leaves some column empty for: %s)"
             % (len(curves["unfilled"]), ", ".join(curves["unfilled"][:4]))
         )
+    if curves["without_row"]:
+        lines.append(
+            "  rows missing    : %d (the DTR revision %s runs them: %s)"
+            % (
+                len(curves["without_row"]),
+                cfg_config.get_value("DTR", "current"),
+                ", ".join(curves["without_row"][:4]),
+            )
+        )
     return "\n".join(lines)
+
+
+def _warn_without_row(excel: Path, curves: dict) -> None:
+    """A workbook made on the template of another revision of the DTR lacks the rows of the
+    tests this one adds: they would run without a reference, and nothing else would say why."""
+    if curves["without_row"]:
+        dycov_logging.get_logger("Excel").warning(
+            f"{excel.name} has no row for {', '.join(curves['without_row'])}, which the DTR "
+            f"revision {cfg_config.get_value('DTR', 'current')} runs: those tests will have no "
+            f"reference curves. Copy the data of the workbook into the template the release "
+            f"ships, which has a row for every test of every revision."
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -289,6 +327,7 @@ def generate(excel: Path, outdir: Path) -> str:
     (unit,) = units
     signals = sig.parse_signals(workbook, unit.gen_id, storage=template == "model_BESS")
     curves = rc.write_reference_curves(outdir, PRODUCER_NAME, signals, excel.parent)
+    _warn_without_row(excel, curves)
 
     return "\n".join(
         [

@@ -28,8 +28,8 @@ class SimulationOutcomeError(ValueError):
 
     Carries the ``SimulationError`` to report for the operating condition. Being a
     distinct type keeps the outcomes a test may legitimately end with apart from
-    the errors — a rejected configuration value, for instance — that must abort
-    the run.
+    the errors — a rejected configuration value, for instance — that end the test
+    as invalid.
     """
 
     def __init__(self, message: str, error: SimulationError):
@@ -124,10 +124,21 @@ class GenParams(Equipment):
     use_voltage_droop: bool
     ppc_local: bool = True
     converter_lv_control: bool = True
+    # Between its terminal and the point where the model takes its references (pu, base UNom,
+    # SNom): zero when it takes them at its terminal
+    reference_impedance: complex = 0j
+    # Its model gives the powers at InternalNode2 and at its controlled node in base SNom
+    powers_in_unit_base: bool = False
     p_min: Optional[float] = None
     p_max: Optional[float] = None
     q_min: Optional[float] = None
     q_max: Optional[float] = None
+
+    @property
+    def controls_internal_node2(self) -> bool:
+        """Whether the unit takes its references at InternalNode2, the low-voltage side of its
+        transformer: an external one, as ConverterLVControl says, or one inside its model."""
+        return self.converter_lv_control or self.reference_impedance != 0
 
 
 # ---------------------------------------------------------------------------
