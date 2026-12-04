@@ -150,9 +150,111 @@ def _curve_lines(csv_file: Path) -> List[str]:
     return lines
 
 
-def _kept_metadata(dict_file: Path) -> Dict[str, str]:
+def adopt_test_dictionaries(curves_folder: Path) -> Dict[str, List[str]]:
+    """Gives each curve file the dictionary the validation reads for it, under the name of the
+    file, so that the file is anonymized with its metadata.
+
+    The validation finds a dictionary whatever the case of its name. A curves file that the
+    index gives a test under another name, and that has no dictionary of its own, takes the
+    dictionary named after the test, which is how a workbook writes it; when several tests
+    share one file, the first of them with a dictionary gives it.
+
+    Parameters
+    ----------
+    curves_folder: Path
+        A folder of curves, with its ``CurvesFiles.ini``.
+
+    Returns
+    -------
+    Dict[str, List[str]]
+        The tests whose dictionary each file took, by the name of the file without its
+        extension.
+    """
+    _name_dictionaries_after_their_files(curves_folder)
+    tests_of = {}
+    for stem, tests in _tests_by_file(curves_folder).items():
+        if (curves_folder / f"{stem}.dict").is_file():
+            continue
+        adopted = [test for test in tests if manage_files.dictionary_of(curves_folder, test)]
+        if adopted:
+            manage_files.copy_file(
+                manage_files.dictionary_of(curves_folder, adopted[0]),
+                curves_folder / f"{stem}.dict",
+            )
+            tests_of[stem] = adopted
+    return tests_of
+
+
+def _name_dictionaries_after_their_files(curves_folder: Path) -> None:
+    for curves_file in curve_files(curves_folder):
+        own = manage_files.dictionary_of(curves_folder, curves_file.stem)
+        if own is not None and own.name != f"{curves_file.stem}.dict":
+            own.rename(curves_folder / f"{curves_file.stem}.dict")
+
+
+def _tests_by_file(curves_folder: Path) -> Dict[str, List[str]]:
+    """The tests of the index whose curves file, in *curves_folder*, has another name than the
+    test, by the name of that file without its extension."""
+    index = configparser.ConfigParser(inline_comment_prefixes=("#",))
+    index.optionxform = str
+    index.read(curves_folder / "CurvesFiles.ini")
+    if not index.has_section("Curves-Files"):
+        return {}
+    stems = {file.stem.lower(): file.stem for file in curve_files(curves_folder)}
+    tests_by_file = {}
+    for test, curves_file in index.items("Curves-Files"):
+        source, base_name = manage_files.curve_source(curves_folder, test)
+        stem = stems.get(base_name.lower())
+        if curves_file and source == curves_folder and stem and stem.lower() != test.lower():
+            tests_by_file.setdefault(stem, []).append(test)
+    return tests_by_file
+
+
+def write_test_dictionaries(
+    curves_folder: Path, output_folder: Path, tests_of: Dict[str, List[str]]
+) -> None:
+    """Writes the dictionary of each test whose curves file was named freely, as the source
+    had it, in place of the one of the file: the anonymized dictionary of the file with the
+    metadata of the test, so that tests sharing one file keep their own.
+
+    Parameters
+    ----------
+    curves_folder: Path
+        The folder the curves were anonymized from.
+    output_folder: Path
+        The folder they were anonymized into.
+    tests_of: Dict[str, List[str]]
+        The tests of each such file, as ``adopt_test_dictionaries`` gives them.
+    """
+    for stem, tests in tests_of.items():
+        anonymized = output_folder / f"{stem}.dict"
+        if not anonymized.is_file():
+            continue
+        text = anonymized.read_text()
+        for test in tests:
+            kept = _kept_metadata(manage_files.dictionary_of(curves_folder, test))
+            (output_folder / f"{test}.dict").write_text(_with_metadata(text, kept))
+        anonymized.unlink()
+
+
+def _with_metadata(text: str, metadata: Dict[str, str]) -> str:
+    """A dictionary whose [Curves-Metadata] states *metadata* where it names the same keys."""
+    lines, section = [], None
+    for line in text.splitlines(keepends=True):
+        stripped = line.strip()
+        if stripped.startswith("["):
+            section = stripped
+        elif section == "[Curves-Metadata]" and "=" in stripped and not stripped.startswith("#"):
+            key = stripped.split("=", 1)[0].strip()
+            if key.lower() in metadata:
+                line = f"{key} = {metadata[key.lower()]}\n"
+        lines.append(line)
+    return "".join(lines)
+
+
+def _kept_metadata(dict_file: Path | None) -> Dict[str, str]:
     """The metadata an existing dictionary already states, which describes the user's own file."""
-    if not dict_file.is_file():
+    if dict_file is None or not dict_file.is_file():
         return {}
     parser = configparser.ConfigParser(inline_comment_prefixes=("#",))
     try:

@@ -255,11 +255,11 @@ Once the environment is set up, a typical development loop looks like this:
       pytest -q
 
 6. Check linting and formatting before committing — the CI runs both, over
-   ``src`` and ``tests``:
+   ``src``, ``tests`` and ``tools``:
 
    .. code-block:: console
 
-      ruff check src tests
-      ruff format --check src tests
+      ruff check src tests tools
+      ruff format --check src tests tools
 
 7. Iterate.

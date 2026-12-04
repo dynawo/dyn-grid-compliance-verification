@@ -13,7 +13,6 @@ from typing import Callable, Optional
 from dycov.configuration.cfg import config
 from dycov.curves.voltage_dip import NO_FAULT_SENTINEL
 
-_POWER_UNITS = {"ActivePowerSetpointPu": "MW", "ReactivePowerSetpointPu": "Mvar"}
 _IN_PU_OF_SNREF = (
     "pdr_P",
     "pdr_Q",
@@ -31,15 +30,20 @@ def _s_nref() -> float:
     return config.get_float("Dynawo", "s_nref", 100.0)
 
 
+def _finite(value: object) -> Optional[float]:
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return number if math.isfinite(number) else None
+
+
 def _numeric(write: Callable[[float, dict], str]) -> Callable[[object, dict], Optional[str]]:
     """A writer of a number, which writes nothing for a value that is not a finite one."""
 
     def written(value: object, conditions: dict) -> Optional[str]:
-        try:
-            number = float(value)
-        except (TypeError, ValueError):
-            return None
-        return write(number, conditions) if math.isfinite(number) else None
+        number = _finite(value)
+        return None if number is None else write(number, conditions)
 
     return written
 
@@ -52,9 +56,31 @@ def _power(unit: str) -> Callable[[object, dict], Optional[str]]:
     return _numeric(lambda value, conditions: f"{value * _s_nref():.4g} {unit} ({value:.4g} pu)")
 
 
+@_numeric
+def _voltage(value: float, conditions: dict) -> str:
+    """A voltage in pu of the nominal voltage of the bus of the test, in kV as well when the
+    test recorded that voltage."""
+    u_nom = _finite(conditions.get("u_nom"))
+    if u_nom is None:
+        return f"{value:.4g} pu"
+    return f"{value * u_nom:.4g} kV ({value:.4g} pu)"
+
+
+def _base_voltage(conditions: dict) -> str:
+    u_nom = _finite(conditions.get("u_nom"))
+    return "nominal voltage" if u_nom is None else f"{u_nom:g} kV"
+
+
+_SETPOINT_STEPS = {
+    "ActivePowerSetpointPu": _power("MW"),
+    "ReactivePowerSetpointPu": _power("Mvar"),
+    "VoltageSetpointPu": _voltage,
+}
+
+
 def _step(value: object, conditions: dict) -> Optional[str]:
-    unit = _POWER_UNITS.get(conditions.get("connect_event_to"))
-    return _power(unit)(value, conditions) if unit else _in(" pu")(value, conditions)
+    write = _SETPOINT_STEPS.get(conditions.get("connect_event_to"), _in(" pu"))
+    return write(value, conditions)
 
 
 def _duration(value: object, conditions: dict) -> Optional[str]:
@@ -106,7 +132,7 @@ def _short_circuit_impedance(conditions: dict) -> str:
 _CONDITIONS = {
     "pdr_P": (_fixed("$P$ at {bus}"), _power("MW")),
     "pdr_Q": (_fixed("$Q$ at {bus}"), _power("Mvar")),
-    "pdr_U": (_fixed("$U$ at {bus}"), _in(" pu")),
+    "pdr_U": (_fixed("$U$ at {bus}"), _voltage),
     "SCR": (_fixed("SCR of the grid"), _in("")),
     "switched_SCR": (_fixed("SCR with the switched line in service"), _in("")),
     "Zcc": (_short_circuit_impedance, _in(" pu")),
@@ -120,18 +146,18 @@ _CONDITIONS = {
     "fault_duration": (_fixed("Duration of the event"), _duration),
     "connect_event_to": (_fixed("Stepped setpoint"), _setpoint),
     "setpoint_step_value": (_fixed("Step of the setpoint"), _step),
-    "hiz_dip": (_fixed("Voltage dip the fault search aims at"), _in(" pu")),
+    "hiz_dip": (_fixed("Voltage dip the fault search aims at"), _voltage),
     "grid_phase_jump": (_fixed("Phase jump of the grid voltage"), _angle),
-    "grid_voltage_step": (_fixed("Step of the grid voltage"), _in(" pu")),
+    "grid_voltage_step": (_fixed("Step of the grid voltage"), _voltage),
     "grid_frequency_step": (_fixed("Step of the grid frequency"), _frequency_step),
     "grid_frequency0": (_fixed("Grid frequency before the event"), _in(" Hz")),
     "grid_rocof": (_fixed("Rate of change of the grid frequency"), _in(" Hz/s")),
-    "u_fault": (_fixed("Grid voltage during the fault"), _in(" pu")),
-    "u_clear": (_fixed("Grid voltage when the fault clears"), _in(" pu")),
-    "u_swell": (_fixed("Grid voltage during the swell"), _in(" pu")),
-    "u_rec1": (_fixed("Grid voltage at the first stage of recovery"), _in(" pu")),
-    "u_rec2": (_fixed("Grid voltage at the second stage of recovery"), _in(" pu")),
-    "u_rec3": (_fixed("Grid voltage at the third stage of recovery"), _in(" pu")),
+    "u_fault": (_fixed("Grid voltage during the fault"), _voltage),
+    "u_clear": (_fixed("Grid voltage when the fault clears"), _voltage),
+    "u_swell": (_fixed("Grid voltage during the swell"), _voltage),
+    "u_rec1": (_fixed("Grid voltage at the first stage of recovery"), _voltage),
+    "u_rec2": (_fixed("Grid voltage at the second stage of recovery"), _voltage),
+    "u_rec3": (_fixed("Grid voltage at the third stage of recovery"), _voltage),
 }
 
 
@@ -180,5 +206,5 @@ def create_map(results: dict, bus: str) -> list:
         if value is not None:
             rows.append([label(conditions).format(bus=bus), value])
     if any(key in conditions for key in _IN_PU_OF_SNREF):
-        rows.append(["Base of the pu values", f"{_s_nref():g} MVA, nominal voltage"])
+        rows.append(["Base of the pu values", f"{_s_nref():g} MVA, {_base_voltage(conditions)}"])
     return rows

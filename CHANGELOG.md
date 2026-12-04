@@ -69,8 +69,9 @@ Every simulated test now lists, next to the solver of its simulation, the condit
 once its definitions are resolved: the operating point, the short-circuit ratio or impedance and
 the impedances of the grid, the impedance of the fault, including the one the high-impedance or
 bolted fault search settled on, and the event and its step or the voltages of its dip or swell.
-The same values are recorded in the `[Conditions]` section of the `simulation_inputs.ini` of each
-test.
+Powers are given in MW and Mvar as well as in pu, and voltages in kV, on the nominal voltage of the
+bus of the test (#885). The same values are recorded in the `[Conditions]` section of the
+`simulation_inputs.ini` of each test.
 
 ### The revision of the DTR is set in the configuration
 
@@ -112,6 +113,13 @@ The IEC examples fill in the two current-limit tables of their turbines, `TableI
 so their results do not change. Those tables bound the currents along with `IMaxPu` and
 `IMaxDipPu`, the reactive one to 0.33 pu around the nominal voltage: a model built from an example
 now shows them, to be adapted with the current limits (#789).
+
+The IEC template states the reactive limits Dynawo gives the 2020 plant controller when its
+tables `TableQwpMaxPwpFiltCom` and `TableQwpMinPwpFiltCom` are left empty, 0.33 pu either way
+whatever the active power, and the second one is now labelled QMin, where it read QMax. The IEC
+2020 examples fill both tables in with those values, in their workbooks and PAR files, so their
+results do not change: a model built from an example now shows them, to be adapted with the
+reactive limits of the plant (#848).
 
 ### The workbooks carry the tests of every revision of the DTR
 
@@ -203,6 +211,11 @@ lacks the figure of the frequency of the converter that the RoCoF tests of the F
   it wrote their index into them, rewrote their dictionaries and deleted their simulation records,
   and gave the output no index. The index it writes names only the files it anonymized and none
   of the columns of the producer's files (#864).
+- `--user-config`, `--debug` and `--diagnostic` go before the command or after it, where after it
+  they stopped the run with "unrecognized arguments" (#854).
+- `anonymize` reads the dictionary of a test whose curves file has another name, as the workbook
+  writes it, where it declared the event of that test at t = 0: the anonymized curves declare the
+  event of each test, also when several tests share one file (#870).
 - The SCR jump no longer marks its envelopes as inconsistent when the variations of D and H fall
   on both sides of critical damping: each takes the response of its own regime, as in the RoCoF
   (#761).

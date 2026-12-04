@@ -80,6 +80,15 @@ def stepped_test(tmp_path):
     [
         ({"setpoint_step_value": 0.05}, "0.05"),
         ({"hiz_dip": 0.5}, "0.5 pu"),
+        ({"hiz_dip": 0.5, "u_nom": 33.0}, "16.5 kV (0.5 pu)"),
+        (
+            {
+                "connect_event_to": "VoltageSetpointPu",
+                "setpoint_step_value": 0.05,
+                "u_nom": 225.0,
+            },
+            "11.25 kV (0.05 pu)",
+        ),
         ({"grid_frequency_step": 0.01}, "0.5 Hz"),
     ],
 )
