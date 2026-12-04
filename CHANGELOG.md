@@ -73,6 +73,56 @@ Powers are given in MW and Mvar as well as in pu, and voltages in kV, on the nom
 bus of the test (#885). The same values are recorded in the `[Conditions]` section of the
 `simulation_inputs.ini` of each test.
 
+### The Grid Forming tests of the DTR Fiche I18
+
+The performance verification of a storage installation of type C or D, given its curves (`-c`),
+checks the tests of the Fiche I18 that the revision 20260723 of the DTR adds: the curves of each
+test against its envelope, generated from the `[GFM Parameters]` of the INI file of the producer
+or read from the output of `dycov generate_gfm_envelopes` given with `-g`, and the damping of
+the oscillations of their currents, estimated as in RTE's implementation of the Matrix Pencil
+method, the one the fiche names, of which only the modes that oscillate in their window above the
+numerical noise count. A run on a model leaves those tests out, as does a run on an
+earlier revision or for an installation of another type. The curves of a test hold the active and
+reactive currents and the voltage at the terminals of the converter (the PGU), and cover the whole
+envelope. As in the Fiche I16.2, the tests run at OC2 and OC3, and at the operating points the fiche
+asks for only under current limitation (OC1, OC4 and OC5, and OC6 and OC7 of the steps of the
+voltage) when `run_OC1` … `run_OC7` is set to true in the `[PCS_RTE-I18z1]` section; the envelope
+generation leaves them out the same way. A run on an earlier revision says it runs no Grid Forming
+test, and that the envelopes given with `-g` are not used. The values of `[GFM Parameters]` are
+checked for every test whose envelopes they give, as the envelope generation checks them, so a
+value no envelope can use, such as an `Snom` of 0 or a negative D, makes the tests of the unit
+invalid instead of stopping the run; with `-g` they are not used. The options of `[GFM]` a user changes mark only the Grid Forming tests as departing from the
+norm.
+
+The INI file of a Grid Forming unit declares what it is, `generator_type = BESS` or `PPM`, and
+`dycov generate_gfm_envelopes` stops without it: a storage unit gets the Fiche I18, a power park
+module the four tests agreed with RTE before it, whose envelopes do not change unless the unit
+declares an `Imax`. The command now writes a PDF report of the envelopes, the INI dump of every
+test and a `results.json` describing its envelopes, which the performance verification reads back
+with `-g`, and stops when the file gives nothing to generate them from. Since it builds a report, it
+checks for LaTeX before it starts, as the verification does. Run for every PCS of the unit, it
+ends with an error when the revision of the DTR gives it no Grid Forming test, as an earlier
+revision does a storage unit, and it rejects an `Snom` that is not above zero.
+
+The `[GFM Parameters]` section describes the PGU, apart from the installation that `[DEFAULT]`
+describes in a performance verification: its `Snom` and, when they differ, its
+`p_max_injection`, `p_max_consumption`, `q_max` and `q_min`. It may also declare `Imax`, the
+short-duration maximum current the fiche asks the manufacturer to define, which bounds every
+envelope, and `emt = true` when the curves of the unit come from EMT simulations. The Fiche I18
+fixes the effective reactance, 0.27 pu, and the inertia, H = 5 s, of its events and envelopes,
+whatever the producer declares, and the values RTE sets otherwise go in a description of the
+user (`Xeff`, and `H`, `H_Overdamped` and `H_Underdamped` for the inertia). The active power of
+its operating points is in pu of Pn, the maximum active power of the PGU, and so is the power the
+envelopes hold the unit to near its limits; an operating point beyond the limits of the unit is
+warned of.
+
+The Grid Forming templates of the user move by kind of unit, as the tool's do: a PCS under
+`templates/PCS/gfm/` or `templates/reports/gfm/` goes under `gfm/PPM/` or `gfm/BESS/`, and the
+tool warns of one left where it was. `SCRmax` of `[GFM]` is now 20, the maximum short-circuit
+ratio of the fiche, and the 10 it was before is `SCRmed`: a description of the user that names
+`SCRmax` is warned of. The curves of the Grid Forming tests are filtered at 30 Hz, the `cutoff`
+of `[GFM]`.
+
 ### The revision of the DTR is set in the configuration
 
 The configuration the tool ships no longer names a revision of the DTR, and `--dtr` is gone from
