@@ -163,7 +163,7 @@ that the application should perform:
     location to another, replacing placeholders in files, etc.
 
 * ``gfm``
-    The Grid-Forming envelope generation workflow: analytical calculators per
+    The Grid-Forming envelope generation workflow: calculators per
     event type, outputs and functional verification (see :doc:`development/GFM_module`).
 
 * ``logging``

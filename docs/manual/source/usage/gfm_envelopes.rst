@@ -5,8 +5,8 @@ GFM Envelope Generation
 Overview
 --------
 
-Grid-Forming (GFM) analysis needs no Dynawo model nor simulation. Given the
-key parameters of a GFM unit, DyCoV computes its dynamic response, from
+Grid-Forming (GFM) analysis needs no Dynawo model and runs no Dynawo
+simulation. Given the key parameters of a GFM unit, DyCoV computes its dynamic response, from
 closed-form solutions or, for the phase jumps of ``PCS_RTE-IGFM1``, by
 simulating its transfer function, and derives a set of *admissible response
 envelopes*: upper and lower bounds on the dynamic response for specific grid
@@ -166,7 +166,7 @@ Interpretation
 
 The envelopes define the *admissible dynamic response bounds* for a given
 disturbance and operating condition. A GFM unit whose response remains within
-the envelope is considered compliant with the analytical criteria.
+the envelope is considered compliant with the criteria of the test.
 
 DyCoV does not issue a pass/fail verdict for GFM analysis. Interpretation of
 the envelopes is the responsibility of the user and depends on the applicable

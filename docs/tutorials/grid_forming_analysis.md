@@ -1,22 +1,22 @@
 # Grid‑Forming (GFM) analysis with DyCoV
 
 **Scope:** Generation and analysis of Grid‑Forming (GFM) admissible envelopes
-using analytical methods, as supported by DyCoV.
+from the parameters of the unit, as supported by DyCoV.
 
 ---
 
 ## 1. Overview
 
-At a high level, this workflow provides an analytical characterization of Grid‑Forming 
-dynamic capabilities. Grid‑Forming (GFM) analysis in DyCoV is a **purely analytical workflow** 
+At a high level, this workflow characterizes the dynamic capabilities of a Grid‑Forming unit
+from its parameters. Grid‑Forming (GFM) analysis in DyCoV is a **workflow without Dynawo**
 used to compute **admissible dynamic envelopes** for Grid‑Forming units.
 
 Unlike other DyCoV workflows:
-- no RMS simulations are executed,
+- no Dynawo simulation is run,
 - no reference curves are required,
 - no comparison against PCS thresholds is performed.
 
-This workflow produces **analytical envelopes** that characterize
+This workflow produces **envelopes** that characterize
 the admissible dynamic response of a Grid‑Forming unit
 for specific disturbance families.
 
@@ -72,7 +72,7 @@ and exposed through the GFM workflow.
 
 ## 4. Inputs required
 
-GFM analysis requires **only analytical input parameters**.
+GFM analysis requires **only the parameters of the unit**.
 No network model and no Dynawo simulation is involved.
 
 Inputs describe:
@@ -338,7 +338,7 @@ and depends on the applicable regulatory or engineering framework.
 *   GFM analysis does **not** execute Dynawo.
 *   Reference curves are **not** used.
 *   Zone 1 / Zone 3 logic does **not** apply.
-*   Results are analytical and deterministic.
+*   Results are deterministic: they depend on the parameters alone.
 *   Multiple configurations may be evaluated independently.
 
 ---
