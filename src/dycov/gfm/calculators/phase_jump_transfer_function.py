@@ -10,6 +10,8 @@ from typing import Optional
 
 import numpy as np
 from scipy import signal
+from scipy.integrate import trapezoid
+from scipy.optimize import brentq
 
 from dycov.gfm import constants
 from dycov.gfm.calculators.gfm_calculator import GFMCalculator
@@ -113,7 +115,10 @@ class PhaseJumpTransferFunction(GFMCalculator):
             self._delay(reduced, self._margin_low_delay, time_array),
         ]
         decay_bound = self._get_decay_bound(
-            amplified, transfer_functions[self._ORIGINAL_PARAMS_IDX], time_array, event_time
+            (1 + self._margin_high) * phase_jump,
+            transfer_functions[self._ORIGINAL_PARAMS_IDX],
+            time_array,
+            event_time,
         )
         if decay_bound is not None:
             traces.append(decay_bound)
@@ -276,135 +281,118 @@ class PhaseJumpTransferFunction(GFMCalculator):
 
     def _get_decay_bound(
         self,
-        deviation: np.ndarray,
+        phase_jump: float,
         transfer_function: signal.TransferFunction,
         time_array: np.ndarray,
         event_time: float,
     ) -> Optional[np.ndarray]:
         """
-        Fits an exponential to the decay of the peaks of a deviation.
+        Fits an exponential to the decay of the peaks of the response to a phase jump.
 
-        The exponential starts at the largest peak, the jump itself in practice, and takes three
-        time constants to fall to the 5 % of it the peaks fall to. When no peak falls that low,
-        the deviation stops oscillating before it does, and the exponential falls to 5 % when the
-        deviation itself does. When the deviation does not fall that low within the time vector,
-        the exponential decays as the slowest mode of the converter.
+        The exponential starts at the largest peak within the time vector, the jump itself in
+        practice, and decays as the response does, as _get_decay_time_constant measures it.
+        The response is simulated on the steps of the time vector until its slowest mode has
+        died out, past the end of the vector if need be, so that its whole decay is timed
+        wherever the curves end. Only a response that still has not fallen to 10 % of its peak
+        at the end of that simulation, capped at PHASE_JUMP_DECAY_MAX_HORIZON_S, takes the decay
+        of the slowest mode instead.
 
         Parameters
         ----------
-        deviation : np.ndarray
-            The deviation whose peaks it bounds.
+        phase_jump : float
+            The phase jump, in radians, whose response it bounds.
         transfer_function : signal.TransferFunction
-            The transfer function the deviation is the response of.
+            The transfer function of the converter.
         time_array : np.ndarray
-            The simulation time vector.
+            The simulation time vector, equally spaced.
         event_time : float
             The timestamp of the event.
 
         Returns
         -------
         Optional[np.ndarray]
-            The exponential, zero before the event, or None when the converter has a mode that
-            does not decay.
+            The exponential on the time vector, zero before the event, or None when the
+            converter has a mode that does not decay.
         """
-        after_event = time_array >= event_time
-        time = time_array[after_event]
-        values = deviation[after_event]
-
-        slopes = np.diff(values)
-        peak_indices = np.concatenate(([0], np.flatnonzero(slopes[:-1] * slopes[1:] < 0) + 1))
-        noise_floor = constants.PHASE_JUMP_NOISE_FLOOR * np.max(np.abs(values))
-        peak_indices = peak_indices[np.abs(values[peak_indices]) >= noise_floor]
-        peaks = np.abs(values[peak_indices])
-        peak_times = time[peak_indices]
-
-        largest = int(np.argmax(peaks))
-        amplitude = peaks[largest]
-        threshold = constants.PHASE_JUMP_DECAY_THRESHOLD * amplitude
         slowest_decay_rate = np.min(-np.real(transfer_function.poles))
         if slowest_decay_rate <= 0:
             return None
-        slowest_time_constant = 1 / slowest_decay_rate
+        if event_time > time_array[-1]:
+            return np.zeros_like(time_array)
 
-        decay_time = self._get_decay_time(peaks[largest:], peak_times[largest:], threshold)
-        if decay_time is None:
-            decay_time = self._get_settling_time(
-                np.abs(values),
-                time,
-                threshold,
-                constants.PHASE_JUMP_DECAY_TIME_CONSTANTS * slowest_time_constant,
-            )
-        if decay_time is None:
-            time_constant = slowest_time_constant
-        else:
-            time_constant = (decay_time - event_time) / constants.PHASE_JUMP_DECAY_TIME_CONSTANTS
-        sign = np.sign(values[peak_indices[largest]])
-        bound = sign * amplitude * np.exp(-(time_array - peak_times[largest]) / time_constant)
-        return np.where(after_event, bound, 0.0)
+        horizon = min(
+            np.log(1 / constants.PHASE_JUMP_DECAY_RESIDUE) / slowest_decay_rate,
+            constants.PHASE_JUMP_DECAY_MAX_HORIZON_S,
+        )
+        time = _extend_until(time_array, event_time + horizon)
+        response = self._get_response(transfer_function, phase_jump, time, event_time)
+        after_event = time >= event_time
+        time, values = time[after_event], response[after_event]
+        largest = int(np.argmax(np.abs(values[: np.count_nonzero(time_array >= event_time)])))
+        amplitude = abs(values[largest])
+        if amplitude == 0:
+            return np.zeros_like(time_array)
 
-    @staticmethod
-    def _get_decay_time(
-        peaks: np.ndarray, peak_times: np.ndarray, threshold: float
-    ) -> Optional[float]:
-        """
-        Finds when the line between two consecutive peaks crosses the threshold.
-
-        Parameters
-        ----------
-        peaks : np.ndarray
-            The absolute values of the peaks, from the largest one.
-        peak_times : np.ndarray
-            The times of the peaks.
-        threshold : float
-            The value the peaks fall below.
-
-        Returns
-        -------
-        Optional[float]
-            The crossing time, or None when no peak falls below the threshold.
-        """
-        below = np.flatnonzero(peaks < threshold)
-        if below.size == 0:
-            return None
-        last, first = below[0] - 1, below[0]
-        slope = (peaks[first] - peaks[last]) / (peak_times[first] - peak_times[last])
-        return peak_times[last] + (threshold - peaks[last]) / slope
+        time_constant = self._get_decay_time_constant(
+            np.abs(values[largest:]) / amplitude, time[largest:]
+        )
+        if time_constant is None:
+            time_constant = 1 / slowest_decay_rate
+        bound = (
+            np.sign(values[largest])
+            * amplitude
+            * np.exp(-(time_array - time[largest]) / time_constant)
+        )
+        return np.where(time_array >= event_time, bound, 0.0)
 
     @staticmethod
-    def _get_settling_time(
-        magnitude: np.ndarray, time: np.ndarray, threshold: float, settling_duration: float
-    ) -> Optional[float]:
+    def _get_decay_time_constant(magnitude: np.ndarray, time: np.ndarray) -> Optional[float]:
         """
-        Finds when a deviation falls below the threshold for good.
+        Measures how fast a deviation decays from its largest peak.
+
+        The deviation falls below a level for good when the largest value it still reaches
+        drops below it. RTE's notebook times the decay by when its peaks fall below 5 % of the
+        largest one, and gives the exponential from that peak the time constant that takes it
+        to 5 % then. That time jumps whenever a peak is close to 5 %, whether the peaks or the
+        deviation itself are timed, and the envelopes jump with it. So the levels are taken
+        from 2.5 % to 10 %, an octave either side of 5 %, and the time constant is that of the
+        exponential that falls below them, on average, when the deviation does: the area of
+        the decay of the deviation between those levels equals the exponential's. It is that
+        of the deviation itself when the deviation decays as an exponential, and changes
+        smoothly with the damping of the converter.
 
         Parameters
         ----------
         magnitude : np.ndarray
-            The absolute value of the deviation.
+            The absolute value of the deviation from its largest peak on, relative to that peak.
         time : np.ndarray
             The times of the deviation.
-        threshold : float
-            The value the deviation falls below.
-        settling_duration : float
-            How long the deviation has to stay below the threshold to count as settled, since
-            an oscillation that outlasts the time vector may only be between two peaks.
 
         Returns
         -------
         Optional[float]
-            When the deviation crosses the threshold for the last time, or None when it does
-            not stay below it for the settling duration.
+            The time constant, or None when the deviation does not fall below 10 % within the
+            times given.
         """
-        above = np.flatnonzero(magnitude >= threshold)
-        if above.size == 0 or above[-1] == len(magnitude) - 1:
+        lowest, highest = constants.PHASE_JUMP_DECAY_LEVELS
+        duration = time[-1] - time[0]
+        decay = np.maximum.accumulate(magnitude[::-1])[::-1]
+        area = trapezoid(np.clip(decay, lowest, highest) - lowest, time)
+        if duration <= 0 or area >= duration * (highest - lowest):
             return None
-        last, first = above[-1], above[-1] + 1
-        crossing = np.interp(
-            threshold, [magnitude[first], magnitude[last]], [time[first], time[last]]
-        )
-        if time[-1] - crossing < settling_duration:
-            return None
-        return crossing
+
+        def exponential_area(time_constant: float) -> float:
+            # The exponential stays above the levels below `crossed` for the whole duration,
+            # and above every other level for time_constant * ln(1 / level)
+            crossed = np.clip(np.exp(-duration / time_constant), lowest, highest)
+            return duration * (crossed - lowest) + time_constant * (
+                _level_integral(highest) - _level_integral(crossed)
+            )
+
+        upper = area / (_level_integral(highest) - _level_integral(lowest))
+        while exponential_area(upper) < area:
+            upper *= 2
+        return brentq(lambda time_constant: exponential_area(time_constant) - area, 1e-9, upper)
 
     def _get_tunnel(self, p_peak: float) -> float:
         """
@@ -421,3 +409,15 @@ class PhaseJumpTransferFunction(GFMCalculator):
             The calculated tunnel margin in pu.
         """
         return max(self._final_allowed_tunnel_pn, self._final_allowed_tunnel_variation * p_peak)
+
+
+def _level_integral(level: float) -> float:
+    """The integral of ln(1 / level) from 0 to the level."""
+    return level * (1 - np.log(level))
+
+
+def _extend_until(time_array: np.ndarray, end: float) -> np.ndarray:
+    """An equally spaced time vector, followed by its own steps until it reaches the end."""
+    step = time_array[1] - time_array[0]
+    steps = max(int(np.ceil((end - time_array[-1]) / step)), 0)
+    return np.concatenate((time_array, time_array[-1] + step * np.arange(1, steps + 1)))

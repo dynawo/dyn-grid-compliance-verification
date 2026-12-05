@@ -14,6 +14,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import pytest
+from scipy import signal
 
 import dycov
 from dycov.configuration.cfg import config
@@ -109,43 +110,65 @@ def test_phase_jump_initialization():
     assert phase_jump._delta_phase == pytest.approx(30)
 
 
-@pytest.mark.parametrize(
-    "title, p0, delta_phase, scr, D",
-    [
-        ("PhaseJump_RTE_SCR2_30deg_P095_D200", 0.95, np.deg2rad(30), 2, 200),
-        ("PhaseJump_RTE_SCR2_30deg_P095_D350", 0.95, np.deg2rad(30), 2, 350),
-        ("PhaseJump_RTE_SCR10_neg_Pm05_D95", -0.5, -0.3 * (XEFF + 0.1), 10, 95),
-    ],
-)
-def test_phase_jump_reproduces_the_envelopes_of_rte(title, p0, delta_phase, scr, D):
+_RTE_EXAMPLES = [
+    ("PhaseJump_RTE_SCR2_30deg_P095_D200", 0.95, np.deg2rad(30), 2, 200),
+    ("PhaseJump_RTE_SCR2_30deg_P095_D350", 0.95, np.deg2rad(30), 2, 350),
+    ("PhaseJump_RTE_SCR10_neg_Pm05_D95", -0.5, -0.3 * (XEFF + 0.1), 10, 95),
+]
+# How much the bound of the decay of the peaks narrows the band of each example
+_NARROWING = {
+    "PhaseJump_RTE_SCR2_30deg_P095_D200": 0.0318,
+    "PhaseJump_RTE_SCR2_30deg_P095_D350": 0.0642,
+    "PhaseJump_RTE_SCR10_neg_Pm05_D95": 0.0105,
+}
+
+
+def _on_the_grid_of_rte(p0, delta_phase, scr, D):
     # RTE's notebook simulates from 1 s before the jump in steps of 5 ms
     time_array = np.linspace(-1, 5, 1201)
-    response, upper, lower = _envelopes(_phase_jump_params(p0, delta_phase, scr), D, time_array)
+    return time_array, _envelopes(_phase_jump_params(p0, delta_phase, scr), D, time_array)
+
+
+@pytest.mark.parametrize("title, p0, delta_phase, scr, D", _RTE_EXAMPLES)
+def test_phase_jump_reproduces_the_envelopes_of_rte_but_the_decay_of_the_peaks(
+    title, p0, delta_phase, scr, D
+):
+    time_array, (response, upper, lower) = _on_the_grid_of_rte(p0, delta_phase, scr, D)
 
     reference = pd.read_csv(RESOURCES / f"{title}.csv", sep=";")
     shown = (time_array >= -0.05 - 1e-9) & (time_array <= 4 + 1e-9)
     assert time_array[shown] == pytest.approx(reference["Time (s)"].to_numpy(), abs=1e-9)
     assert response[shown] == pytest.approx(reference["Ip PGU (pu)"].to_numpy(), abs=1e-6)
-    assert upper[shown] == pytest.approx(reference["Ip upper (pu)"].to_numpy(), abs=1e-6)
-    assert lower[shown] == pytest.approx(reference["Ip lower (pu)"].to_numpy(), abs=1e-6)
-
-
-def test_phase_jump_envelopes_of_rte_on_a_time_vector_that_starts_at_the_jump():
-    # DyCoV's own time vectors start at the jump, which the notebook ramps over its last 5 ms
-    time_array = np.linspace(0, 4, 801)
-    response, upper, lower = _envelopes(
-        _phase_jump_params(0.95, np.deg2rad(30), 2), 200, time_array
+    # The decay of the peaks is timed over the levels from 2.5 % to 10 % rather than at the peak
+    # where the notebook sees it fall below 5 %, which only narrows these bands, during the decay
+    narrowing = np.concatenate(
+        (
+            reference["Ip upper (pu)"].to_numpy() - upper[shown],
+            lower[shown] - reference["Ip lower (pu)"].to_numpy(),
+        )
     )
+    assert narrowing.min() > -1e-6
+    assert narrowing.max() == pytest.approx(_NARROWING[title], abs=1e-3)
+    decayed = np.tile(time_array[shown] > 3.5, 2)
+    assert narrowing[decayed].max() < 1e-3
 
-    reference = pd.read_csv(RESOURCES / "PhaseJump_RTE_SCR2_30deg_P095_D200.csv", sep=";")
+
+def test_phase_jump_envelopes_on_a_time_vector_that_starts_at_the_jump():
+    # DyCoV's own time vectors start at the jump, which the notebook ramps over its last 5 ms
+    title, p0, delta_phase, scr, D = _RTE_EXAMPLES[0]
+    time_array = np.linspace(0, 4, 801)
+    response, upper, lower = _envelopes(_phase_jump_params(p0, delta_phase, scr), D, time_array)
+    grid_of_rte, on_the_grid_of_rte = _on_the_grid_of_rte(p0, delta_phase, scr, D)
+
+    reference = pd.read_csv(RESOURCES / f"{title}.csv", sep=";")
     reference = reference[reference["Time (s)"] >= -1e-9]
     first_10_ms = time_array < 0.01
     assert upper[first_10_ms] == pytest.approx(
         reference["Ip upper (pu)"].to_numpy()[first_10_ms], abs=1e-6
     )
-    assert response == pytest.approx(reference["Ip PGU (pu)"].to_numpy(), abs=0.015)
-    assert upper == pytest.approx(reference["Ip upper (pu)"].to_numpy(), abs=0.015)
-    assert lower == pytest.approx(reference["Ip lower (pu)"].to_numpy(), abs=0.015)
+    same_times = (grid_of_rte >= -1e-9) & (grid_of_rte <= 4 + 1e-9)
+    for curve, on_the_other_grid in zip((response, upper, lower), on_the_grid_of_rte):
+        assert curve == pytest.approx(on_the_other_grid[same_times], abs=0.015)
 
 
 def test_phase_jump_envelopes_do_not_change_regime_at_critical_damping():
@@ -163,23 +186,122 @@ def test_phase_jump_envelopes_do_not_change_regime_at_critical_damping():
 
 
 @pytest.mark.parametrize(
-    "jump, dampings",
+    "jump, scr, inertia, dampings",
     [
-        # Below D = 52 the peaks no longer fall to 5 % within the 5 s of the curves
-        (0.6, np.arange(46, 58, 0.5)),
-        # Below D = 1932 the response no longer has a peak below 5 % after its overshoot
-        (0.3, np.arange(1912, 1952, 4.0)),
+        # Below D = 52 the peaks no longer fall to 5 % within the 5 s of the curves, where the
+        # notebook takes the decay of the slowest mode instead
+        (0.6, 2, H, np.arange(46, 58, 0.5)),
+        # Around D = 1934 the overshoot of the response peaks at 5 %
+        (0.3, 2, H, np.arange(1912, 1952, 1.0)),
+        (0.6, 10, H, np.arange(1120, 1150, 1.0)),
+        (0.3, 20, 2.0, np.arange(750, 780, 1.0)),
+        # Around D = 493 a peak of the response is at 5 %, an extremum fading out after it
+        (0.3, 10, H, np.arange(470, 520, 0.5)),
+        (0.6, 10, H, np.arange(470, 520, 0.5)),
     ],
 )
-def test_phase_jump_envelopes_do_not_jump_where_the_peaks_stop_measuring_the_decay(jump, dampings):
-    params = _phase_jump_params(0.0, jump * (XEFF + 1 / 2), 2)
+def test_phase_jump_envelopes_do_not_jump_where_a_peak_is_close_to_5_percent(
+    jump, scr, inertia, dampings
+):
+    params = _phase_jump_params(0.0, jump * (XEFF + 1 / scr), scr)
     time_array = np.linspace(0, 5, 3000)
 
-    envelopes = [_envelopes(params, D, time_array)[1:] for D in dampings]
+    envelopes = [_envelopes(params, D, time_array, inertia=inertia)[1:] for D in dampings]
 
     for (upper, lower), (next_upper, next_lower) in zip(envelopes, envelopes[1:]):
-        assert next_upper == pytest.approx(upper, abs=0.02)
-        assert next_lower == pytest.approx(lower, abs=0.02)
+        assert next_upper == pytest.approx(upper, abs=0.01)
+        assert next_lower == pytest.approx(lower, abs=0.01)
+
+
+@pytest.mark.parametrize(
+    "scr, inertia, dampings",
+    [
+        # Below these values of D the response still exceeds 10 % of its peak after 5 s
+        (10, H, np.geomspace(1.5, 2.0, 15)),
+        (10, 10.0, np.geomspace(16, 18.5, 15)),
+        (20, H, np.geomspace(2.6, 3.3, 15)),
+    ],
+)
+def test_phase_jump_envelopes_do_not_jump_where_the_response_outlasts_the_curves(
+    scr, inertia, dampings
+):
+    params = _phase_jump_params(0.0, 0.6 * (XEFF + 1 / scr), scr)
+    time_array = np.linspace(0, 5, 3000)
+
+    envelopes = [_envelopes(params, D, time_array, inertia=inertia)[1:] for D in dampings]
+
+    for (upper, lower), (next_upper, next_lower) in zip(envelopes, envelopes[1:]):
+        assert next_upper == pytest.approx(upper, abs=0.01)
+        assert next_lower == pytest.approx(lower, abs=0.01)
+
+
+def test_phase_jump_envelopes_do_not_depend_on_where_the_curves_end():
+    params = _phase_jump_params(0.0, 0.6 * (XEFF + 0.1), 10)
+    time_array = np.linspace(0, 5, 3000)
+    step = time_array[1] - time_array[0]
+    twice_as_long = np.concatenate((time_array, time_array[-1] + step * np.arange(1, 3000)))
+
+    # A response that still oscillates at 20 % of its peak after 5 s
+    envelopes = _envelopes(params, 1.7, time_array)
+    longer_envelopes = _envelopes(params, 1.7, twice_as_long)
+
+    for curve, longer_curve in zip(envelopes, longer_envelopes):
+        assert curve == pytest.approx(longer_curve[: time_array.size], abs=1e-9)
+
+
+def test_a_phase_jump_after_the_end_of_the_curves_leaves_them_at_p0():
+    params = _phase_jump_params(0.0, 0.6 * (XEFF + 0.1), 10)
+    time_array = np.linspace(0, 5, 3000)
+
+    response, _, _ = _envelopes(params, 200, time_array, event_time=6.0)
+
+    assert not response.any()
+
+
+def test_the_decay_bound_starts_at_the_largest_peak_within_the_curves():
+    # The response to this transfer function, t * exp(-t / 10), keeps rising until t = 10 s
+    transfer_function = signal.TransferFunction([1, 0], [1, 0.2, 0.01])
+    time_array = np.linspace(0, 5, 501)
+    phase_jump = PhaseJumpTransferFunction(
+        gfm_params=ParametersHelper(_phase_jump_params(0.0, 0.1, 10))
+    )
+
+    bound = phase_jump._get_decay_bound(1.0, transfer_function, time_array, 0.0)
+
+    assert bound[-1] == pytest.approx(5 * np.exp(-0.5), rel=1e-3)
+
+
+@pytest.mark.parametrize("time_constant", [0.05, 0.3, 1.0, 2.0])
+def test_the_decay_of_an_exponential_is_its_own_time_constant(time_constant):
+    time = np.linspace(0, 5, 3000)
+
+    measured = PhaseJumpTransferFunction._get_decay_time_constant(
+        np.exp(-time / time_constant), time
+    )
+
+    assert measured == pytest.approx(time_constant, rel=1e-3)
+
+
+def test_the_decay_of_a_damped_oscillation_follows_its_peaks():
+    time = np.linspace(0, 5, 3000)
+    decay_rate = 2.0
+
+    measured = PhaseJumpTransferFunction._get_decay_time_constant(
+        np.abs(np.exp(-decay_rate * time) * np.cos(2 * np.pi * 2 * time)), time
+    )
+
+    # The largest value the oscillation still reaches is the next peak, below the exponential
+    assert 0.8 / decay_rate < measured < 1 / decay_rate
+
+
+@pytest.mark.parametrize("time_constant", [np.inf, 20.0])
+def test_a_deviation_that_does_not_fall_to_10_percent_has_no_decay_time_constant(time_constant):
+    time = np.linspace(0, 5, 3000)
+
+    assert (
+        PhaseJumpTransferFunction._get_decay_time_constant(np.exp(-time / time_constant), time)
+        is None
+    )
 
 
 def test_phase_jump_envelopes_ignore_the_rounding_noise_of_a_settled_response():

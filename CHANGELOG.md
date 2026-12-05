@@ -165,7 +165,11 @@ lacks the figure of the frequency of the converter that the RoCoF tests of the F
 The envelopes of the phase jumps of `PCS_RTE-IGFM1` are built as RTE now builds its own: from the
 simulated response of the transfer function of the converter, a virtual synchronous machine whose
 PLL is a washout filter, whatever its damping. They change for every unit, since that response
-oscillates for values of D the former formulas treated as overdamped (#760).
+oscillates for values of D the former formulas treated as overdamped (#760). The decay of its
+peaks is timed on the response itself, as agreed with RTE, rather than when the peaks fall below
+5 % as in RTE's notebook: over the levels from 2.5 % to 10 % of the largest peak, so that close
+values of D give close envelopes, and until the response dies out, past the end of the curves if
+need be, so that the envelopes do not depend on where the curves end.
 
 Its tests name the new calculator, `calculator = PhaseJumpTransferFunction`, and its PCS sets it
 up: `RatioMin` and `RatioMax` at 0.7 and 1.3, now varying H and D in opposite directions;
@@ -174,7 +178,7 @@ angle damping on D; and `MarginLowDelay`, the delay of the response scaled by `M
 them, or with a `Tpll` of 0, the calculator takes the values of RTE's notebook: 0.01 s, 0.1656,
 2.0022 and 0.01 s. It
 ignores `PmaxMOISTunnel` and `PminMOISTunnel`: its envelopes stop at the limits of the unit and,
-on the inner side, at ±(1 − tunnel).
+on the inner side, at ±(1 − tunnel), and no longer collapse to a flat 0.95 pu.
 
 Any other phase jump PCS, such as a copy of `PCS_RTE-IGFM1` of your own in the configuration
 directory, keeps `calculator = PhaseJump` and the envelopes it had. Name the new calculator in its
