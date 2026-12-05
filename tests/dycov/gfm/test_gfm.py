@@ -39,7 +39,7 @@ def rocof_test():
 @pytest.mark.parametrize("f_nom", [50.0, 60.0])
 def test_figures_show_the_frequencies_of_the_pcs(rocof_test, f_nom):
     lines = GridForming()._get_params_plot_info(
-        _Parameters(f_nom), ["Frequency0", "RoCoF"], calculator=None
+        _Parameters(f_nom), ["Frequency0", "RoCoF"], calculator=None, damping_sets=[]
     )
 
     assert lines == ["f0 = 49.500 Hz", "RoCoF = 0.500 Hz/s"]
