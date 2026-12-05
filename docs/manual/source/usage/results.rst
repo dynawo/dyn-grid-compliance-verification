@@ -114,17 +114,17 @@ organized by disturbance scenario and operating condition:
                ├── *.csv      (envelope time series)
                ├── *.png      (static figure)
                ├── *.html     (interactive figure)
-               └── *_ini_dump.txt  (Hybrid mode only)
+               └── *_ini_dump*.txt (input parameters)
 
 * **CSV files** — the numerical time series of the upper and lower admissible
-  envelopes. When ``save_all_envelopes = true``, the file also includes the
-  individual overdamped and underdamped traces.
+  envelopes. When the unit has two dampings and ``save_all_envelopes = true``,
+  the file also includes the envelopes of each (``Dmax`` and ``Dmin``).
 * **PNG figures** — static visualizations of the envelopes alongside the PCC
   signal.
 * **HTML files** — interactive versions of the same figures.
-* **INI dump** (Hybrid mode only) — the exact set of input parameters used for
-  the calculation, including internally derived values. Intended for full
-  traceability.
+* **INI dump** — the exact set of input parameters used for the calculation,
+  including internally derived values, one per damping when the unit has two.
+  Intended for full traceability.
 
 
 Report interpretation

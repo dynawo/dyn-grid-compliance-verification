@@ -135,12 +135,16 @@ All you need is a ``Producer.ini`` describing the GFM unit parameters.
    cd examples/GFM/Overdamped
    dycov generate_gfm_envelopes -i Producer.ini
 
-The three example configurations represent different dynamic regimes:
+The three example configurations represent different dynamic regimes of the
+closed-form responses:
 
-* ``Overdamped/`` — the unit's response is overdamped
-* ``Underdamped/`` — the unit's response is underdamped
-* ``Fusion/`` — hybrid mode, combining overdamped and underdamped envelopes
-  into a single merged envelope
+* ``Overdamped/`` — a single damping (``Dmax = Dmin``) at which the unit's
+  response is overdamped
+* ``Underdamped/`` — a single damping at which the unit's response is
+  underdamped
+* ``Fusion/`` — a highest and a lowest damping (``Dmax`` and ``Dmin``) at
+  which the response is overdamped and underdamped, whose envelopes are merged
+  into a single one
 
 Outputs are CSV files with the envelope data, static PNG figures, and
 interactive HTML plots, all written under ``Results/``.
