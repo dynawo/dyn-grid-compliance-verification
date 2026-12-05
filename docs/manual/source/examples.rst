@@ -63,7 +63,7 @@ A few things worth noting about this layout:
   to a DyCoV-specific concept.
 
 * **GFM examples** require only a ``Producer.ini`` — no network model and no
-  simulation involved.
+  Dynawo simulation involved.
 
 
 RMS Model Validation
@@ -126,8 +126,8 @@ and HTML structure.
 Grid-Forming (GFM) Envelope Generation
 --------------------------------------
 
-Unlike the other two workflows, GFM analysis is purely analytical — it
-computes admissible dynamic response envelopes without running any simulation.
+Unlike the other two workflows, GFM analysis needs no Dynawo model — it
+computes admissible dynamic response envelopes from the parameters of the unit.
 All you need is a ``Producer.ini`` describing the GFM unit parameters.
 
 .. code-block:: console

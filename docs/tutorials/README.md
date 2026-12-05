@@ -78,7 +78,7 @@ See: [Electrical performance verification](electrical_performance_verification.m
 ## 5. Grid‑Forming (GFM) analysis
 
 This tutorial explains:
-- analytical Grid‑Forming envelope calculation,
+- Grid‑Forming envelope calculation from the parameters of the unit,
 - supported disturbance scenarios,
 - interpretation of admissible envelopes,
 - standard and hybrid configurations.

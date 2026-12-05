@@ -22,9 +22,9 @@ It implements three main workflows:
   - *Power Park Modules*: PCSs I2, I5, I6, I7, and I10.
   - *Battery Energy Storage Systems*: PCSs I2, I5, I6, I7, and I10.
 
-* **Grid-Forming (GFM) envelope generation** — analytically computes
-  admissible dynamic response envelopes for Grid-Forming units under specific
-  grid disturbances, without running any time-domain simulation.
+* **Grid-Forming (GFM) envelope generation** — computes admissible dynamic
+  response envelopes for Grid-Forming units under specific grid disturbances
+  from their parameters, without a Dynawo model.
 
 The tool is built with **Python** and uses **Dynawo** as the underlying RMS
 simulator. The producer response can alternatively be provided as a set of
