@@ -114,33 +114,26 @@ The remaining parameters are defined inside the `[GFM Parameters]` section.
 |-----------|-------------|
 | `Snom` | Nominal apparent power (MVA). Used only by this workflow — Dynawo simulations take Snom from the PAR file |
 
-**Control parameters common to both modes:**
+**Control parameters:**
 
 | Parameter | Description |
 |-----------|-------------|
 | `Xeff` | Effective reactance (pu) |
-
-**Standard control parameters** (used when operating in Standard mode):
-
-| Parameter | Description |
-|-----------|-------------|
-| `D` | Damping coefficient |
+| `Dmax` | Highest damping coefficient of the unit |
+| `Dmin` | Lowest damping coefficient of the unit, equal to `Dmax` for a single one |
 | `H` | Inertia constant (s) |
 
-**Hybrid control parameters** (used when operating in Hybrid mode):
-
-| Parameter | Description |
-|-----------|-------------|
-| `D_Overdamped` | Damping coefficient for the overdamped case |
-| `H_Overdamped` | Inertia constant for the overdamped case (s) |
-| `D_Underdamped` | Damping coefficient for the underdamped case |
-| `H_Underdamped` | Inertia constant for the underdamped case (s) |
+The keys of earlier releases, `D` with `H`, or `D_Overdamped`, `H_Overdamped`,
+`D_Underdamped` and `H_Underdamped`, are still read for this release, with a
+warning, when neither `Dmax` nor `Dmin` is given. Rename them. `Dmax`, `Dmin`
+and `H` go together: a file that gives one of them without the others stops
+the run.
 
 **Output and timing settings:**
 
 | Parameter | Description |
 |-----------|-------------|
-| `save_all_envelopes` | If `true`, the CSV output includes all intermediate envelopes (individual overdamped and underdamped traces) in addition to the final merged envelope |
+| `save_all_envelopes` | If `true` and the unit has two dampings, the CSV output includes the envelopes of each damping in addition to the final merged envelope |
 | `emt_delay` | Time shift (s) applied to the envelopes when running in EMT mode (`-e`); defaults to 0.02 when absent |
 
 > **Note**
@@ -152,24 +145,13 @@ The remaining parameters are defined inside the `[GFM Parameters]` section.
 
 ---
 
-### 4.3 Standard mode vs. Hybrid mode
+### 4.3 Two dampings, merged
 
-DyCoV automatically detects the operating mode based on which parameters
-are present in `[GFM Parameters]`:
-
-**Standard mode** — uses `D` and `H`.
-DyCoV calculates a single set of upper and lower envelopes.
-
-**Hybrid mode** — activated when both overdamped and underdamped parameter
-sets are defined (`D_Overdamped`, `H_Overdamped`, `D_Underdamped`,
-`H_Underdamped`).
-DyCoV then:
-1. Computes independent envelopes for the overdamped and underdamped cases.
-2. Constructs a **merged envelope** by taking the maximum of the upper limits
-   and the minimum of the lower limits across both cases.
-
-The merged envelope provides a robust validation range that covers
-both dynamic regimes simultaneously.
+DyCoV calculates the envelopes of `Dmax` and of `Dmin`, both with `H`, and
+merges them: the maximum of the upper limits and the minimum of the lower
+limits of both. The merged envelopes cover the response of the unit at either
+damping. When `Dmax` equals `Dmin`, the unit has a single damping and the
+envelopes are its own.
 
 ---
 
@@ -188,10 +170,10 @@ examples/
         └── Producer.ini
 ```
 
-Each subdirectory represents:
-
-*   a specific GFM configuration,
-*   a particular damping regime or envelope processing method.
+Each subdirectory represents a specific GFM configuration: a single damping
+at which the response is overdamped, a single one at which it is
+underdamped, and a highest and lowest damping whose envelopes are merged
+(`Fusion`).
 
 ---
 
@@ -265,7 +247,7 @@ Results/
             ├── *.csv
             ├── *.png
             ├── *.html
-            └── *_ini_dump.txt   (only for hybrid cases)
+            └── *_ini_dump*.txt
 ```
 
 Where:
@@ -283,19 +265,15 @@ For each combination of PCS, scenario and operating condition, DyCoV generates:
 
 - **CSV file** containing the numerical time series of the admissible
   envelopes (upper and lower bounds for the relevant signal: $P$, $Q$, or $I_q$).
-  When `save_all_envelopes = true`, the file also includes the intermediate
-  overdamped and underdamped traces.
+  When the unit has two dampings and `save_all_envelopes = true`, the file also
+  includes the envelopes of each.
 - **PNG figure** providing a static visualization of the envelopes alongside
-  the PCC signal. In Hybrid mode, individual over/underdamped traces can also
-  be shown.
+  the PCC signal; with two dampings, it also draws the response at `Dmin` and,
+  with `save_all_envelopes = true`, the envelopes of each damping.
 - **HTML file** providing an interactive visualization of the same content.
-
-For **hybrid GFM cases only**, DyCoV also generates:
-
-- **INI dump file (`*_ini_dump.txt`)** containing the exact set of input
+- **INI dump file (`*_ini_dump*.txt`)** containing the exact set of input
   parameters used for that calculation, including internally derived values
-  such as the damping ratio $\varepsilon$. Intended for full traceability
-  when hybrid configurations are used.
+  such as the damping ratio $\varepsilon$, one per damping when there are two.
 
 ---
 

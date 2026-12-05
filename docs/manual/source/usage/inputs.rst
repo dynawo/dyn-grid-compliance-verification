@@ -141,35 +141,28 @@ A typical file looks like this:
    q_min = -50.0
 
    [GFM Parameters]
-   # Damping constant
-   D = 20.0
+   # Highest and lowest damping constant of the unit, equal for a single one
+   Dmax = 250.0
+   Dmin = 80.0
    # Inertia constant (in seconds)
-   H = 3.5
+   H = 5.0
    # Effective reactance from the inverter to the PDR (in pu)
    Xeff = 0.15
    # Nominal apparent power (in MVA)
    Snom = 110.0
 
-For **Hybrid mode** (combining overdamped and underdamped envelopes), the
-``[GFM Parameters]`` section should instead define separate damping and
-inertia sets — ``Xeff`` is still required, and ``save_all_envelopes`` controls
-whether the intermediate overdamped and underdamped traces are kept in the
-CSV output alongside the merged envelope:
-
-.. code-block:: ini
-
-   [GFM Parameters]
-   D_Overdamped = 25.0
-   H_Overdamped = 4.0
-   D_Underdamped = 10.0
-   H_Underdamped = 2.5
-   Xeff = 0.15
-   Snom = 110.0
-   save_all_envelopes = False
+The envelopes of both dampings are merged into the widest band, and
+``save_all_envelopes = True`` keeps the envelopes of each in the CSV output
+alongside the merged ones. The keys of earlier releases (``D`` with ``H``, or
+``D_Overdamped``, ``H_Overdamped``, ``D_Underdamped`` and ``H_Underdamped``) are
+still read for this release, with a warning, when the file gives neither
+``Dmax`` nor ``Dmin``; rename them to ``Dmax``, ``Dmin`` and ``H``.
 
 The command checks these constants before generating anything: every ``H``
-and ``Xeff`` must be a finite number above zero, and every ``D`` a finite
-number not below zero. Otherwise it stops and names each value that fails.
+and ``Xeff`` must be a finite number above zero, every ``D`` a finite number
+not below zero, and ``Dmax`` not below ``Dmin``; and the file must give
+``Dmax``, ``Dmin`` and ``H`` together, or else the former keys of a complete
+set. Otherwise it stops and names each value that fails.
 
 .. seealso::
    :ref:`GFM Envelope Generation <gfm_envelopes_cmd>` for a description of

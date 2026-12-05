@@ -7,6 +7,7 @@
 #     demiguelm@aia.es
 
 import math
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Optional, TypeVar
 
@@ -17,13 +18,31 @@ from dycov.core.parameters import Parameters
 from dycov.files import value_registry
 from dycov.gfm import constants
 from dycov.gfm.producer import GFMProducer
+from dycov.logging import dycov_logging
 
 _GFM_SECTION = "GFM Parameters"
 _DEFAULT_SECTION = "DEFAULT"
-_POSITIVE_PRODUCER_VALUES = ("H", "H_Overdamped", "H_Underdamped", "Xeff")
-_NON_NEGATIVE_PRODUCER_VALUES = ("D", "D_Overdamped", "D_Underdamped")
+_POSITIVE_VALUES = ("H", "H_Overdamped", "H_Underdamped", "Xeff")
+_NON_NEGATIVE_VALUES = ("Dmax", "Dmin", "D", "D_Overdamped", "D_Underdamped")
+_DAMPING_RANGE_KEYS = ("Dmax", "Dmin", "H")
+# Read for one more release, when the producer gives neither Dmax nor Dmin
+_FORMER_DAMPING_KEYS = ("D", "D_Overdamped", "H_Overdamped", "D_Underdamped", "H_Underdamped")
+_REGIME_KEYS = ("D_Overdamped", "H_Overdamped", "D_Underdamped", "H_Underdamped")
 
 _T = TypeVar("_T")
+
+
+@dataclass(frozen=True)
+class DampingSet:
+    """A damping and an inertia the envelopes are calculated with.
+
+    The name tells the outputs of the set from those of the others, and is None when the set is
+    the only one.
+    """
+
+    name: Optional[str]
+    damping: float
+    inertia: float
 
 
 class GFMParameters(Parameters):
@@ -87,27 +106,64 @@ class GFMParameters(Parameters):
         Raises
         ------
         ValueError
-            If any of them is not a finite number, if an H or Xeff is not above zero, or if a D
-            is below zero; the message names every such value and the producer file.
+            If any of them is not a finite number, if an H or Xeff is not above zero, if a D is
+            below zero, if Dmax is below Dmin, or if the producer gives no complete damping and
+            inertia: Dmax, Dmin and H, or else the former keys; the message names every such
+            problem and the producer file.
         """
         producer_config = self._producer.get_config()
         problems = []
-        for option in _POSITIVE_PRODUCER_VALUES + _NON_NEGATIVE_PRODUCER_VALUES:
+        for option in _POSITIVE_VALUES + _NON_NEGATIVE_VALUES:
             if not producer_config.has_option(_GFM_SECTION, option):
                 continue
             raw_value = producer_config.get(_GFM_SECTION, option)
-            positive = option in _POSITIVE_PRODUCER_VALUES
-            if not _is_valid_producer_value(raw_value, positive):
+            positive = option in _POSITIVE_VALUES
+            if not _is_valid_number(raw_value, positive):
                 requirement = "above zero" if positive else "not below zero"
                 problems.append(
                     f"{option} = {raw_value or '(empty)'} must be a finite number {requirement}"
                 )
+        if not problems:
+            problems = self.__damping_problems()
         if problems:
             raise ValueError(
                 f"Invalid values in [{_GFM_SECTION}] of {self._producer.get_producer_ini()}: "
                 + "; ".join(problems)
                 + "."
             )
+
+    def warn_of_former_damping_keys(self) -> None:
+        """
+        Warns of the keys of the damping and the inertia that a later release will not read.
+        """
+        producer_config = self._producer.get_config()
+        given = [
+            option
+            for option in _FORMER_DAMPING_KEYS
+            if producer_config.has_option(_GFM_SECTION, option)
+        ]
+        if not given:
+            return
+        names = ", ".join(given)
+        source = f"[{_GFM_SECTION}] of {self._producer.get_producer_ini()}"
+        if self.__producer_gives_damping_range():
+            message = (
+                f"{source} gives {names}, which {_verb(given)} ignored, since it gives Dmax and "
+                "Dmin"
+            )
+        else:
+            keys = "a key of earlier releases" if len(given) == 1 else "keys of earlier releases"
+            message = (
+                f"{source} gives {names}, {keys} that a later one will not read: give Dmax, "
+                "Dmin and H instead"
+            )
+            if "D" in given:
+                message += (
+                    ", Dmax = Dmin for a single damping"
+                    if not set(_REGIME_KEYS) <= set(given)
+                    else "; D is ignored, since it gives the set of each regime"
+                )
+        dycov_logging.get_logger("GFMParameters").warning(message)
 
     def is_valid(self) -> bool:
         """
@@ -152,28 +208,6 @@ class GFMParameters(Parameters):
             The effective reactance value in pu.
         """
         return self.__get_producer_float("Xeff")
-
-    def get_damping_constant(self) -> float:
-        """
-        Retrieves the damping constant (D).
-
-        Returns
-        -------
-        float
-            The damping constant.
-        """
-        return self.__get_producer_float("D")
-
-    def get_inertia_constant(self) -> float:
-        """
-        Retrieves the inertia constant (H).
-
-        Returns
-        -------
-        float
-            The inertia constant in seconds.
-        """
-        return self.__get_producer_float("H")
 
     def get_nominal_apparent_power(self) -> float:
         """
@@ -588,54 +622,39 @@ class GFMParameters(Parameters):
         """
         return self.__get_float_value("SCRfinal", 0.0)
 
-    def get_hybrid_parameters(self) -> Optional[tuple[float, ...]]:
+    def get_damping_sets(self) -> list[DampingSet]:
         """
-        Retrieves the D and H parameters for hybrid (over/underdamped) conditions.
+        Retrieves the sets of damping and inertia whose envelopes are merged.
+
+        The producer gives the highest and the lowest damping of the unit, Dmax and Dmin, and
+        its inertia H, which make a single set when both dampings are equal; or, for one more
+        release, the former keys: one D and H, which is Dmax = Dmin = D, or a set named after
+        each regime of the closed-form responses (D_Overdamped and H_Overdamped, D_Underdamped
+        and H_Underdamped). The PCS may fix any key of the form the producer gives for its
+        tests, the most specific section that fixes it prevailing; a D it fixes stands for
+        Dmax and Dmin alike.
 
         Returns
         -------
-        Optional[tuple[float, ...]]
-            A tuple containing
-            (D_Overdamped, H_Overdamped, D_Underdamped, H_Underdamped), or None unless all four
-            are given.
-        """
-        return self.__all_or_none(
-            ("D_Overdamped", "H_Overdamped", "D_Underdamped", "H_Underdamped")
-        )
+        list[DampingSet]
+            The sets, the first one being the one whose response the outputs show.
 
-    def get_standard_parameters(self) -> Optional[tuple[float, ...]]:
+        Raises
+        ------
+        ValueError
+            If the producer gives no complete set, if the PCS fixes a value that is not a valid
+            number or a key of the other form, or if Dmax is below Dmin.
         """
-        Retrieves standard D and H parameters.
-
-        Returns
-        -------
-        Optional[tuple[float, ...]]
-            A tuple containing (D, H), or None unless both are given.
-        """
-        return self.__all_or_none(("D", "H"))
-
-    def _get_optional_float(self, option: str) -> Optional[float]:
-        """
-        Retrieves a number the PCS configuration or the producer may give.
-
-        Parameters
-        ----------
-        option : str
-            The configuration key to evaluate.
-
-        Returns
-        -------
-        Optional[float]
-            The number the PCS configuration gives, else the one the producer gives, or None
-            when neither gives a number.
-        """
-        val_str = self.__get_value(option)
-        if val_str:
-            try:
-                return float(val_str)
-            except ValueError:
-                pass
-        return self.__get_producer_option(option, self._producer.get_config().getfloat, None)
+        problems = self.__damping_problems()
+        if problems:
+            raise ValueError(
+                f"[{_GFM_SECTION}] of {self._producer.get_producer_ini()}: {problems[0]}"
+            )
+        if self.__producer_gives_damping_range() or not all(
+            self._producer.get_config().has_option(_GFM_SECTION, option) for option in _REGIME_KEYS
+        ):
+            return self.__damping_range_sets()
+        return self.__regime_sets()
 
     def should_save_all_envelopes(self) -> bool:
         """
@@ -663,9 +682,124 @@ class GFMParameters(Parameters):
             "emt_delay", self._producer.get_config().getfloat, constants.EMT_DELAY_S
         )
 
-    def __all_or_none(self, options: tuple[str, ...]) -> Optional[tuple[float, ...]]:
-        values = tuple(self._get_optional_float(option) for option in options)
-        return values if None not in values else None
+    def __damping_problems(self) -> list[str]:
+        """What keeps the dampings and the inertia of the producer from making a set."""
+        producer_config = self._producer.get_config()
+        given = {
+            option
+            for option in _DAMPING_RANGE_KEYS + _FORMER_DAMPING_KEYS
+            if producer_config.has_option(_GFM_SECTION, option)
+        }
+        if self.__producer_gives_damping_range():
+            missing = [option for option in _DAMPING_RANGE_KEYS if option not in given]
+            if missing:
+                return [_incomplete_damping_range(missing)]
+            d_max = producer_config.getfloat(_GFM_SECTION, "Dmax")
+            d_min = producer_config.getfloat(_GFM_SECTION, "Dmin")
+            if d_max < d_min:
+                return [f"Dmax = {d_max:g} must not be below Dmin = {d_min:g}"]
+            return []
+        if set(_REGIME_KEYS) <= given or {"D", "H"} <= given:
+            return []
+        if "D" in given:
+            return ["H is missing beside D: give Dmax, Dmin and H instead"]
+        regime_keys = [option for option in _REGIME_KEYS if option in given]
+        if regime_keys:
+            missing = [option for option in _REGIME_KEYS if option not in given]
+            return [
+                f"{_enumerate(missing)} {_verb(missing)} missing beside "
+                f"{_enumerate(regime_keys)}: give Dmax, Dmin and H instead"
+            ]
+        if "H" in given:
+            return [_incomplete_damping_range(["Dmax", "Dmin"])]
+        return [_NO_DAMPING]
+
+    def __producer_gives_damping_range(self) -> bool:
+        producer_config = self._producer.get_config()
+        return any(producer_config.has_option(_GFM_SECTION, option) for option in ("Dmax", "Dmin"))
+
+    def __damping_range_sets(self) -> list[DampingSet]:
+        """The sets of Dmax, Dmin and H, which the former D and H also give."""
+        self.__reject_pcs_keys(_REGIME_KEYS, "fix Dmax, Dmin or H instead")
+        self.__reject_pcs_damping_beside_both_bounds()
+        (d_max, max_origin), (d_min, min_origin) = (
+            self.__get_damping_bound(option) for option in ("Dmax", "Dmin")
+        )
+        inertia = self.__get_number("H")
+        if d_max < d_min:
+            raise ValueError(
+                f"Dmax = {d_max:g} {max_origin} must not be below Dmin = {d_min:g} {min_origin}"
+            )
+        if d_max == d_min:
+            return [DampingSet(None, d_max, inertia)]
+        return [DampingSet("Dmax", d_max, inertia), DampingSet("Dmin", d_min, inertia)]
+
+    def __regime_sets(self) -> list[DampingSet]:
+        """The former set of each regime of the closed-form responses."""
+        self.__reject_pcs_keys(
+            ("Dmax", "Dmin", "D", "H"), "give Dmax, Dmin and H in the producer instead"
+        )
+        d_over, h_over, d_under, h_under = (self.__get_number(option) for option in _REGIME_KEYS)
+        return [
+            DampingSet("overdamped", d_over, h_over),
+            DampingSet("underdamped", d_under, h_under),
+        ]
+
+    def __reject_pcs_keys(self, options: tuple[str, ...], instead: str) -> None:
+        """Rejects the keys the PCS fixes that the form the producer gives has not."""
+        settings = [self.__pcs_setting((option,)) for option in options]
+        fixed = [f"{option} in [{section}]" for section, option in filter(None, settings)]
+        if fixed:
+            raise ValueError(
+                f"the PCS fixes {_enumerate(fixed)}, which the damping and inertia the producer "
+                f"gives do not take: {instead}"
+            )
+
+    def __reject_pcs_damping_beside_both_bounds(self) -> None:
+        """Rejects a D that a section of the PCS fixes beside Dmax and Dmin, which prevail."""
+        for section in self._eval_sections + (_DEFAULT_SECTION,):
+            if all(config.has_option(section, option) for option in ("D", "Dmax", "Dmin")):
+                raise ValueError(
+                    f"[{section}] fixes D beside Dmax and Dmin, which leave it nothing to fix"
+                )
+
+    def __get_damping_bound(self, option: str) -> tuple[float, str]:
+        """Dmax or Dmin, which a D the PCS fixes, or else the former D of the producer, gives,
+        and where it comes from."""
+        setting = self.__pcs_setting((option, "D"))
+        if setting:
+            return self.__get_pcs_number(*setting), f"in [{setting[0]}]"
+        producer_option = option if self.__producer_gives_damping_range() else "D"
+        value = self._producer.get_config().getfloat(_GFM_SECTION, producer_option)
+        return value, "of the producer"
+
+    def __get_number(self, option: str) -> float:
+        """A number the PCS fixes, or else the producer gives."""
+        setting = self.__pcs_setting((option,))
+        if setting:
+            return self.__get_pcs_number(*setting)
+        return self._producer.get_config().getfloat(_GFM_SECTION, option)
+
+    def __pcs_setting(self, options: tuple[str, ...]) -> Optional[tuple[str, str]]:
+        """The most specific section of the PCS configuration that fixes one of the options,
+        and the one it fixes."""
+        for section in self._eval_sections + (_DEFAULT_SECTION,):
+            for option in options:
+                if config.has_option(section, option):
+                    return section, option
+        return None
+
+    @staticmethod
+    def __get_pcs_number(section: str, option: str) -> float:
+        raw_value = config.get_value(section, option) or ""
+        positive = option in _POSITIVE_VALUES
+        if not _is_valid_number(raw_value, positive):
+            requirement = "above zero" if positive else "not below zero"
+            raise ValueError(
+                f"{option} = {raw_value or '(empty)'} in [{section}] must be a finite number "
+                f"{requirement}"
+            )
+        return float(raw_value)
 
     def __times_total_reactance(self, value_definition: str) -> Optional[float]:
         """The value of a definition ``k*(Xeff+Xgrid)``, or None if it is a plain number."""
@@ -696,10 +830,8 @@ class GFMParameters(Parameters):
 
     def __section_setting(self, option: str) -> str:
         """The most specific section of the PCS configuration that sets option."""
-        return next(
-            (section for section in self._eval_sections if config.has_option(section, option)),
-            _DEFAULT_SECTION,
-        )
+        setting = self.__pcs_setting((option,))
+        return setting[0] if setting else _DEFAULT_SECTION
 
     def __get_value(self, option: str) -> str:
         return config.get_value(self.__section_setting(option), option)
@@ -708,7 +840,26 @@ class GFMParameters(Parameters):
         return config.get_float(self.__section_setting(option), option, default_value)
 
 
-def _is_valid_producer_value(raw_value: str, positive: bool) -> bool:
+_NO_DAMPING = (
+    "no damping and inertia: give Dmax, Dmin and H, with Dmax = Dmin for a single damping"
+)
+
+
+def _incomplete_damping_range(missing: list[str]) -> str:
+    return f"{_enumerate(missing)} {_verb(missing)} missing: Dmax, Dmin and H go together"
+
+
+def _enumerate(options: list[str]) -> str:
+    if len(options) < 3:
+        return " and ".join(options)
+    return ", ".join(options[:-1]) + f" and {options[-1]}"
+
+
+def _verb(options: list[str]) -> str:
+    return "is" if len(options) == 1 else "are"
+
+
+def _is_valid_number(raw_value: str, positive: bool) -> bool:
     try:
         value = float(raw_value)
     except ValueError:

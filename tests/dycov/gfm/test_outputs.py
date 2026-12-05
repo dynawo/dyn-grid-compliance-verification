@@ -72,3 +72,19 @@ def test_plot_rejects_a_time_or_envelope_of_another_length(tmp_path, lengths):
     with pytest.raises(ValueError, match="same length"):
         _plot(tmp_path, **lengths)
     assert not list(tmp_path.iterdir())
+
+
+def test_plot_names_the_response_of_every_set(tmp_path):
+    time = np.linspace(0.0, 1.0, 50)
+    other_response = np.where(time < 0.5, 0.0, 0.8)
+    _plot(
+        tmp_path,
+        response_name="Dmax",
+        extra_envelopes={"response_Dmin": other_response, "upper_Dmin": other_response + 0.1},
+    )
+
+    html = (tmp_path / "figure.html").read_text()
+    assert '"name":"P PGU, Dmax"' in html
+    assert '"name":"P PGU, Dmin"' in html
+    assert '"name":"Upper Dmin"' in html
+    assert (tmp_path / "figure.png").is_file()
