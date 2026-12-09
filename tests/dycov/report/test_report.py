@@ -9,6 +9,7 @@
 #
 
 import logging
+import re
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -16,6 +17,7 @@ import pandas as pd
 import pytest
 
 from dycov.core.global_variables import MODEL_VALIDATION_PPM
+from dycov.files import manage_files
 from dycov.model.benchmark import Summary
 from dycov.model.compliance import Compliance
 from dycov.report import report
@@ -801,6 +803,23 @@ def test_the_summary_table_breaks_across_pages_with_its_header_on_each():
     assert "\\begin{longtable}" in summary
     assert "\\endhead" in summary
     assert "tabularx" not in summary
+
+
+def test_every_image_of_the_report_itself_is_left_where_it_is_compiled(tmp_path):
+    """The report draws a figure it does not find, under its name or that name with .pdf, as
+    the placeholder of a figure missing, without an error (#891)."""
+    template = (
+        Path(report.__file__).resolve().parent.parent / "templates/reports/report.tex"
+    ).read_text()
+    images = re.findall(r"\\includegraphics(?:\[[^]]*\])?\{([^}]*)\}", template)
+    templates = tmp_path / "templates"
+    templates.mkdir()
+
+    manage_files.copy_latex_files([templates], tmp_path, "Producer")
+
+    assert images
+    for image in images:
+        assert (tmp_path / image).is_file() or (tmp_path / f"{image}.pdf").is_file(), image
 
 
 def _parameters_of_a_run(working_dir: Path) -> SimpleNamespace:
