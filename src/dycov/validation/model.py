@@ -140,15 +140,11 @@ class ModelValidator(Validator):
         """The value of a reference curve right before an instant: the active power a fault
         test starts from, which is what its recovery is timed against. A unit that injects none
         has nothing to recover."""
-        values = [
-            value
-            for time, value in zip(
-                self._get_reference_curve_by_name("time"),
-                self._get_reference_curve_by_name(measurement_name),
-            )
-            if time < instant
-        ]
-        return values[-1] if values else self._get_reference_curve_by_name(measurement_name)[0]
+        return common.value_before(
+            list(self._get_reference_curve_by_name("time")),
+            list(self._get_reference_curve_by_name(measurement_name)),
+            instant,
+        )
 
     def __response_step(self, measurement_name: str, start_event: float, transient: bool) -> float:
         """The step of the reference response to an event that steps no setpoint: its change,
