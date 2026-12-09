@@ -258,22 +258,27 @@ def copy_pcs_latex_files(
     latex_tool_path = Path(__file__).resolve().parent.parent / latex_template_path
     dycov_logging.get_logger("Report").debug(f"{pcs_name}: Tool LaTeX path:{latex_tool_path}")
 
-    prefix = producer_name.replace("_", "")
-    if latex_tool_path.exists():
-        manage_files.copy_latex_files(latex_tool_path, working_path, prefix)
-
     latex_delta_path = manage_files.dtr_delta_path(latex_tool_path)
     if latex_delta_path is not None:
         dycov_logging.get_logger("Report").debug(
             f"{pcs_name}: DTR delta LaTeX path:{latex_delta_path}"
         )
-        manage_files.copy_latex_files(latex_delta_path, working_path, prefix)
 
-    if latex_user_path.exists():
-        manage_files.copy_latex_files(latex_user_path, working_path, prefix)
-
-    if not (latex_tool_path.exists() or latex_user_path.exists() or latex_delta_path):
+    layers = [
+        layer
+        for layer in (latex_tool_path, latex_delta_path, latex_user_path)
+        if layer is not None and layer.exists()
+    ]
+    if not layers:
         dycov_logging.get_logger("Report").error(f"{pcs_name}: Latex Template do not exist")
+        return
+
+    manage_files.copy_latex_files(
+        layers,
+        working_path,
+        producer_name.replace("_", ""),
+        manage_files.user_shared_latex_files(latex_user_path.parent),
+    )
 
 
 def _build_notice_block(color: str, title: str, items: list) -> str:
@@ -869,6 +874,26 @@ def log_summary(sorted_summary: list, parameters: ValidationParameters) -> None:
     _summary_log(sorted_summary, _describe_run(parameters))
 
 
+def _warn_of_differing_user_shared_files(user_templates: Path) -> None:
+    for name, copies in manage_files.differing_user_shared_latex_files(user_templates).items():
+        taken, *others = copies
+        left_aside = "the copy" if len(others) == 1 else "the copies"
+        dycov_logging.get_logger("Report").warning(
+            f"Your report templates hold different copies of {name}, which the pages of several "
+            f"PCS share: the report takes the one of {taken.parent.name}, not {left_aside} of "
+            + ", ".join(copy.parent.name for copy in others)
+        )
+
+
+def _common_input(working_path: Path, zone: int, zones: set) -> str:
+    """The input of the file the pages of a zone share, when a PCS of the zone prepared its
+    pages: a PCS whose execution was aborted during its tests leaves none, nor any page, and the
+    Grid Forming PCS of zone 1 bring none."""
+    if zone not in zones or not (working_path / f"commonz{zone}.tex").exists():
+        return ""
+    return f"\\input{{{{commonz{zone}}}}}"
+
+
 def create_pdf(
     sorted_summary: list,
     report_results: dict,
@@ -896,32 +921,30 @@ def create_pdf(
     working_path = parameters.get_working_dir() / "Latex"
 
     latex_root_path = Path(__file__).resolve().parent.parent / path_latex_files
+    user_templates = (
+        config.get_config_dir() / path_latex_files / parameters.get_producer().get_sim_type_str()
+    )
     dycov_logging.get_logger("Report").debug(f"Root LaTeX path:{latex_root_path}")
     if latex_root_path.exists():
         shutil.copy(latex_root_path / REPORT_NAME, working_path)
-        manage_files.copy_latex_assets(working_path)
+        manage_files.leave_latex_assets(
+            working_path, manage_files.user_shared_latex_files(user_templates)
+        )
     else:
         dycov_logging.get_logger("Report").error("Latex Template do not exist")
         return
 
     reports = _get_reports(sorted_summary, report_results, working_path)
+    _warn_of_differing_user_shared_files(user_templates)
 
     run = _describe_run(parameters)
     summary_description = "".join(f"{line} \\\\" for line in run.lines())
     _summary_log(sorted_summary, run)
     summary_map = summary.create_map(sorted_summary)
 
-    # Extracting zones from the PCS data in the summary to identify the relevant "common" files
-    # that will be included in the final LaTeX output. The Grid Forming PCS of zone 1 bring none,
-    # so a run of those alone has no common file of its zone.
     zones = set(summary_item.zone for summary_item in sorted_summary)
-    commonz1_include = ""
-    commonz3_include = ""
-    if 1 in zones and (working_path / "commonz1.tex").exists():
-        commonz1_include = "\\input{{commonz1}}"
-
-    if 3 in zones and (working_path / "commonz3.tex").exists():
-        commonz3_include = "\\input{{commonz3}}"
+    commonz1_include = _common_input(working_path, 1, zones)
+    commonz3_include = _common_input(working_path, 3, zones)
 
     oc_template = get_template(working_path, REPORT_NAME)
     oc_template.stream(

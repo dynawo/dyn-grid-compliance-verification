@@ -198,14 +198,6 @@ class TestDycovInitializer:
             tool_path_fixture / "templates" / "reports" / "README.md",
             config_templates_dir / "reports",
         )
-        mock_copy_from_path.assert_any_call(
-            tool_path_fixture / "templates" / "reports" / "TSO_logo.pdf",
-            config_templates_dir / "reports",
-        )
-        mock_copy_from_path.assert_any_call(
-            tool_path_fixture / "templates" / "reports" / "fig_placeholder.pdf",
-            config_templates_dir / "reports",
-        )
 
         mock_copy_from_path.assert_any_call(
             tool_path_fixture
@@ -217,7 +209,7 @@ class TestDycovInitializer:
             / "F16Description.ini",
             config_templates_dir / "PCS" / "model" / "PPM" / "PCS_RTE-F16z3",
         )
-        assert mock_copy_from_path.call_count == 6  # Total copy_from_path calls
+        assert mock_copy_from_path.call_count == 4  # Total copy_from_path calls
 
         # There are 2 templates ("PCS", "reports"), 2 model technologies and
         # 3 performance technologies = 10 copy_directory calls
@@ -271,6 +263,21 @@ class TestDycovInitializer:
         dycov_initializer._configure_templates(tool_path_fixture)
 
         assert declared.read_text() == "[PCS-Benchmarks]\nPCS_RTE-F16z3 = Recorded\n"
+
+    def test_configure_templates_leaves_the_resources_of_the_report_to_the_user(
+        self, dycov_initializer, tool_path_fixture, mocker
+    ):
+        """#893: a resource at the root of the user's report templates replaces the shipped one
+        in every report, so a shipped copy left there would hide any later change of it."""
+        mocker.patch("dycov.files.manage_files.copy_directory")
+        reports = self.mock_config.get_config_dir.return_value / "templates" / "reports"
+        reports.mkdir(parents=True)
+        (reports / "TSO_logo.pdf").write_bytes(b"user logo")
+
+        dycov_initializer._configure_templates(tool_path_fixture)
+
+        assert (reports / "TSO_logo.pdf").read_bytes() == b"user logo"
+        assert not (reports / "fig_placeholder.pdf").exists()
 
     def test_a_template_that_cannot_be_copied_is_reported_with_its_traceback(
         self, dycov_initializer, tool_path_fixture, mocker

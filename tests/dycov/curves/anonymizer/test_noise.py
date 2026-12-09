@@ -12,13 +12,13 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 import pytest
+
+from dycov.curves.anonymizer import anonymize
+from dycov.curves.anonymizer.noise import _is_nearly_flat, apply_noise_to_curves
 from tests.dycov.curves.anonymizer.conftest import (
     create_flat_csv_and_log,
     create_nonflat_csv_and_log,
 )
-
-from dycov.curves.anonymizer import anonymize
-from dycov.curves.anonymizer.noise import _is_nearly_flat, apply_noise_to_curves
 
 
 def test_noise_applied_on_nonflat_signal(tmp_dirs):
