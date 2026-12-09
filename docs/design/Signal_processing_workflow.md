@@ -28,7 +28,9 @@ field measurements). It is invoked from `validation/model.py` via
 
 **Performance verifications** apply no signal processing: only the calculated curves are
 validated, and the optional complementary curves are shown in the report as-is, never processed
-nor validated.
+nor validated. The one exception is the conversion of abc waveforms to RMS (stage 1), which runs
+as any curves are imported, so the abc curves a producer delivers to a performance verification
+are converted too.
 
 ## Pipeline
 

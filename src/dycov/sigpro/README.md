@@ -1,7 +1,8 @@
 # dycov.sigpro
 
 Signal-processing stages used to prepare the calculated and reference curves for point-wise
-comparison in model validation:
+comparison in model validation; the EMT→RMS conversion also runs on any imported curves, those of a
+performance verification included:
 
 - `sigpro.py` — pipeline stages: EMT→RMS positive-sequence conversion (`ensure_rms_signals`),
   fixed-step and common-grid resampling (`resample_to_fixed_step`, `resample_to_common_tgrid`),

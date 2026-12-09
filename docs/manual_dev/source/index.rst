@@ -213,9 +213,8 @@ that the application should perform:
 * ``sigpro``
     Code for signal processing on the curves. It converts the EMT signals of the reference
     and producer curves into RMS, positive sequence signals, as they are imported. It also
-    performs the required
-    interpolation, low-pass-filtering, resampling, etc., in order to be able to compare
-    two signals.
+    performs the required interpolation, low-pass-filtering, resampling, etc., in order to be
+    able to compare two signals.
 
 * ``templates/PCS``
     This is where the DTR document *PCSs* are defined. For the most part, they are
