@@ -169,7 +169,9 @@ first that was filtered with the event, wherever the common grid places it (#874
 
 ## Configuration summary
 
-All knobs live in `[GridCode]` unless noted: `t_com`, `cutoff`, `t_integrator_tol`,
-`t_windowLPF_excl_start`, `t_windowLPF_excl_end`, `t_faultLPF_excl`, `t_faultQS_excl`,
-`t_clearQS_excl`, `disable_window_filtering`, and `disable_LP_filtering` (`[Debug]`). Defaults
+All knobs live in `[GridCode]` unless noted: `emt_min_sampling_frequency` and
+`emt_resampling_frequency` (stage 1, which also reads `f_nom` of `[Dynawo]`), `t_com`, `cutoff`,
+`t_integrator_tol`, `t_windowLPF_excl_start`, `t_windowLPF_excl_end`, `t_faultLPF_excl`,
+`t_faultQS_excl`, `t_clearQS_excl`, `disable_window_filtering`, and `disable_LP_filtering`
+(`[Debug]`). Defaults
 and constraints are documented in the developer manual's *Configuration* section.

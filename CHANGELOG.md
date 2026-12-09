@@ -183,7 +183,8 @@ you replaced them, or a later change of the packaged ones will not reach your re
   Curves sampled below 10 kHz are resampled to it first, without overshoot, so that their
   transients are integrated as finely. Their samples are read in the unit of the RMS curve: a
   balanced 1 pu voltage peaks at √2 pu. Below 2 kHz, the minimum of the DTR, they are warned
-  about (#23).
+  about. The centred window needs half a cycle on each side, so the converted curves start and
+  end 10 ms inside the record (#23).
 - The IEC wind power plants of zone 3 are measured at Node2 itself, as the turbines of zone 1
   are since 1.3.0. With the low-voltage transformer inside the converter model
   (`WPP_ConverterLVControl = false`), their voltage and powers there were read on its grid side,
