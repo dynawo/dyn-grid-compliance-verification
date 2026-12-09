@@ -9,9 +9,11 @@
 #
 
 import configparser
+import os
 import re
 import shutil
 import subprocess
+import tempfile
 from collections import namedtuple
 from pathlib import Path
 from typing import Iterable, Set
@@ -163,6 +165,30 @@ def copy_file(source: Path, target: Path) -> None:
     """
     dycov_logging.get_logger("Manage files").debug(f"Copying {source} to {target}")
     shutil.copy(source, target)
+
+
+def copy_file_atomically(source: Path, target: Path) -> None:
+    """Copy source to target through a copy of its own beside target, moved into place once
+    whole, so whoever reads target meanwhile finds the former file or the new one, never one
+    half written.
+
+    Parameters
+    ----------
+    source : Path
+        Path to the file to copy
+    target : Path
+        Path of the copy, in a directory that exists
+    """
+    with tempfile.NamedTemporaryFile(
+        dir=target.parent, prefix=f".{target.name}.", delete=False
+    ) as copy:
+        copy_path = Path(copy.name)
+    try:
+        shutil.copy(source, copy_path)
+        os.replace(copy_path, target)
+    except BaseException:
+        copy_path.unlink(missing_ok=True)
+        raise
 
 
 def rename_path(source: Path, target: Path) -> None:
@@ -712,19 +738,32 @@ def differing_user_shared_latex_files(user_templates: Path) -> dict:
     return differing
 
 
-def copy_latex_files(
-    source: Path, target: Path, prefix_name: str, user_shared: dict | None = None
-) -> None:
-    """Copy LaTeX files and additional resources to target directory.
+def _latex_name(file: Path, prefix_name: str) -> str:
+    """The name a LaTeX file takes in the directory of the report: a template of the pages of a
+    producer takes its prefix, the files its pages share keep their own."""
+    if _is_shared_latex_file(file.name):
+        return file.name
+    return f"{prefix_name}.{file.name}"
 
-    The files of the source go last, so a file of the source with the name of a resource
-    replaces it. A shared file of the user replaces the one of its name, of the source or a
-    resource, so the report of every PCS copies the same one.
+
+def copy_latex_files(
+    layers: list, target: Path, prefix_name: str, user_shared: dict | None = None
+) -> None:
+    """Copy the LaTeX files of a PCS, and the resources every report uses, to the directory the
+    report is compiled in.
+
+    A file of a layer replaces the file of the same name of the layers before it, and of the
+    resources, so each file is copied once, from the last layer that has it. A shared file of the
+    user replaces the one of its name, of a layer or a resource, so the report of every PCS copies
+    the same one. The reports of several PCS, units or producers may be prepared at the same time
+    in that directory and read back what they copy, so each file is moved into place once whole
+    (``copy_file_atomically``): none of them reads a file half written, and the reports of a
+    PCS, which copy the same layers, never put the file of an earlier layer back over a later one.
 
     Parameters
     ----------
-    source : Path
-        Source directory containing LaTeX files.
+    layers : list
+        Directories containing LaTeX files, the shipped ones first.
     target : Path
         Destination directory.
     prefix_name : str
@@ -732,15 +771,14 @@ def copy_latex_files(
     user_shared : dict, optional
         The shared files of the user, by name (``user_shared_latex_files``).
     """
-    user_shared = user_shared or {}
-    for asset in _LATEX_ASSETS:
-        copy_file(user_shared.get(asset.name, asset), target)
-
-    for file in source.iterdir():
-        if _is_shared_latex_file(file.name):
-            copy_file(user_shared.get(file.name, file), target / file.name)
-        else:
-            copy_file(file, target / f"{prefix_name}.{file.name}")
+    files = {asset.name: asset for asset in _LATEX_ASSETS}
+    for layer in layers:
+        for file in layer.iterdir():
+            files[_latex_name(file, prefix_name)] = file
+    files.update({name: file for name, file in (user_shared or {}).items() if name in files})
+    for name, source in files.items():
+        dycov_logging.get_logger("Manage files").debug(f"Copying {source} to {target / name}")
+        copy_file_atomically(source, target / name)
 
 
 def create_config_file(config_file: Path, target_file: Path) -> None:
@@ -789,6 +827,23 @@ def move_report(source: Path, target: Path, report_name: str) -> bool:
         return False
     copy_file(pdf_file, target)
     return True
+
+
+def leave_latex_assets(target: Path, user_shared: dict | None = None) -> None:
+    """Leave in the directory of the report the resources the report itself uses, the logo and
+    the figures, unless the LaTeX files of a PCS left them there already, the user's perhaps.
+
+    Parameters
+    ----------
+    target : Path
+        Directory the report is compiled in.
+    user_shared : dict, optional
+        The shared files of the user, by name (``user_shared_latex_files``), which replace the
+        resources of their names.
+    """
+    for asset in _LATEX_ASSETS:
+        if not (target / asset.name).exists():
+            copy_file((user_shared or {}).get(asset.name, asset), target / asset.name)
 
 
 def read_curves(file: Path) -> pd.DataFrame:

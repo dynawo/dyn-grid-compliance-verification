@@ -10,10 +10,12 @@
 
 import logging
 from pathlib import Path
+from types import SimpleNamespace
 
 import pandas as pd
 import pytest
 
+from dycov.core.global_variables import MODEL_VALIDATION_PPM
 from dycov.model.benchmark import Summary
 from dycov.model.compliance import Compliance
 from dycov.report import report
@@ -745,6 +747,28 @@ def test_a_user_report_template_under_a_new_name_is_added_to_the_packaged_ones(
     assert (latex_dir / "Producer.report.GridVoltageSwell.QMax.tex").exists()
 
 
+def test_the_report_templates_of_a_pcs_only_the_revision_of_the_dtr_has_are_copied(
+    tmp_path, monkeypatch
+):
+    delta = tmp_path / "delta"
+    delta.mkdir()
+    (delta / "report.NewTest.OC.tex").write_text("REVISION TEMPLATE")
+    monkeypatch.setattr(report.manage_files, "dtr_delta_path", lambda path: delta)
+    monkeypatch.setattr(type(report.config), "get_config_dir", lambda self: tmp_path / "config")
+    latex_dir = tmp_path / "Latex"
+    latex_dir.mkdir()
+
+    report._copy_pcs_latex_files(
+        {"pcs": _LatexPcs("PCS_RTE-OnlyInTheRevision"), "producer": "Producer"},
+        _LatexParameters(),
+        Path("templates/reports"),
+        latex_dir,
+    )
+
+    assert (latex_dir / "Producer.report.NewTest.OC.tex").read_text() == "REVISION TEMPLATE"
+    assert (latex_dir / "TSO_logo.pdf").exists()
+
+
 class _CircuitPcs:
     def __init__(self, zone: int):
         self._zone = zone
@@ -844,11 +868,11 @@ def test_the_report_of_a_unit_names_the_files_of_the_unit(tmp_path):
     assert "\\renewcommand{\\ProducerFiles}{UnitB}" in (latex_dir / "report.tex").read_text()
 
 
-def _test_of(pcs: str, operating_condition: str = "OC") -> Summary:
+def _test_of(pcs: str, operating_condition: str = "OC", zone: int = 3) -> Summary:
     return Summary(
         producer_name="Producer",
         id=1,
-        zone=3,
+        zone=zone,
         pcs=pcs,
         benchmark="Benchmark",
         operating_condition=operating_condition,
@@ -890,3 +914,84 @@ def test_the_summary_table_breaks_across_pages_with_its_header_on_each():
     assert "\\begin{longtable}" in summary
     assert "\\endhead" in summary
     assert "tabularx" not in summary
+
+
+def _parameters_of_a_run(working_dir: Path) -> SimpleNamespace:
+    producer = SimpleNamespace(
+        is_dynawo_model=lambda: False,
+        has_reference_curves_path=lambda: False,
+        get_producer_path=lambda: working_dir / "Producer",
+        get_sim_type_str=lambda: "model/PPM",
+    )
+    return SimpleNamespace(
+        get_working_dir=lambda: working_dir,
+        get_producer=lambda: producer,
+        get_producer_workbook=lambda: None,
+        get_sim_type=lambda: MODEL_VALIDATION_PPM,
+    )
+
+
+def _report_of_a_run_whose_zone1_pcs_aborted(tmp_path, monkeypatch, latex_files: dict) -> str:
+    monkeypatch.setattr(type(report.config), "get_config_dir", lambda self: tmp_path / "config")
+    latex_dir = tmp_path / "Latex"
+    latex_dir.mkdir()
+    for name, text in latex_files.items():
+        (latex_dir / name).write_text(text)
+    tests = [
+        _test_of("PCS_RTE-I16z1", "First", zone=1),
+        _test_of("PCS_RTE-I16z3"),
+    ]
+    report_results = {
+        "Producer_PCS_RTE-I16z1": {},
+        "Producer_PCS_RTE-I16z3": {"producer": "Producer", "report_name": "report.RTE-I16z3.tex"},
+    }
+
+    report.create_pdf(
+        tests, report_results, _parameters_of_a_run(tmp_path), Path("templates/reports"), True
+    )
+    return (latex_dir / "report.tex").read_text()
+
+
+def test_the_report_inputs_the_common_file_of_a_zone_only_when_a_pcs_of_it_has_pages(
+    tmp_path, monkeypatch
+):
+    """#851: the PCS of Zone 1 was aborted during its tests and copied no LaTeX file."""
+    rendered = _report_of_a_run_whose_zone1_pcs_aborted(
+        tmp_path, monkeypatch, {"commonz3.tex": "", "Producer.report.RTE-I16z3.tex": ""}
+    )
+
+    assert "commonz1" not in rendered
+    assert "\\input{{commonz3}}" in rendered
+    assert "\\input{Producer.report.RTE-I16z3}" in rendered
+
+
+def test_the_report_has_its_logo_and_figures_when_no_pcs_copied_them(tmp_path, monkeypatch):
+    """#851: every PCS of the run was aborted during its tests."""
+    _report_of_a_run_whose_zone1_pcs_aborted(tmp_path, monkeypatch, {})
+
+    assert sorted(path.name for path in (tmp_path / "Latex").iterdir()) == [
+        "TSO_logo.pdf",
+        "fig_placeholder.pdf",
+        "report.tex",
+        "step_response_characteristics.png",
+    ]
+
+
+def test_the_report_keeps_the_logo_a_pcs_copied_from_the_templates_of_the_user(
+    tmp_path, monkeypatch
+):
+    _report_of_a_run_whose_zone1_pcs_aborted(tmp_path, monkeypatch, {"TSO_logo.pdf": "user logo"})
+
+    assert (tmp_path / "Latex" / "TSO_logo.pdf").read_text() == "user logo"
+
+
+def test_the_report_takes_the_logo_of_the_templates_of_the_user_when_no_pcs_copied_it(
+    tmp_path, monkeypatch
+):
+    user_pcs = tmp_path / "config" / "templates" / "reports" / "model" / "PPM" / "PCS_RTE-I16z3"
+    user_pcs.mkdir(parents=True)
+    (user_pcs / "TSO_logo.pdf").write_text("user logo")
+
+    _report_of_a_run_whose_zone1_pcs_aborted(tmp_path, monkeypatch, {})
+
+    assert (tmp_path / "Latex" / "TSO_logo.pdf").read_text() == "user logo"

@@ -12,10 +12,12 @@ import logging
 from types import SimpleNamespace
 
 import pandas as pd
+import pytest
 
 from dycov.core.global_variables import ELECTRIC_PERFORMANCE_PPM, MODEL_VALIDATION_PPM
 from dycov.curves.manager import CurvesManager, _fix_after_windows
 from dycov.model.parameters import CurvesAvailability
+from dycov.validation import common
 
 
 def test_fix_after_windows():
@@ -214,6 +216,125 @@ def test_obtain_curve_performance_does_not_align_simulation_with_reference(tmp_p
     assert forwarded_start_times == [None]
     assert cm._reference_event_start_time is None
     assert not cm._curves["reference"].empty
+
+
+def test_curves_of_the_producer_take_the_event_of_the_reference_curves(tmp_path):
+    cm, _ = _manager_for_obtain_curve(
+        tmp_path, MODEL_VALIDATION_PPM, pd.DataFrame({"time": [0.0]})
+    )
+
+    _, _, event_params, _ = cm._CurvesManager__obtain_curve("bm", "oc")
+
+    assert event_params["start_time"] == 30.0
+    assert cm._simulated_event_start_time == 20.0
+
+
+def test_curves_of_the_producer_keep_their_event_when_the_reference_does_not_drive(tmp_path):
+    cm, _ = _manager_for_obtain_curve(
+        tmp_path, ELECTRIC_PERFORMANCE_PPM, pd.DataFrame({"time": [0.0]})
+    )
+
+    _, _, event_params, _ = cm._CurvesManager__obtain_curve("bm", "oc")
+
+    assert event_params["start_time"] == 20.0
+
+
+def _processed(tmp_path, producer: tuple, reference: tuple) -> CurvesManager:
+    """The curves manager once it has compared the curves of the producer with the reference
+    curves, each given as its event and its curves."""
+    producer_event, producer_curves = producer
+    reference_event, reference_curves = reference
+    cm, _ = _manager_for_obtain_curve(tmp_path, MODEL_VALIDATION_PPM, reference_curves)
+    cm._reference_curves_generator = SimpleNamespace(
+        obtain_reference_curve=lambda *args: (reference_event, reference_curves.copy())
+    )
+    cm._producer_curves_generator = SimpleNamespace(
+        obtain_simulated_curve=lambda *args: (
+            ".",
+            {"start_time": producer_event, "duration_time": 0.0},
+            None,
+            producer_curves.copy(),
+        )
+    )
+    cm._windows = {}
+    _, _, event_params, _ = cm._CurvesManager__obtain_curve("bm", "oc")
+    cm.apply_signal_processing(tmp_path, event_params, False)
+    return cm
+
+
+def _voltage_step(t_event: float) -> pd.DataFrame:
+    time = [step / 1000 for step in range(int((t_event + 3.0) * 1000) + 1)]
+    return pd.DataFrame(
+        {"time": time, "BusPDR_BUS_Voltage": [1.0 if t < t_event else 0.5 for t in time]}
+    )
+
+
+def test_curves_whose_events_differ_are_compared_at_the_aligned_event(tmp_path):
+    """#874: the producer declares its event one second after the reference does."""
+    cm = _processed(tmp_path, (3.0, _voltage_step(3.0)), (2.0, _voltage_step(2.0)))
+
+    for window, voltage in (("before", 1.0), ("after", 0.5)):
+        for curves in cm.get_curves_by_windows(window):
+            assert not curves.empty
+            assert curves["BusPDR_BUS_Voltage"].to_numpy() == pytest.approx(voltage, abs=1e-3)
+
+
+def _record(t_start: float, t_event: float) -> pd.DataFrame:
+    time = [t_start + step / 2000 for step in range(20001)]
+    return pd.DataFrame(
+        {"time": time, "BusPDR_BUS_Voltage": [1.0 if t < t_event else 0.5 for t in time]}
+    )
+
+
+@pytest.mark.parametrize(
+    "producer_shift, reference_shift",
+    [(60.0, 0.0), (3.3, 0.0), (0.0, 0.04152523220962223)],
+)
+def test_a_moved_record_is_compared_as_the_record_itself(
+    tmp_path, producer_shift, reference_shift
+):
+    """#874: the record moved, as producer or reference curves. The time grid of the moved
+    record and the rounding of the shift may leave its sample at the event a few femtoseconds
+    before it, where the reference has it on the event."""
+    producer_event = 5.0 + producer_shift
+    reference_event = 5.0 + reference_shift
+    (tmp_path / "moved").mkdir()
+    cm = _processed(
+        tmp_path / "moved",
+        (producer_event, _record(producer_shift, producer_event)),
+        (reference_event, _record(reference_shift, reference_event)),
+    )
+    (tmp_path / "itself").mkdir()
+    itself = _processed(tmp_path / "itself", (5.0, _record(0.0, 5.0)), (5.0, _record(0.0, 5.0)))
+
+    for window in ("before", "after"):
+        calculated, reference = cm.get_curves_by_windows(window)
+        expected, _ = itself.get_curves_by_windows(window)
+        assert calculated["time"].to_numpy() == pytest.approx(reference["time"].to_numpy())
+        assert calculated["time"].to_numpy() == pytest.approx(
+            expected["time"].to_numpy() + reference_shift
+        )
+        for curves in (calculated, reference):
+            assert curves["BusPDR_BUS_Voltage"].to_numpy() == pytest.approx(
+                expected["BusPDR_BUS_Voltage"].to_numpy(), abs=1e-9
+            )
+
+
+@pytest.mark.parametrize("time_base", [0.0, 3.3, 31.99])
+def test_the_indicators_read_the_event_where_the_filter_placed_it(tmp_path, time_base):
+    """#874: a time base that leaves a sample of the common time grid a few picoseconds before
+    the event. The filter gives that sample to the event, and so must the indicators, or they
+    read the start of the response as the value before the event."""
+    event = 5.0 + time_base
+    cm = _processed(
+        tmp_path, (event, _record(time_base, event)), (event, _record(time_base, event))
+    )
+
+    for curves in (cm.get_curves("calculated"), cm.get_curves("reference")):
+        step = common.get_response_step(
+            list(curves["time"]), list(curves["BusPDR_BUS_Voltage"]), event
+        )
+        assert step == pytest.approx(0.5, abs=1e-3)
 
 
 def test_obtain_curve_performance_warns_when_reference_is_missing(tmp_path, caplog):

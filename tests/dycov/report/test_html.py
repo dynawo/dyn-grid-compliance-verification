@@ -9,6 +9,7 @@
 #
 """Tests for the figures and the page of the HTML report."""
 
+import shutil
 import threading
 from pathlib import Path
 
@@ -178,13 +179,13 @@ def test_create_html_moves_each_script_into_place_once_it_is_whole(
     output_path = tmp_path / "output"
     output_path.mkdir()
     destinations = []
-    copy = html.shutil.copy
+    copy = shutil.copy
 
     def recording_copy(source, destination):
         destinations.append(Path(destination))
         return copy(source, destination)
 
-    monkeypatch.setattr(html.shutil, "copy", recording_copy)
+    monkeypatch.setattr(shutil, "copy", recording_copy)
 
     html.create_html("producer", [], "test_condition", output_path)
 
@@ -211,7 +212,7 @@ def test_a_script_that_fails_to_copy_leaves_nothing_behind(html_templates, tmp_p
         Path(destination).write_text("half")
         raise OSError("No space left on device")
 
-    monkeypatch.setattr(html.shutil, "copy", failing_copy)
+    monkeypatch.setattr(shutil, "copy", failing_copy)
 
     with pytest.raises(OSError, match="No space left"):
         html.create_html("producer", [], "test_condition", output_path)
