@@ -187,6 +187,10 @@ you replaced them, or a later change of the packaged ones will not reach your re
 - The page of a model-validation test without reference curves gives the dynamic behaviour of
   the simulated curves, where it always said "unstable"; when it cannot be told, it says N/A
   (#685).
+- The reports prepared in parallel read whole LaTeX templates, the ones of the revision and of the
+  user included: a report of Zone 1 could read a schematic or a shared template another one was
+  copying, or the shipped one a revision or the user replaces, and draw a truncated schematic or
+  lose that template (#849).
 - Reference or producer curves that end before the comparison can read them after their event
   are refused with a warning that names the dictionary, the instant of the event, the end of the
   curves and the instant they must reach, and the test runs as if they were missing: an event at
@@ -205,6 +209,10 @@ you replaced them, or a later change of the packaged ones will not reach your re
 - The Zone 1 schematic of the report follows the Zone 1 model in a parallel validation too, where
   it drew the group transformer or left it out depending on which PCS prepared its report first
   (#740).
+- The PDF report is built when the execution of a PCS was aborted during its tests, with the
+  pages of the others: when no other PCS of its zone had prepared its pages, the report missed
+  the LaTeX file the pages of that zone share, and its logo when no PCS of the run had, and the
+  run lost the whole PDF (#851).
 - A power park module of 250 MW or more connected at HTB1 takes the reactance b the DTR gives it,
   0.54 up to 800 MW and 0.6 above, where it took 0.3: its line reactances in the fiches I2, I5,
   I10 and I16 zone 3, and the reactance of the impedant fault, change with it. Such a unit reads
@@ -222,6 +230,10 @@ you replaced them, or a later change of the packaged ones will not reach your re
 - `anonymize` reads the dictionary of a test whose curves file has another name, as the workbook
   writes it, where it declared the event of that test at t = 0: the anonymized curves declare the
   event of each test, also when several tests share one file (#870).
+- Producer curves that declare their event at another instant than the reference curves are
+  compared at the event they are aligned on, where the windows and the indicators of the test
+  stayed at the event of the producer curves: a small difference compared the curves at the
+  wrong instants, and a large one ended the test as invalid (#874).
 - The SCR jump no longer marks its envelopes as inconsistent when the variations of D and H fall
   on both sides of critical damping: each takes the response of its own regime, as in the RoCoF
   (#761).
@@ -314,6 +326,11 @@ you replaced them, or a later change of the packaged ones will not reach your re
   out of reach into an invalid one (#823).
 - `dycov excel2inputs` keeps the curves already in the folder it writes to when the workbook names
   that same folder for them, where it stopped with a SameFileError (#838).
+- A file of your report templates that the pages of several PCS share, such as `commonz3.tex`,
+  replaces the packaged one in the whole report from the directory of any of those PCS: it
+  applied only when its PCS prepared its pages last, which changed from run to run. When the
+  directories of several PCS hold different copies of it, the report takes the one of the first
+  PCS by name, and the log says so (#892).
 - The lines the log writes once a test is over, while the report of its PCS is prepared, the
   next PCS is loaded or the summary of the run is written, no longer carry the label of that
   test (#825).
@@ -328,6 +345,8 @@ you replaced them, or a later change of the packaged ones will not reach your re
   switch-off signals of a line, written `TRUE` or `True`, or a switch-off signal with spaces, ran
   as false in Dynawo while DyCoV took them as true, and chose a control mode, a voltage droop or a
   topology the simulation did not have. The log names any such value and its set (#837).
+- The appendix of the report draws the illustration of the step-response characteristics,
+  where it showed the placeholder of a missing figure (#891).
 
 ## 1.3.0 — 2026-10-29
 
