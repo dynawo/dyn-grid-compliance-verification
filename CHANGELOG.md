@@ -200,6 +200,10 @@ lacks the figure of the frequency of the converter that the RoCoF tests of the F
 - The Zone 1 schematic of the report follows the Zone 1 model in a parallel validation too, where
   it drew the group transformer or left it out depending on which PCS prepared its report first
   (#740).
+- The PDF report is built when the execution of a PCS was aborted during its tests, with the
+  pages of the others: when no other PCS of its zone had prepared its pages, the report missed
+  the LaTeX file the pages of that zone share, and its logo when no PCS of the run had, and the
+  run lost the whole PDF (#851).
 - A power park module of 250 MW or more connected at HTB1 takes the reactance b the DTR gives it,
   0.54 up to 800 MW and 0.6 above, where it took 0.3: its line reactances in the fiches I2, I5,
   I10 and I16 zone 3, and the reactance of the impedant fault, change with it. Such a unit reads

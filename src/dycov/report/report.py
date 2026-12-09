@@ -829,6 +829,14 @@ def log_summary(sorted_summary: list, parameters: ValidationParameters) -> None:
     _summary_log(sorted_summary, _describe_run(parameters))
 
 
+def _common_input(working_path: Path, zone: int, zones: set) -> str:
+    """The input of the file the pages of a zone share, when a PCS of the zone prepared its
+    pages: a PCS whose execution was aborted during its tests leaves none, nor any page."""
+    if zone not in zones or not (working_path / f"commonz{zone}.tex").exists():
+        return ""
+    return f"\\input{{{{commonz{zone}}}}}"
+
+
 def create_pdf(
     sorted_summary: list,
     report_results: dict,
@@ -859,6 +867,7 @@ def create_pdf(
     dycov_logging.get_logger("Report").debug(f"Root LaTeX path:{latex_root_path}")
     if latex_root_path.exists():
         shutil.copy(latex_root_path / REPORT_NAME, working_path)
+        manage_files.leave_latex_assets(working_path)
     else:
         dycov_logging.get_logger("Report").error("Latex Template do not exist")
         return
@@ -870,16 +879,9 @@ def create_pdf(
     _summary_log(sorted_summary, run)
     summary_map = summary.create_map(sorted_summary)
 
-    # Extracting zones from the PCS data in the summary to identify the relevant "common" files
-    # that will be included in the final LaTeX output.
     zones = set(summary_item.zone for summary_item in sorted_summary)
-    commonz1_include = ""
-    commonz3_include = ""
-    if 1 in zones:
-        commonz1_include = "\\input{{commonz1}}"
-
-    if 3 in zones:
-        commonz3_include = "\\input{{commonz3}}"
+    commonz1_include = _common_input(working_path, 1, zones)
+    commonz3_include = _common_input(working_path, 3, zones)
 
     oc_template = _get_template(working_path, REPORT_NAME)
     oc_template.stream(

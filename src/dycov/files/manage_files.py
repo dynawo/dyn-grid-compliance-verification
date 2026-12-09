@@ -749,6 +749,20 @@ def move_report(source: Path, target: Path, report_name: str) -> bool:
     return True
 
 
+def leave_latex_assets(target: Path) -> None:
+    """Leave in the directory of the report the resources the report itself uses, the logo and
+    the figures, unless the LaTeX files of a PCS left them there already, the user's perhaps.
+
+    Parameters
+    ----------
+    target : Path
+        Directory the report is compiled in.
+    """
+    for asset in _LATEX_ASSETS:
+        if not (target / asset.name).exists():
+            copy_file(asset, target)
+
+
 def read_curves(file: Path) -> pd.DataFrame:
     """Read a curves CSV file into a pandas DataFrame.
 
