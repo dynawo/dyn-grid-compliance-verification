@@ -176,13 +176,16 @@ up: `RatioMin` and `RatioMax` at 0.7 and 1.3, now varying H and D in opposite di
 `Tpll`, the time constant of the PLL filter; `KddSlope` and `KddOffset`, the linear fit of the
 angle damping on D; and `MarginLowDelay`, the delay of the response scaled by `MarginLow`. Without
 them, or with a `Tpll` of 0, the calculator takes the values of RTE's notebook: 0.01 s, 0.1656,
-2.0022 and 0.01 s. It
-ignores `PmaxMOISTunnel` and `PminMOISTunnel`: its envelopes stop at the limits of the unit and,
-on the inner side, at ±(1 − tunnel), and no longer collapse to a flat 0.95 pu.
+2.0022 and 0.01 s. It ignores `PmaxMOISTunnel` and `PminMOISTunnel`: its envelopes stop at the
+limits of the unit and, on the inner side, at ±(1 − tunnel), and no longer collapse to a flat
+0.95 pu.
 
-Any other phase jump PCS, such as a copy of `PCS_RTE-IGFM1` of your own in the configuration
-directory, keeps `calculator = PhaseJump` and the envelopes it had. Name the new calculator in its
-tests, and set the values above, to move it to the new method.
+Any other phase jump PCS keeps `calculator = PhaseJump` and the envelopes it had, and so does a
+whole copy of `PCS_RTE-IGFM1` of your own in the configuration directory. A copy that sets only
+some keys takes the others from the packaged PCS, the new calculator and its `RatioMin` and
+`RatioMax` of 0.7 and 1.3 included: to keep the former envelopes, set `calculator = PhaseJump`,
+`RatioMin = 0.9` and `RatioMax = 1.1` in it. Name the new calculator in the tests of a PCS of your
+own, and set the values above, to move it to the new method.
 
 ### The logo at the root of your report templates is used
 

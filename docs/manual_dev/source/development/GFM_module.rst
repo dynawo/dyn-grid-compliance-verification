@@ -246,8 +246,8 @@ The exponential starts at the largest peak of the scaled-up response. RTE's
 reference notebook gives it the time constant that takes it to 5 % of that peak
 when the line between two consecutive peaks crosses 5 %. That time jumps
 whenever a peak is close to 5 %, and the envelope then moves between close
-values of D: by 0.44 pu around D = 493 at SCR 10, for a jump of
-:math:`0.6 \cdot (X_{eff} + X_{grid})`, and, timing instead when the response
+values of D: by 0.22 pu around D = 493 at SCR 10, for a jump of
+:math:`0.3 \cdot (X_{eff} + X_{grid})`, and, timing instead when the response
 itself falls below 5 % for good, by 0.26 pu around D = 1934 at SCR 2. As
 agreed with RTE, DyCoV times the decay on the response, over the levels from
 2.5 % to 10 % of the peak (``PHASE_JUMP_DECAY_LEVELS``, an octave either side of

@@ -36,7 +36,10 @@ DyCoV currently supports four predefined disturbance families:
   machine whose PLL is a washout filter), as RTE now computes them, whatever
   the damping: overdamped and underdamped units are treated alike. A phase
   jump PCS of your own keeps the closed-form response of each regime unless
-  its tests name ``calculator = PhaseJumpTransferFunction``.
+  its tests name ``calculator = PhaseJumpTransferFunction``. A copy of
+  ``PCS_RTE-IGFM1`` that sets only some keys takes the others from the
+  packaged one, its calculator and its ``RatioMin`` and ``RatioMax`` of 0.7
+  and 1.3 included.
 
 * **RoCoF** (Rate of Change of Frequency) — computes active power envelopes
   in response to a frequency ramp. Finite-duration events are modeled by
