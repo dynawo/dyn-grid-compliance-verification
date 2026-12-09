@@ -147,9 +147,11 @@ For each combination of PCS, scenario, and operating condition:
 
 * **CSV file** — the numerical time series of the admissible envelopes (upper
   and lower bounds for the relevant signal: :math:`P`, :math:`Q`, or
-  :math:`I_q`). When the unit has two dampings and ``save_all_envelopes =
-  true`` in the INI file, the CSV also includes the envelopes of each damping
-  (``upper_Dmax``, ``lower_Dmax``, ``upper_Dmin`` and ``lower_Dmin``).
+  :math:`I_q`), and the response of the unit at ``Dmax`` (the ``PGU`` column).
+  When the unit has two dampings and ``save_all_envelopes = true`` in the INI
+  file, the CSV also includes the envelopes of each damping (``upper_Dmax``,
+  ``lower_Dmax``, ``upper_Dmin`` and ``lower_Dmin``); the response at ``Dmin``
+  is only in the figure.
 
 * **PNG figure** — a static visualization of the envelopes alongside the PCC
   signal, the response of the unit at ``Dmax``. With two dampings it also draws

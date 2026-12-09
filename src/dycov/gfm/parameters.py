@@ -108,8 +108,9 @@ class GFMParameters(Parameters):
         ValueError
             If any of them is not a finite number, if an H or Xeff is not above zero, if a D is
             below zero, if Dmax is below Dmin, or if the producer gives no complete damping and
-            inertia: Dmax, Dmin and H, or else the former keys; the message names every such
-            problem and the producer file.
+            inertia: Dmax, Dmin and H, or else the former keys. The message names the producer
+            file and every value that is not a valid number, or, when they all are, every problem
+            of the damping and the inertia.
         """
         producer_config = self._producer.get_config()
         problems = []
