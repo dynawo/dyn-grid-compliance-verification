@@ -15,6 +15,7 @@ import numpy as np
 
 from dycov.configuration.cfg import config
 from dycov.logging import dycov_logging
+from dycov.sigpro import sigpro
 from dycov.validation import compared_curves
 
 # Magnitudes under it count as zero, and a time check allows at least this deviation
@@ -486,14 +487,9 @@ def get_txu(
     if len(time) != len(curve):
         raise ValueError("curve values and time values have different length")
 
-    pos_t_event = 0
-    while sim_t_event_end > time[pos_t_event] and pos_t_event < len(time) - 1:
-        pos_t_event += 1
-
-    pos_t_clear = pos_t_event
+    pos_t_event = _position_at(time, sim_t_event_end)
     clear = sim_t_event_end if sim_t_event_clear is None else sim_t_event_clear
-    while clear > time[pos_t_clear] and pos_t_clear < len(time) - 1:
-        pos_t_clear += 1
+    pos_t_clear = max(pos_t_event, _position_at(time, clear))
 
     # Dynawo writes the discontinuity of the event a few microseconds before its instant, so the
     # sample before the event may already hold the curve under the threshold; on a regular grid
@@ -579,9 +575,7 @@ def get_AVR_x(
     int
         Time in which the curve values are not within 5% of the values of a target curve
     """
-    pos_t_event = 0
-    while sim_t_event_end > time[pos_t_event]:
-        pos_t_event += 1
+    pos_t_event = _position_at(time, sim_t_event_end)
 
     # Cut list values
     curve = curve[pos_t_event:]
@@ -748,11 +742,15 @@ def maximum_error_position(
 
 
 def _position_at(time: list, instant: float) -> int:
-    """The position of the first sample at or after an instant, the last one when none is."""
-    pos = 0
-    while instant > time[pos] and pos < len(time) - 1:
-        pos += 1
-    return pos
+    """The position of the first sample at or after an instant, as the filter windows place it,
+    the last one when none is."""
+    return min(sigpro.first_position_at(time, instant), len(time) - 1)
+
+
+def value_before(time: list, curve: list, instant: float) -> float:
+    """The value of a curve at its last sample before an instant, as the filter windows place
+    it, its first value when none is."""
+    return curve[max(sigpro.first_position_at(time, instant) - 1, 0)]
 
 
 def get_response_time(
@@ -1062,13 +1060,8 @@ def get_value_error(
         Ramp error of the curve compared to the ideal ramp
     """
     # Get start and ending indexes of the ramp
-    ind = 0
-    while sim_t_event_start - event_duration > time[ind] and ind < len(time) - 1:
-        ind += 1
-
-    ind_fin = 0
-    while sim_t_event_start > time[ind_fin] and ind_fin < len(time) - 1:
-        ind_fin += 1
+    ind = _position_at(time, sim_t_event_start - event_duration)
+    ind_fin = _position_at(time, sim_t_event_start)
 
     # Cut list values
     curve = curve[ind:ind_fin]
@@ -1107,13 +1100,8 @@ def get_time_lag(
         raise ValueError("curve values and time values have different length")
 
     # Get start and ending indexes of the ramp
-    ind = 0
-    while sim_t_event_start - event_duration > time[ind] and ind < len(time) - 1:
-        ind += 1
-
-    ind_fin = 0
-    while sim_t_event_start > time[ind_fin] and ind_fin < len(time) - 1:
-        ind_fin += 1
+    ind = _position_at(time, sim_t_event_start - event_duration)
+    ind_fin = _position_at(time, sim_t_event_start)
 
     # Cut list values
     time = time[ind:ind_fin]

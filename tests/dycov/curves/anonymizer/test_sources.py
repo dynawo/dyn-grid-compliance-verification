@@ -12,7 +12,6 @@ from __future__ import annotations
 import logging
 
 import pytest
-from tests.dycov.curves.anonymizer.conftest import create_flat_csv_and_log
 
 from dycov.curves.anonymizer.sources import (
     _create_dict_file,
@@ -21,6 +20,7 @@ from dycov.curves.anonymizer.sources import (
     extract_metadata_from_logs,
 )
 from dycov.files.simulation_files import SIMULATION_INPUTS_FILE
+from tests.dycov.curves.anonymizer.conftest import create_flat_csv_and_log
 
 ZONE1_COLUMNS = (
     "time;InternalNode1_BUS_Voltage;PV_Array_GEN_VoltageNode2;"
