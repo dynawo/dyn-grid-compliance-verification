@@ -267,6 +267,14 @@ directory of any PCS of the same kind of verification and installation. When
 the directories of several PCS hold different copies of it, the report takes
 the one of the first PCS by name, and the log says so.
 
+The root of ``templates/reports/`` holds the files every report uses, whatever
+PCS it runs: the logo ``TSO_logo.pdf``, the placeholder ``fig_placeholder.pdf``
+drawn for a figure that is missing, and the illustration of the appendix,
+``step_response_characteristics.png``. A copy placed there replaces the
+packaged one, and a file of the same name in the directory of a PCS replaces it
+in turn. The initialization leaves none of them there: the copies of the logo
+and of the placeholder that earlier releases left there are taken as yours.
+
 
 Modifying the Benchmarks of a PCS
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

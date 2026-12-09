@@ -5,6 +5,12 @@ Contains the LaTex report files of the PCS. And it is made up of 3 directories:
 * **performance/PPM**: Electric Performance tests (Power Parks)
 * **performance/SM**: Electric Performance tests (Synchronous Machines)
 
+# Resources of every report
+
+The logo `TSO_logo.pdf`, the placeholder `fig_placeholder.pdf` drawn for a missing figure and the
+illustration of the appendix `step_response_characteristics.png` placed in this directory replace
+the packaged ones in every report.
+
 # Modify an existing PCS
 
 1. Create the PCS directory, if it does not exist, of the desired verification mode.

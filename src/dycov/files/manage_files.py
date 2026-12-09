@@ -665,6 +665,16 @@ def discard_curves_set_aside(pcs_working_dir: Path) -> None:
         path.unlink()
 
 
+def _latex_assets() -> list:
+    """The resources every report uses, each one the user's when the root of the user's report
+    templates holds a file of its name."""
+    user_root = config.get_config_dir() / config.get_value("Global", "latex_templates_path")
+    return [
+        user_root / asset.name if (user_root / asset.name).is_file() else asset
+        for asset in _LATEX_ASSETS
+    ]
+
+
 def _is_shared_latex_file(name: str) -> bool:
     """The pages of several PCS, units or producers share a file of the report under its own
     name: every one but the templates of the pages of a producer, which take its prefix."""
@@ -753,12 +763,14 @@ def copy_latex_files(
     report is compiled in.
 
     A file of a layer replaces the file of the same name of the layers before it, and of the
-    resources, so each file is copied once, from the last layer that has it. A shared file of the
-    user replaces the one of its name, of a layer or a resource, so the report of every PCS copies
-    the same one. The reports of several PCS, units or producers may be prepared at the same time
-    in that directory and read back what they copy, so each file is moved into place once whole
-    (``copy_file_atomically``): none of them reads a file half written, and the reports of a
-    PCS, which copy the same layers, never put the file of an earlier layer back over a later one.
+    resources, the ones the user leaves at the root of the report templates included
+    (``_latex_assets``), so each file is copied once, from the last layer that has it. A shared
+    file of the user replaces the one of its name, of a layer or a resource, so the report of
+    every PCS copies the same one. The reports of several PCS, units or producers may be
+    prepared at the same time in that directory and read back what they copy, so each file is
+    moved into place once whole (``copy_file_atomically``): none of them reads a file half
+    written, and the reports of a PCS, which copy the same layers, never put the file of an
+    earlier layer back over a later one.
 
     Parameters
     ----------
@@ -771,7 +783,7 @@ def copy_latex_files(
     user_shared : dict, optional
         The shared files of the user, by name (``user_shared_latex_files``).
     """
-    files = {asset.name: asset for asset in _LATEX_ASSETS}
+    files = {asset.name: asset for asset in _latex_assets()}
     for layer in layers:
         for file in layer.iterdir():
             files[_latex_name(file, prefix_name)] = file
@@ -841,7 +853,7 @@ def leave_latex_assets(target: Path, user_shared: dict | None = None) -> None:
         The shared files of the user, by name (``user_shared_latex_files``), which replace the
         resources of their names.
     """
-    for asset in _LATEX_ASSETS:
+    for asset in _latex_assets():
         if not (target / asset.name).exists():
             copy_file((user_shared or {}).get(asset.name, asset), target / asset.name)
 

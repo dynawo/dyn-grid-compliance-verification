@@ -799,6 +799,52 @@ def test_copy_latex_files_prefixes_the_templates_and_lets_the_source_replace_a_r
     assert (target / "fig_placeholder.pdf").exists()
 
 
+def _user_report_templates(monkeypatch, tmp_path) -> Path:
+    from dycov.configuration.cfg import Config
+
+    monkeypatch.setattr(Config, "get_config_dir", lambda self: tmp_path / "user")
+    root = tmp_path / "user" / "templates" / "reports"
+    root.mkdir(parents=True)
+    return root
+
+
+@pytest.mark.parametrize("in_the_pcs", [False, True])
+def test_copy_latex_files_takes_a_resource_the_user_left_at_the_root_of_the_report_templates(
+    monkeypatch, tmp_path, in_the_pcs
+):
+    from dycov.files import manage_files
+
+    (_user_report_templates(monkeypatch, tmp_path) / "TSO_logo.pdf").write_text("user logo")
+    source = tmp_path / "templates"
+    source.mkdir()
+    if in_the_pcs:
+        (source / "TSO_logo.pdf").write_text("logo of the PCS")
+    target = tmp_path / "Latex"
+    target.mkdir()
+
+    copy_latex_files([source], target, "Producer")
+
+    logo = "logo of the PCS" if in_the_pcs else "user logo"
+    assert (target / "TSO_logo.pdf").read_text() == logo
+    shipped = Path(manage_files.__file__).resolve().parent.parent / "templates" / "reports"
+    placeholder = (target / "fig_placeholder.pdf").read_bytes()
+    assert placeholder == (shipped / "fig_placeholder.pdf").read_bytes()
+
+
+def test_leave_latex_assets_takes_a_resource_the_user_left_at_the_root_of_the_report_templates(
+    monkeypatch, tmp_path
+):
+    from dycov.files import manage_files
+
+    (_user_report_templates(monkeypatch, tmp_path) / "TSO_logo.pdf").write_text("user logo")
+    target = tmp_path / "Latex"
+    target.mkdir()
+
+    manage_files.leave_latex_assets(target)
+
+    assert (target / "TSO_logo.pdf").read_text() == "user logo"
+
+
 def _user_pcs_templates(root: Path, files: dict) -> None:
     for relative, text in files.items():
         (root / relative).parent.mkdir(parents=True, exist_ok=True)
