@@ -178,6 +178,10 @@ lacks the figure of the frequency of the converter that the RoCoF tests of the F
 - The page of a model-validation test without reference curves gives the dynamic behaviour of
   the simulated curves, where it always said "unstable"; when it cannot be told, it says N/A
   (#685).
+- The reports prepared in parallel read whole LaTeX templates, the ones of the revision and of the
+  user included: a report of Zone 1 could read a schematic or a shared template another one was
+  copying, or the shipped one a revision or the user replaces, and draw a truncated schematic or
+  lose that template (#849).
 - Reference or producer curves that end before the comparison can read them after their event
   are refused with a warning that names the dictionary, the instant of the event, the end of the
   curves and the instant they must reach, and the test runs as if they were missing: an event at
