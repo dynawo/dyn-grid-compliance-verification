@@ -33,7 +33,7 @@ def test_the_report_finds_every_image_of_its_own(tmp_path):
     images = re.findall(r"\\includegraphics\[[^]]*\]\{[^}]*\}", template)
     templates = tmp_path / "templates"
     templates.mkdir()
-    manage_files.copy_latex_files(templates, tmp_path, "Producer")
+    manage_files.copy_latex_files([templates], tmp_path, "Producer")
     (tmp_path / "images.tex").write_text(
         "\\documentclass{article}\n\\usepackage{graphicx}\n"
         + lookup

@@ -9,9 +9,11 @@
 #
 
 import configparser
+import os
 import re
 import shutil
 import subprocess
+import tempfile
 from collections import namedtuple
 from pathlib import Path
 from typing import Iterable, Set
@@ -162,6 +164,30 @@ def copy_file(source: Path, target: Path) -> None:
     """
     dycov_logging.get_logger("Manage files").debug(f"Copying {source} to {target}")
     shutil.copy(source, target)
+
+
+def copy_file_atomically(source: Path, target: Path) -> None:
+    """Copy source to target through a copy of its own beside target, moved into place once
+    whole, so whoever reads target meanwhile finds the former file or the new one, never one
+    half written.
+
+    Parameters
+    ----------
+    source : Path
+        Path to the file to copy
+    target : Path
+        Path of the copy, in a directory that exists
+    """
+    with tempfile.NamedTemporaryFile(
+        dir=target.parent, prefix=f".{target.name}.", delete=False
+    ) as copy:
+        copy_path = Path(copy.name)
+    try:
+        shutil.copy(source, copy_path)
+        os.replace(copy_path, target)
+    except BaseException:
+        copy_path.unlink(missing_ok=True)
+        raise
 
 
 def rename_path(source: Path, target: Path) -> None:
@@ -638,31 +664,41 @@ def discard_curves_set_aside(pcs_working_dir: Path) -> None:
         path.unlink()
 
 
-def copy_latex_files(source: Path, target: Path, prefix_name: str) -> None:
-    """Copy LaTeX files and additional resources to target directory.
+def _latex_name(file: Path, prefix_name: str) -> str:
+    """The name a LaTeX file takes in the directory of the report: a template of the pages of a
+    producer takes its prefix, the files its pages share keep their own."""
+    if re.match(r".*\.tex", file.name) and not re.match(r"common*", file.name):
+        return f"{prefix_name}.{file.name}"
+    return file.name
 
-    The files of the source go last, so a file of the source with the name of a resource
-    replaces it.
+
+def copy_latex_files(layers: list, target: Path, prefix_name: str) -> None:
+    """Copy the LaTeX files of a PCS, and the resources every report uses, to the directory the
+    report is compiled in.
+
+    A file of a layer replaces the file of the same name of the layers before it, and of the
+    resources, so each file is copied once, from the last layer that has it. The reports of
+    several PCS, units or producers may be prepared at the same time in that directory and read
+    back what they copy, so each file is moved into place once whole
+    (``copy_file_atomically``): none of them reads a file half written, and the reports of a
+    PCS, which copy the same layers, never put the file of an earlier layer back over a later one.
 
     Parameters
     ----------
-    source : Path
-        Source directory containing LaTeX files.
+    layers : list
+        Directories containing LaTeX files, the shipped ones first.
     target : Path
         Destination directory.
     prefix_name : str
         Prefix for LaTeX file names.
     """
-    for asset in _LATEX_ASSETS:
-        copy_file(asset, target)
-
-    tex_pattern = re.compile(r".*\.tex")
-    tex_pattern2 = re.compile(r"common*")
-    for file in source.iterdir():
-        if tex_pattern.match(file.name) and not tex_pattern2.match(file.name):
-            copy_file(file, target / f"{prefix_name}.{file.name}")
-        else:
-            copy_file(file, target)
+    files = {asset.name: asset for asset in _LATEX_ASSETS}
+    for layer in layers:
+        for file in layer.iterdir():
+            files[_latex_name(file, prefix_name)] = file
+    for name, source in files.items():
+        dycov_logging.get_logger("Manage files").debug(f"Copying {source} to {target / name}")
+        copy_file_atomically(source, target / name)
 
 
 def create_config_file(config_file: Path, target_file: Path) -> None:
@@ -711,6 +747,20 @@ def move_report(source: Path, target: Path, report_name: str) -> bool:
         return False
     copy_file(pdf_file, target)
     return True
+
+
+def leave_latex_assets(target: Path) -> None:
+    """Leave in the directory of the report the resources the report itself uses, the logo and
+    the figures, unless the LaTeX files of a PCS left them there already, the user's perhaps.
+
+    Parameters
+    ----------
+    target : Path
+        Directory the report is compiled in.
+    """
+    for asset in _LATEX_ASSETS:
+        if not (target / asset.name).exists():
+            copy_file(asset, target)
 
 
 def read_curves(file: Path) -> pd.DataFrame:
