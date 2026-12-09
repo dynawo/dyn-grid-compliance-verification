@@ -205,3 +205,34 @@ def test_create_pdf_fails_when_pdflatex_produces_no_report(monkeypatch, tmp_path
     with pytest.raises(LatexReportException):
         gfm_report.create_pdf(pcs_reports, _Parameters(tmp_path))
     assert (tmp_path / "Results" / "Reports" / "report.log").exists()
+
+
+@pytest.mark.parametrize("users_own", [False, True])
+def test_the_page_of_a_test_is_copied_once_whole_from_the_last_layer_that_has_it(
+    monkeypatch, tmp_path, users_own
+):
+    """The sections of several producers may be prepared at the same time and read back the
+    page of a test, so it is never written in place nor the tool's put back over the user's."""
+    from dycov.files import manage_files
+
+    monkeypatch.setattr(type(gfm_report.config), "get_config_dir", lambda self: tmp_path / "user")
+    if users_own:
+        user_page = tmp_path / "user" / "templates" / "reports" / "gfm" / "report.GFMTest.tex"
+        user_page.parent.mkdir(parents=True)
+        user_page.write_text("user page")
+    latex_path = tmp_path / "Latex"
+    latex_path.mkdir()
+    copies = []
+    monkeypatch.setattr(manage_files, "copy_file", lambda *args: pytest.fail("copied in place"))
+    atomic_copy = manage_files.copy_file_atomically
+    monkeypatch.setattr(
+        manage_files,
+        "copy_file_atomically",
+        lambda source, target: copies.append(source) or atomic_copy(source, target),
+    )
+
+    gfm_report._copy_test_template(Path("templates/reports"), latex_path)
+
+    assert len(copies) == 1
+    page = (latex_path / "report.GFMTest.tex").read_text()
+    assert (page == "user page") == users_own

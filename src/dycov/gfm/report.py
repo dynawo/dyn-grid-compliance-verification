@@ -172,12 +172,14 @@ def prepare_pcs_report(
 
 
 def _copy_test_template(path_latex_files: Path, latex_path: Path) -> None:
-    """Copies the page of a test, the user's one winning over the tool's."""
+    """Copies the page of a test, the user's one winning over the tool's, once and whole: the
+    sections of several producers may be prepared at the same time and read it back."""
     tool_path = Path(__file__).resolve().parent.parent / path_latex_files
-    for templates_path in (tool_path, config.get_config_dir() / path_latex_files):
+    for templates_path in (config.get_config_dir() / path_latex_files, tool_path):
         test_template = templates_path / "gfm" / _TEST_TEMPLATE
         if test_template.exists():
-            manage_files.copy_file(test_template, latex_path)
+            manage_files.copy_file_atomically(test_template, latex_path / _TEST_TEMPLATE)
+            return
 
 
 def _write_pcs_report(pcs_report: PcsReport, latex_path: Path, outputs_by_producer: bool) -> str:
