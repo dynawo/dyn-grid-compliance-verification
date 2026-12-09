@@ -8,9 +8,6 @@
 #     demiguelm@aia.es
 #
 import inspect
-import os
-import shutil
-import tempfile
 from pathlib import Path
 
 import pandas as pd
@@ -18,6 +15,7 @@ import plotly.graph_objects as go
 from jinja2 import Template
 
 from dycov.curves.naming import to_output_name
+from dycov.files import manage_files
 from dycov.report.curve_classification import (
     build_curve_label,
     build_figure_title,
@@ -282,18 +280,8 @@ def _leave_script(source: Path, html_output_dir: Path) -> None:
     writes a copy of its own and moves it into place, which a page never finds half written.
     """
     target = html_output_dir / source.name
-    if target.exists():
-        return
-    with tempfile.NamedTemporaryFile(
-        dir=html_output_dir, prefix=f".{source.name}.", delete=False
-    ) as copy:
-        copy_path = Path(copy.name)
-    try:
-        shutil.copy(source, copy_path)
-        os.replace(copy_path, target)
-    except BaseException:
-        copy_path.unlink(missing_ok=True)
-        raise
+    if not target.exists():
+        manage_files.copy_file_atomically(source, target)
 
 
 def create_html(

@@ -81,7 +81,9 @@ keeps its own native resolution — there is deliberately **no** common grid yet
 
 `sigpro.apply_time_shift`. When the event start time of the reference curves differs from the
 simulated one, the calculated curves are shifted so both events coincide, making the later
-point-wise comparison meaningful.
+point-wise comparison meaningful. The test then takes the event of the reference curves
+(`CurvesManager`): the windows of both sets and the indicators sit at it, as they do for a
+simulation, which already runs its event there.
 
 ### 4. Windowing
 
@@ -120,6 +122,10 @@ DyCoV's application of the filter differs from a naive reading of the standard:
 - **Per-window filtering** (default): each `sigpro` window is filtered separately, so the filter
   never smears the signal across the event discontinuities; the residual artifacts at window
   boundaries are then excluded from validation via the `*LPF_excl` zones of stage 4.
+  Each window takes the sample that falls on its start to `t_integrator_tol`
+  (`sigpro.first_position_at`): the time grid of shifted curves and the rounding of the shift
+  may leave their sample at the event a few femtoseconds before it, where the other set has it
+  on the event, and both must filter it with the window the event opens (#874).
   `disable_window_filtering = True` reverts to whole-signal filtering.
 - **Flat signals are not filtered** (constant or peak-to-peak < 1e-4): the filter would only
   create artifacts and break the flat-curve sanity check performed at report time.
@@ -139,6 +145,10 @@ The compliance checks compute the error indicators (MXE, ME, MAE) and step-respo
 characteristics per validate-window and over the whole curve; a stability sanity check
 (`check_pre_stable`) verifies the *before* window is in steady state. The final report plots the
 complete processed curves.
+
+The step-response characteristics find the sample of an event as the filter windows of stage 5
+do (`sigpro.first_position_at`): the value before the event is the one of the sample before the
+first that was filtered with the event, wherever the common grid places it (#874).
 
 ## Adaptations with respect to IEC 61400-27-2
 

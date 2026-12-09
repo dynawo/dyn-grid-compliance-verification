@@ -157,6 +157,7 @@ class CurvesManager:
             self._reference_event_start_time,
         )
         self._simulated_event_start_time = event_params["start_time"]
+        self.__take_the_reference_event(event_params)
 
         self.__copy_curves_to_before_filters()
 
@@ -166,6 +167,14 @@ class CurvesManager:
             event_params,
             simulation_result,
         )
+
+    def __take_the_reference_event(self, event_params: dict) -> None:
+        """The curves of the producer are compared once moved onto the event of the reference
+        curves, so the windows and the indicators of the test are placed at that event. A
+        simulation already runs its event at that instant; curves given by the producer may
+        declare theirs at another one."""
+        if self._reference_event_start_time is not None:
+            event_params["start_time"] = self._reference_event_start_time
 
     def __check_curves(
         self,

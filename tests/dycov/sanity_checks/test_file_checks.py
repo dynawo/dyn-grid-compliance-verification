@@ -16,11 +16,11 @@ from pathlib import Path
 
 import pytest
 from lxml import etree
-from tests.dycov.utils import listed_in_order
 
 from dycov.configuration.cfg import config
 from dycov.files import producer_curves
 from dycov.sanity_checks import file_checks
+from tests.dycov.utils import listed_in_order
 
 _MODEL_EXTENSIONS = ("dyd", "par", "ini")
 

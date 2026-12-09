@@ -630,10 +630,10 @@ def test_compare_event_times_without_validations_only_stores_the_event_start():
     assert results == {"t_event_start": 1.0}
 
 
-def _make_fault_manager(zone=3, power_before=1.0):
+def _make_fault_manager(zone=3, power_before=1.0, first_fault_sample=0.0):
     """The active power drops to zero with a fault at t = 0 and comes back to what it was 2 s
     later in the calculated curve, 3 s later in the reference one."""
-    time = [-1.0, 0.0, 1.0, 2.0, 3.0, 4.0]
+    time = [-1.0, first_fault_sample, 1.0, 2.0, 3.0, 4.0]
     name = "BusPDR_BUS_ActivePower" if zone == 3 else "WT_GEN_ActivePowerControlledNode"
     p = power_before
     calculated = pd.DataFrame({"time": time, name: [p, 0.0, 0.0, p, p, p]})
@@ -692,6 +692,25 @@ def test_active_power_recovery_does_not_apply_without_power_before_the_fault():
     )
 
     assert results == {"t_P90_not_applicable": True}
+
+
+def test_active_power_recovery_reads_the_power_before_the_sample_the_filter_gives_to_the_fault():
+    """#874: a sample within the integrator tolerance before the fault is filtered with it."""
+    validator = _make_validator(
+        zone=3,
+        validations=["active_power_recovery"],
+        curves_manager=_make_fault_manager(first_fault_sample=-1e-9),
+    )
+    results = {}
+
+    validator._ModelValidator__active_power_recovery_error(
+        zone=3,
+        start_event=0.0,
+        duration_event=3.0,
+        results=results,
+    )
+
+    assert results["t_P90_ref"] == pytest.approx(2.0)
 
 
 def test_active_power_recovery_error_skipped_without_the_active_power_curve():
