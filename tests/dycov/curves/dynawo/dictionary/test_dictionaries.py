@@ -21,10 +21,10 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import pytest
-from tests.dycov.utils import _resolve_dynawo_sh
 
 import dycov
 from dycov.curves.dynawo import dictionary
+from tests.dycov.utils import _resolve_dynawo_sh
 
 _DICTIONARIES = Path(dictionary.__file__).parent
 _TEMPLATES = Path(dycov.__file__).parent / "model_lib"

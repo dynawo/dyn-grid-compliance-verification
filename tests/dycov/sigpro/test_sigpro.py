@@ -142,6 +142,24 @@ def test_filter_curves_basic():
     assert out["y"].std() < df["y"].std()
 
 
+def test_a_sample_a_few_femtoseconds_before_the_event_is_filtered_with_the_event():
+    """#874: the rounding of the instants of moved curves may leave their sample at the event
+    just before it, where the other set of curves has it on the event."""
+    import pandas as pd
+
+    from dycov.sigpro.sigpro import filter_curves
+
+    time = np.arange(10001) / 1000
+    on_the_event = pd.DataFrame({"time": time, "v": np.where(time < 5.0, 1.0, 0.5)})
+    just_before = on_the_event.copy()
+    just_before.loc[5000, "time"] = np.nextafter(5.0, 0.0)
+    windows = {"before": (0.0, 5.0), "during": (5.0, 5.0), "after": (5.0, 10.0)}
+
+    np.testing.assert_allclose(
+        filter_curves(just_before, windows)["v"], filter_curves(on_the_event, windows)["v"]
+    )
+
+
 def test_apply_time_shift():
     import pandas as pd
 

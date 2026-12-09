@@ -284,11 +284,18 @@ def lowpass_filter(
     return lp_filters.apply_filtfilt(b, a, signal, padding_method)
 
 
-def _get_time_positions(time_values, t_from, t_to):
-    w_init_pos = np.searchsorted(time_values, t_from)
-    w_end_pos = np.searchsorted(time_values, t_to)
+def first_position_at(time_values, instant: float) -> int:
+    """The position of the first sample at or after an instant, to the integrator tolerance:
+    the rounding of the instants may leave the sample at an event a few femtoseconds before it
+    in one set of curves and on it in the other. The windows the curves are filtered in and the
+    indicators read from the filtered curves take that sample as the event's alike."""
+    tolerance = config.get_float("GridCode", "t_integrator_tol", 0.000001)
+    return int(np.searchsorted(time_values, instant - tolerance))
 
-    return w_init_pos, w_end_pos
+
+def _get_time_positions(time_values, t_from, t_to):
+    """The positions of the samples from t_from up to t_to, excluded."""
+    return first_position_at(time_values, t_from), first_position_at(time_values, t_to)
 
 
 def filter_curves(
