@@ -610,6 +610,119 @@ def test_a_user_report_template_replaces_the_one_of_the_revision_of_the_dtr(
     )
 
 
+@pytest.mark.parametrize(
+    "order", [("PCS_RTE-I16z3", "PCS_RTE-F16z3"), ("PCS_RTE-F16z3", "PCS_RTE-I16z3")]
+)
+def test_a_file_of_the_user_that_several_pcs_share_is_the_one_every_pcs_copies(
+    tmp_path, monkeypatch, set_user_option, order
+):
+    set_user_option("DTR", "current", "20240215")
+    config_dir = tmp_path / "config"
+    user_dir = config_dir / "templates" / "reports" / "model" / "PPM" / "PCS_RTE-F16z3"
+    user_dir.mkdir(parents=True)
+    (user_dir / "commonz3.tex").write_text("USER COMMON")
+    monkeypatch.setattr(type(report.config), "get_config_dir", lambda self: config_dir)
+    latex_dir = tmp_path / "Latex"
+    latex_dir.mkdir()
+
+    for name in order:
+        report._copy_pcs_latex_files(
+            {"pcs": _LatexPcs(name), "producer": "Producer"},
+            _LatexParameters(),
+            Path("templates/reports"),
+            latex_dir,
+        )
+
+        assert (latex_dir / "commonz3.tex").read_text() == "USER COMMON"
+
+
+def test_the_report_warns_of_a_shared_file_the_user_holds_in_different_copies(tmp_path, caplog):
+    for pcs, text in (("PCS_B", "B"), ("PCS_A", "A"), ("PCS_C", "A"), ("PCS_D", "D")):
+        (tmp_path / pcs).mkdir()
+        (tmp_path / pcs / "commonz3.tex").write_text(text)
+        (tmp_path / pcs / "circuit_GridV.tikz").write_text("same")
+
+    with caplog.at_level(logging.WARNING, logger="DyCoV"):
+        report._warn_of_differing_user_shared_files(tmp_path)
+
+    [warning] = [r.getMessage() for r in caplog.records if r.name == "DyCoV.Report"]
+    assert warning == (
+        "Your report templates hold different copies of commonz3.tex, which the pages of "
+        "several PCS share: the report takes the one of PCS_A, not the copies of PCS_B, PCS_D"
+    )
+
+
+def _user_shared_commonz3(tmp_path: Path, monkeypatch, copies: dict) -> Path:
+    config_dir = tmp_path / "config"
+    for pcs, text in copies.items():
+        user_dir = config_dir / "templates" / "reports" / "model" / "PPM" / pcs
+        user_dir.mkdir(parents=True)
+        (user_dir / "commonz3.tex").write_text(text)
+    monkeypatch.setattr(type(report.config), "get_config_dir", lambda self: config_dir)
+    latex_dir = tmp_path / "Latex"
+    latex_dir.mkdir()
+    return latex_dir
+
+
+def test_a_shared_file_of_the_user_replaces_the_one_of_the_revision_of_the_dtr(
+    tmp_path, monkeypatch
+):
+    delta = tmp_path / "delta"
+    delta.mkdir()
+    (delta / "commonz3.tex").write_text("REVISION COMMON")
+    monkeypatch.setattr(report.manage_files, "dtr_delta_path", lambda path: delta)
+    latex_dir = _user_shared_commonz3(tmp_path, monkeypatch, {"PCS_RTE-F16z3": "USER COMMON"})
+
+    report._copy_pcs_latex_files(
+        {"pcs": _LatexPcs(), "producer": "Producer"},
+        _LatexParameters(),
+        Path("templates/reports"),
+        latex_dir,
+    )
+
+    assert (latex_dir / "commonz3.tex").read_text() == "USER COMMON"
+
+
+def test_a_pcs_copies_the_shared_file_of_the_first_pcs_by_name_over_its_own(
+    tmp_path, monkeypatch, set_user_option
+):
+    set_user_option("DTR", "current", "20240215")
+    latex_dir = _user_shared_commonz3(
+        tmp_path, monkeypatch, {"PCS_RTE-F16z3": "FIRST", "PCS_RTE-I16z3": "ITS OWN"}
+    )
+
+    report._copy_pcs_latex_files(
+        {"pcs": _LatexPcs("PCS_RTE-I16z3"), "producer": "Producer"},
+        _LatexParameters(),
+        Path("templates/reports"),
+        latex_dir,
+    )
+
+    assert (latex_dir / "commonz3.tex").read_text() == "FIRST"
+
+
+def test_the_pdf_of_the_report_warns_of_a_shared_file_the_user_holds_in_different_copies(
+    tmp_path, monkeypatch, caplog
+):
+    from types import SimpleNamespace
+
+    from dycov.core.global_variables import MODEL_VALIDATION_PPM
+
+    _user_shared_commonz3(tmp_path, monkeypatch, {"PCS_A": "A", "PCS_B": "B"})
+    monkeypatch.setattr(report, "_describe_run", lambda parameters: SimpleNamespace(lines=list))
+    parameters = SimpleNamespace(
+        get_working_dir=lambda: tmp_path,
+        get_producer=_LatexProducer,
+        get_sim_type=lambda: MODEL_VALIDATION_PPM,
+    )
+
+    with caplog.at_level(logging.WARNING, logger="DyCoV"):
+        report.create_pdf([], {}, parameters, Path("templates/reports"), dry_run=True)
+
+    [warning] = [r.getMessage() for r in caplog.records if r.name == "DyCoV.Report"]
+    assert "different copies of commonz3.tex" in warning
+
+
 def test_the_revision_of_the_dtr_replaces_the_packaged_report_template(
     tmp_path, monkeypatch, set_user_option
 ):
@@ -827,6 +940,7 @@ def _parameters_of_a_run(working_dir: Path) -> SimpleNamespace:
         is_dynawo_model=lambda: False,
         has_reference_curves_path=lambda: False,
         get_producer_path=lambda: working_dir / "Producer",
+        get_sim_type_str=lambda: "model/PPM",
     )
     return SimpleNamespace(
         get_working_dir=lambda: working_dir,
@@ -836,7 +950,8 @@ def _parameters_of_a_run(working_dir: Path) -> SimpleNamespace:
     )
 
 
-def _report_of_a_run_whose_zone1_pcs_aborted(tmp_path, latex_files: dict) -> str:
+def _report_of_a_run_whose_zone1_pcs_aborted(tmp_path, monkeypatch, latex_files: dict) -> str:
+    monkeypatch.setattr(type(report.config), "get_config_dir", lambda self: tmp_path / "config")
     latex_dir = tmp_path / "Latex"
     latex_dir.mkdir()
     for name, text in latex_files.items():
@@ -856,10 +971,12 @@ def _report_of_a_run_whose_zone1_pcs_aborted(tmp_path, latex_files: dict) -> str
     return (latex_dir / "report.tex").read_text()
 
 
-def test_the_report_inputs_the_common_file_of_a_zone_only_when_a_pcs_of_it_has_pages(tmp_path):
+def test_the_report_inputs_the_common_file_of_a_zone_only_when_a_pcs_of_it_has_pages(
+    tmp_path, monkeypatch
+):
     """#851: the PCS of Zone 1 was aborted during its tests and copied no LaTeX file."""
     rendered = _report_of_a_run_whose_zone1_pcs_aborted(
-        tmp_path, {"commonz3.tex": "", "Producer.report.RTE-I16z3.tex": ""}
+        tmp_path, monkeypatch, {"commonz3.tex": "", "Producer.report.RTE-I16z3.tex": ""}
     )
 
     assert "commonz1" not in rendered
@@ -867,9 +984,9 @@ def test_the_report_inputs_the_common_file_of_a_zone_only_when_a_pcs_of_it_has_p
     assert "\\input{Producer.report.RTE-I16z3}" in rendered
 
 
-def test_the_report_has_its_logo_and_figures_when_no_pcs_copied_them(tmp_path):
+def test_the_report_has_its_logo_and_figures_when_no_pcs_copied_them(tmp_path, monkeypatch):
     """#851: every PCS of the run was aborted during its tests."""
-    _report_of_a_run_whose_zone1_pcs_aborted(tmp_path, {})
+    _report_of_a_run_whose_zone1_pcs_aborted(tmp_path, monkeypatch, {})
 
     assert sorted(path.name for path in (tmp_path / "Latex").iterdir()) == [
         "TSO_logo.pdf",
@@ -879,7 +996,21 @@ def test_the_report_has_its_logo_and_figures_when_no_pcs_copied_them(tmp_path):
     ]
 
 
-def test_the_report_keeps_the_logo_a_pcs_copied_from_the_templates_of_the_user(tmp_path):
-    _report_of_a_run_whose_zone1_pcs_aborted(tmp_path, {"TSO_logo.pdf": "user logo"})
+def test_the_report_keeps_the_logo_a_pcs_copied_from_the_templates_of_the_user(
+    tmp_path, monkeypatch
+):
+    _report_of_a_run_whose_zone1_pcs_aborted(tmp_path, monkeypatch, {"TSO_logo.pdf": "user logo"})
+
+    assert (tmp_path / "Latex" / "TSO_logo.pdf").read_text() == "user logo"
+
+
+def test_the_report_takes_the_logo_of_the_templates_of_the_user_when_no_pcs_copied_it(
+    tmp_path, monkeypatch
+):
+    user_pcs = tmp_path / "config" / "templates" / "reports" / "model" / "PPM" / "PCS_RTE-I16z3"
+    user_pcs.mkdir(parents=True)
+    (user_pcs / "TSO_logo.pdf").write_text("user logo")
+
+    _report_of_a_run_whose_zone1_pcs_aborted(tmp_path, monkeypatch, {})
 
     assert (tmp_path / "Latex" / "TSO_logo.pdf").read_text() == "user logo"

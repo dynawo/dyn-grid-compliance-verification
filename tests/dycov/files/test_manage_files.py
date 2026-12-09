@@ -799,6 +799,126 @@ def test_copy_latex_files_prefixes_the_templates_and_lets_the_source_replace_a_r
     assert (target / "fig_placeholder.pdf").exists()
 
 
+def _user_pcs_templates(root: Path, files: dict) -> None:
+    for relative, text in files.items():
+        (root / relative).parent.mkdir(parents=True, exist_ok=True)
+        (root / relative).write_text(text)
+
+
+def test_user_shared_latex_files_takes_each_from_the_first_pcs_by_name_that_holds_it(tmp_path):
+    from dycov.files.manage_files import user_shared_latex_files
+
+    _user_pcs_templates(
+        tmp_path,
+        {
+            "PCS_B/commonz3.tex": "B",
+            "PCS_B/circuit_GridV.tikz": "B",
+            "PCS_B/TSO_logo.pdf": "B",
+            "PCS_B/report.Benchmark.OC.tex": "B",
+            "PCS_B/Makefile": "B",
+            "PCS_B/README.md": "B",
+            "PCS_B/.DS_Store": "B",
+            "PCS_A/commonz3.tex": "A",
+            "PCS_A/Makefile": "A",
+            ".DummySample/commonDummy.tex": "sample",
+        },
+    )
+
+    shared = user_shared_latex_files(tmp_path)
+
+    assert shared == {
+        "commonz3.tex": tmp_path / "PCS_A" / "commonz3.tex",
+        "circuit_GridV.tikz": tmp_path / "PCS_B" / "circuit_GridV.tikz",
+        "TSO_logo.pdf": tmp_path / "PCS_B" / "TSO_logo.pdf",
+    }
+    assert user_shared_latex_files(tmp_path / "none") == {}
+
+
+def test_differing_user_shared_latex_files_names_the_copies_that_differ(tmp_path):
+    from dycov.files.manage_files import differing_user_shared_latex_files
+
+    _user_pcs_templates(
+        tmp_path,
+        {
+            "PCS_A/commonz3.tex": "A",
+            "PCS_B/commonz3.tex": "B",
+            "PCS_C/commonz3.tex": "A",
+            "PCS_A/circuit_GridV.tikz": "same",
+            "PCS_B/circuit_GridV.tikz": "same",
+        },
+    )
+
+    assert differing_user_shared_latex_files(tmp_path) == {
+        "commonz3.tex": [tmp_path / "PCS_A" / "commonz3.tex", tmp_path / "PCS_B" / "commonz3.tex"]
+    }
+
+
+def test_copy_latex_files_copies_the_shared_files_of_the_user_in_place_of_the_shipped_ones(
+    tmp_path,
+):
+    source = tmp_path / "templates"
+    _user_pcs_templates(
+        source,
+        {
+            "report.Benchmark.OC.tex": "template",
+            "commonz3.tex": "shipped",
+            "circuit.tikz": "shipped",
+        },
+    )
+    _user_pcs_templates(tmp_path / "user", {"commonz3.tex": "user", "TSO_logo.pdf": "user logo"})
+    target = tmp_path / "Latex"
+    target.mkdir()
+
+    copy_latex_files(
+        [source],
+        target,
+        "Producer",
+        {name: tmp_path / "user" / name for name in ("commonz3.tex", "TSO_logo.pdf")},
+    )
+
+    assert (target / "Producer.report.Benchmark.OC.tex").read_text() == "template"
+    assert (target / "commonz3.tex").read_text() == "user"
+    assert (target / "circuit.tikz").read_text() == "shipped"
+    assert (target / "TSO_logo.pdf").read_text() == "user logo"
+
+
+def test_every_pcs_ships_the_same_copy_of_each_file_the_report_shares_among_them():
+    from dycov.files.manage_files import _LATEX_ASSETS, _is_shared_report_file
+
+    templates = Path(__file__).resolve().parents[3] / "src" / "dycov" / "templates"
+    deltas = [None, *sorted((templates / "revisions").glob("*/reports"))]
+    sim_types = sorted(
+        path.relative_to(templates / "reports")
+        for path in (templates / "reports").glob("*/*")
+        if path.is_dir() and not path.name.startswith(("_", "."))
+    )
+    assert sim_types
+    for sim_type in sim_types:
+        for delta in deltas:
+            layers = [templates / "reports" / sim_type]
+            if delta is not None:
+                layers.append(delta / sim_type)
+            pcs_names = {
+                pcs_dir.name
+                for layer in layers
+                if layer.is_dir()
+                for pcs_dir in layer.iterdir()
+                if pcs_dir.is_dir() and not pcs_dir.name.startswith(("_", "."))
+            }
+            contents = {asset.name: {asset.read_bytes()} for asset in _LATEX_ASSETS}
+            for pcs_name in pcs_names:
+                files = {}
+                for layer in layers:
+                    if (layer / pcs_name).is_dir():
+                        files.update({file.name: file for file in (layer / pcs_name).iterdir()})
+                for name, file in files.items():
+                    if _is_shared_report_file(file):
+                        contents.setdefault(name, set()).add(file.read_bytes())
+
+            differing = sorted(name for name, texts in contents.items() if len(texts) > 1)
+            assert not differing, (sim_type, delta, differing)
+
+
 def _latex_layers(tmp_path, content: dict) -> list:
     layers = []
     for name, files in content.items():

@@ -235,7 +235,12 @@ def _copy_pcs_latex_files(
         dycov_logging.get_logger("Report").error(f"{pcs.get_name()}: Latex Template do not exist")
         return
 
-    manage_files.copy_latex_files(layers, working_path, pcs_results["producer"].replace("_", ""))
+    manage_files.copy_latex_files(
+        layers,
+        working_path,
+        pcs_results["producer"].replace("_", ""),
+        manage_files.user_shared_latex_files(latex_user_path.parent),
+    )
 
 
 def _build_notice_block(color: str, title: str, items: list) -> str:
@@ -829,6 +834,17 @@ def log_summary(sorted_summary: list, parameters: ValidationParameters) -> None:
     _summary_log(sorted_summary, _describe_run(parameters))
 
 
+def _warn_of_differing_user_shared_files(user_templates: Path) -> None:
+    for name, copies in manage_files.differing_user_shared_latex_files(user_templates).items():
+        taken, *others = copies
+        left_aside = "the copy" if len(others) == 1 else "the copies"
+        dycov_logging.get_logger("Report").warning(
+            f"Your report templates hold different copies of {name}, which the pages of several "
+            f"PCS share: the report takes the one of {taken.parent.name}, not {left_aside} of "
+            + ", ".join(copy.parent.name for copy in others)
+        )
+
+
 def _common_input(working_path: Path, zone: int, zones: set) -> str:
     """The input of the file the pages of a zone share, when a PCS of the zone prepared its
     pages: a PCS whose execution was aborted during its tests leaves none, nor any page."""
@@ -864,15 +880,21 @@ def create_pdf(
     working_path = parameters.get_working_dir() / "Latex"
 
     latex_root_path = Path(__file__).resolve().parent.parent / path_latex_files
+    user_templates = (
+        config.get_config_dir() / path_latex_files / parameters.get_producer().get_sim_type_str()
+    )
     dycov_logging.get_logger("Report").debug(f"Root LaTeX path:{latex_root_path}")
     if latex_root_path.exists():
         shutil.copy(latex_root_path / REPORT_NAME, working_path)
-        manage_files.leave_latex_assets(working_path)
+        manage_files.leave_latex_assets(
+            working_path, manage_files.user_shared_latex_files(user_templates)
+        )
     else:
         dycov_logging.get_logger("Report").error("Latex Template do not exist")
         return
 
     reports = _get_reports(sorted_summary, report_results, working_path)
+    _warn_of_differing_user_shared_files(user_templates)
 
     run = _describe_run(parameters)
     summary_description = "".join(f"{line} \\\\" for line in run.lines())
