@@ -10,15 +10,29 @@
 
 import numpy as np
 import pytest
-from scipy import linalg
 
 from dycov.sigpro import matrix_pencil
 
 _TIME = np.arange(0.0, 5.0, 0.001)
+_RANK_TOLERANCE = 0.0001
+_RANK_GAP = 10.0
 
 
-def _modes(signal, time=_TIME, t_from=0.005, t_to=5.0, f_min=0.1, f_max=10.0):
-    return matrix_pencil.oscillation_modes(time, signal, t_from, t_to, f_min, f_max, 0.005, 6)
+def _modes(
+    signal, time=_TIME, t_from=0.005, t_to=5.0, f_min=0.1, f_max=10.0, tolerance=_RANK_TOLERANCE
+):
+    return matrix_pencil.oscillation_modes(
+        time, signal, t_from, t_to, f_min, f_max, 0.005, tolerance, _RANK_GAP
+    )
+
+
+def _oscillation(amplitude, damping_ratio, frequency):
+    natural = 2 * np.pi * frequency / np.sqrt(1 - damping_ratio**2)
+    return (
+        amplitude
+        * np.exp(-damping_ratio * natural * _TIME)
+        * np.sin(2 * np.pi * frequency * _TIME)
+    )
 
 
 def _damped_oscillation(damping_ratio: float, frequency: float = 2.0) -> np.ndarray:
@@ -83,37 +97,75 @@ def test_signal_without_two_instants_has_no_mode(time):
     assert _modes(np.ones_like(time), time=time) == []
 
 
-def _rte_modes(samples, pencil, time_step, f_min=0.1, f_max=10.0):
-    """The frequency and damping ratio of the modes RTE's implementation finds in the samples."""
-    hankel = np.zeros((len(samples) - pencil, pencil + 1), dtype=complex)
-    for row in range(len(samples) - pencil):
-        hankel[row, :] = samples[row : row + pencil + 1]
-    poles = linalg.eig(np.linalg.pinv(hankel[:, :-1]) @ hankel[:, 1:])[0]
-    decay = np.log(np.abs(poles)) / time_step
-    frequency = np.angle(poles) / (2 * np.pi * time_step)
-    damping = -decay / np.sqrt((2 * np.pi * frequency) ** 2 + decay**2)
-    in_band = (frequency >= f_min) & (frequency <= f_max)
-    return sorted(zip(frequency[in_band], damping[in_band]))
+def test_a_small_oscillation_on_top_of_a_transient_is_found():
+    transient = 0.5 + 0.3 * np.exp(-_TIME / 0.2)
+
+    [mode] = _modes(transient + _oscillation(0.01, 0.05, 1.0))
+
+    assert mode.frequency == pytest.approx(1.0, rel=0.02)
+    assert mode.damping_ratio == pytest.approx(0.05, abs=0.01)
 
 
-def _random_response(rng):
-    response = 0.5 + rng.normal(0, 0.3) * np.exp(-_TIME / rng.uniform(0.05, 1.0))
-    for _ in range(rng.integers(1, 3)):
-        decay, frequency, phase = rng.uniform(0.1, 5), rng.uniform(0.2, 12), rng.uniform(0, 6)
-        amplitude = rng.uniform(0.01, 0.5)
-        oscillation = np.cos(2 * np.pi * frequency * _TIME + phase)
-        response += amplitude * np.exp(-decay * _TIME) * oscillation
-    return response
+def test_noise_gives_no_mode():
+    noise = np.random.default_rng(0).normal(0, 1e-4, _TIME.size)
+
+    assert _modes(0.5 + noise) == []
 
 
-def test_the_modes_are_those_rte_finds_in_the_same_samples():
+def test_an_oscillation_under_noise_is_found():
+    noise = np.random.default_rng(0).normal(0, 1e-4, _TIME.size)
+
+    [mode] = _modes(0.5 + _oscillation(0.05, 0.05, 1.0) + noise)
+
+    assert mode.damping_ratio == pytest.approx(0.05, abs=0.01)
+
+
+def test_the_rounding_of_the_values_gives_no_mode():
+    response = 0.6 - 0.3 * np.exp(-_TIME / 0.3) - 0.1 * np.exp(-_TIME / 0.05)
+    as_written = np.array([float(f"{value:.3e}") for value in response])
+
+    assert _modes(as_written) == []
+
+
+def test_a_well_damped_oscillation_shorter_than_a_period_is_not_cut_in_two():
+    rise = 0.5 + 0.1 * (1 - np.exp(-_TIME / 0.2))
+    natural = 2 * np.pi * 1.2 / np.sqrt(1 - 0.45**2)
+    oscillation = 0.05 * np.exp(-0.45 * natural * _TIME) * np.sin(2 * np.pi * 1.2 * _TIME + 3.0)
+
+    [mode] = _modes(rise + oscillation, t_to=0.5)
+
+    assert mode.frequency == pytest.approx(1.2, rel=0.01)
+    assert mode.damping_ratio == pytest.approx(0.45, abs=0.01)
+
+
+def test_a_mode_below_the_rank_tolerance_gives_no_pole():
+    signal = 0.5 + _oscillation(1e-5, 0.05, 1.0)
+
+    assert _modes(signal) == []
+    assert len(_modes(signal, tolerance=1e-7)) == 1
+
+
+def _six_exponentials(rng):
+    """A level, a decay and two oscillations, with the frequency and damping ratio of the two."""
+    response = 0.5 + rng.uniform(0.1, 0.3) * np.exp(-_TIME / rng.uniform(0.5, 2.0))
+    modes = []
+    for frequency in (rng.uniform(1.0, 4.0), rng.uniform(5.0, 9.0)):
+        decay, phase, amplitude = rng.uniform(0.1, 0.5), rng.uniform(0, 6), rng.uniform(0.05, 0.3)
+        response += (
+            amplitude * np.exp(-decay * _TIME) * np.cos(2 * np.pi * frequency * _TIME + phase)
+        )
+        modes.append((frequency, decay / np.sqrt((2 * np.pi * frequency) ** 2 + decay**2)))
+    return response, modes
+
+
+def test_the_modes_are_those_the_curve_holds():
     rng = np.random.default_rng(0)
     for _ in range(20):
-        response = _random_response(rng)
-        samples = matrix_pencil._sampled(_TIME, response, 1.005, 4.5, 0.005)
+        response, expected = _six_exponentials(rng)
 
-        modes = matrix_pencil.oscillation_modes(_TIME, response, 1.005, 4.5, 0.1, 10.0, 0.005, 6)
+        modes = matrix_pencil.oscillation_modes(
+            _TIME, response, 1.005, 4.5, 0.1, 10.0, 0.005, _RANK_TOLERANCE, _RANK_GAP
+        )
 
-        expected = _rte_modes(samples, 6, 0.005)
         found = [value for m in modes for value in (m.frequency, m.damping_ratio)]
-        assert found == pytest.approx([value for mode in expected for value in mode])
+        assert found == pytest.approx([value for mode in expected for value in mode], abs=1e-4)

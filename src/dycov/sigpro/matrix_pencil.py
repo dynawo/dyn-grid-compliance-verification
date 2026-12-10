@@ -7,13 +7,19 @@
 #     omsg@aia.es
 #     demiguelm@aia.es
 #
-"""Damping of the oscillations of a signal, estimated with the Matrix Pencil method as RTE
-implements it.
+"""Damping of the oscillations of a signal, estimated with the Matrix Pencil method.
 
-The DTR Fiche I18 names RTE's implementation as the one the compliance of an installation is
-checked with: the signal is sampled at a fixed step, a pencil of fixed order is fitted to it, and
-each of its poles gives the frequency, the damping ratio and the amplitude of a mode. This module
-follows it step by step, so that a test gets the damping RTE finds in it.
+The DTR Fiche I18 names RTE's implementation of the method for checking the compliance of an
+installation: the signal is sampled at a fixed step, a pencil is fitted to it, and each of its
+poles gives the frequency, the damping ratio and the amplitude of a mode. That implementation
+fits a fixed number of poles whatever the signal holds, so the noise of a curve, or the rounding
+of its values, decides the poles the signal does not need, and a small oscillation on top of a
+transient goes unseen. Here the pencil takes only the poles of the modes the signal holds, as
+Hua and Sarkar's method does: the pencil parameter is a third of the samples, and the poles are
+those of the largest singular values of the Hankel matrix of the samples, down to the last one
+that stands out from the next. A sum of exponentials under noise or rounding has that gap
+between its modes and the noise; a signal that is not one, such as one that ramps up to a limit,
+has none, and gives no pole for its kink.
 """
 
 from collections import namedtuple
@@ -24,6 +30,10 @@ from scipy import linalg
 
 Mode = namedtuple("Mode", ["frequency", "damping_ratio", "amplitude"])
 
+_MIN_PENCIL = 6
+# Singular values below this fraction of the largest are the rounding of the arithmetic
+_NUMERICAL_FLOOR = 1e-10
+
 
 def oscillation_modes(
     time: npt.ArrayLike,
@@ -33,7 +43,8 @@ def oscillation_modes(
     f_min: float,
     f_max: float,
     time_step: float,
-    pencil: int,
+    rank_tolerance: float,
+    rank_gap: float,
 ) -> list[Mode]:
     """Gets the oscillating modes of a window of a signal whose frequency lies in a band.
 
@@ -54,8 +65,11 @@ def oscillation_modes(
         Highest frequency of interest, in Hz.
     time_step: float
         Step the signal is sampled at for the fit, in seconds.
-    pencil: int
-        Pencil parameter: the number of poles the signal is fitted with.
+    rank_tolerance: float
+        Smallest singular value of the Hankel matrix of the samples that gives a pole, relative to
+        the largest one.
+    rank_gap: float
+        Factor by which the last singular value that gives a pole exceeds the next one.
 
     Returns
     -------
@@ -65,10 +79,11 @@ def oscillation_modes(
         when the window holds too few samples for the pencil.
     """
     values = _sampled(time, signal, t_from, t_to, time_step)
-    if len(values) <= 2 * pencil:
+    pencil = len(values) // 3
+    if pencil < _MIN_PENCIL:
         return []
 
-    poles = _poles(values, pencil)
+    poles = _poles(values, pencil, rank_tolerance, rank_gap)
     with np.errstate(divide="ignore", invalid="ignore"):
         decay = np.log(np.abs(poles)) / time_step
         frequency = np.angle(poles) / (2 * np.pi * time_step)
@@ -96,12 +111,38 @@ def _sampled(
     return np.interp(grid, instants, values)
 
 
-def _poles(values: np.ndarray, pencil: int) -> np.ndarray:
-    """Poles of the exponentials that fit a uniformly sampled signal."""
-    # The pencil is ill-conditioned: only the complex fit and the eigenvalues of SciPy that RTE's
-    # implementation uses find its poles in the same samples
-    hankel = np.lib.stride_tricks.sliding_window_view(values.astype(complex), pencil + 1)
-    return linalg.eigvals(np.linalg.pinv(hankel[:, :-1]) @ hankel[:, 1:])
+def _poles(values: np.ndarray, pencil: int, rank_tolerance: float, rank_gap: float) -> np.ndarray:
+    """Poles of the exponentials that fit a uniformly sampled signal, one per mode it holds."""
+    hankel = np.lib.stride_tricks.sliding_window_view(values, pencil + 1)
+    _, singular, right = np.linalg.svd(hankel, full_matrices=False)
+    order = min(_order(singular, rank_tolerance, rank_gap), pencil)
+    if order == 0:
+        return np.array([], dtype=complex)
+    signal_space = right[:order].T
+    return linalg.eigvals(np.linalg.pinv(signal_space[:-1]) @ signal_space[1:])
+
+
+def _order(singular: np.ndarray, rank_tolerance: float, rank_gap: float) -> int:
+    """The number of modes: the singular values down to the last one above the tolerance, relative
+    to the largest, that is rank_gap times the next one, and past it while the next drop is
+    steeper. An oscillation that spans less than a period in the window has two singular values
+    far apart, and a cut between them would leave a pole of a mode the signal does not hold."""
+    above = singular[:-1] > rank_tolerance * singular[0]
+    gaps = np.flatnonzero(above & (singular[:-1] >= rank_gap * singular[1:]))
+    order = int(gaps[-1]) + 1 if gaps.size else 0
+    while 0 < order < singular.size - 1 and _steeper_after(singular, order):
+        order += 1
+    return order
+
+
+def _steeper_after(singular: np.ndarray, order: int) -> bool:
+    """Whether the singular values drop more from the one at the cut to the next than they do
+    to it."""
+    at_cut = singular[order]
+    return (
+        at_cut > _NUMERICAL_FLOOR * singular[0]
+        and at_cut * at_cut > singular[order - 1] * singular[order + 1]
+    )
 
 
 def _amplitudes(poles: np.ndarray, values: np.ndarray) -> np.ndarray:

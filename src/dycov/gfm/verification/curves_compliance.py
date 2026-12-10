@@ -12,7 +12,8 @@
 The producer delivers the RMS active and reactive currents, and the voltage, at the PGU
 terminals. Once filtered, the current the envelope bounds must stay inside it, and no oscillation
 of the currents between ``damping_f_min`` and ``damping_f_max`` may be damped less than
-``thr_damping_ratio``, as RTE's implementation of the Matrix Pencil method estimates it.
+``thr_damping_ratio``, as the Matrix Pencil method estimates it with the poles of the modes the
+curve holds.
 """
 
 from collections import namedtuple
@@ -192,7 +193,8 @@ def _damped_modes(
     f_max = config.get_float("GFM", "damping_f_max", 10.0)
     delay = config.get_float("GFM", "damping_event_delay", 0.005)
     time_step = config.get_float("GFM", "damping_time_step", 0.005)
-    pencil = config.get_int("GFM", "damping_pencil_order", 6)
+    rank_tolerance = config.get_float("GFM", "damping_rank_tolerance", 0.0001)
+    rank_gap = config.get_float("GFM", "damping_rank_gap", 10.0)
     event_end = event_time + event_duration
     windows = {"during": (event_time + delay, event_end), "after": (event_end + delay, t_end)}
     time = curves["time"].to_numpy()
@@ -206,7 +208,15 @@ def _damped_modes(
             modes += [
                 DampedMode(magnitude, window, *mode)
                 for mode in matrix_pencil.oscillation_modes(
-                    time, values, t_from, t_to, f_min, f_max, time_step, pencil
+                    time,
+                    values,
+                    t_from,
+                    t_to,
+                    f_min,
+                    f_max,
+                    time_step,
+                    rank_tolerance,
+                    rank_gap,
                 )
                 if _oscillates_in(mode, t_to - t_from, min_amplitude)
             ]

@@ -557,9 +557,14 @@ its Grid Forming tests (``PCS_RTE-I18z1``):
   active and reactive currents (0.40).
 * ``damping_f_min``, ``damping_f_max`` — band (Hz) of the oscillations whose
   damping is checked.
-* ``damping_event_delay``, ``damping_time_step``, ``damping_pencil_order`` —
-  the Matrix Pencil estimate as RTE implements it: the unfiltered curve is read
-  from 5 ms after the event, sampled every 5 ms and fitted with 6 poles.
+* ``damping_event_delay``, ``damping_time_step`` — the Matrix Pencil estimate:
+  the unfiltered curve is read from 5 ms after the event and sampled every
+  5 ms.
+* ``damping_rank_tolerance``, ``damping_rank_gap`` — the poles of the fit: those
+  of the largest singular values of the pencil, down to the last one above
+  1e-4 times the largest that is 10 times the next one, and past it while the
+  next drop is steeper, so that noise, the rounding of the values or the kink
+  of a curve that ramps up to a limit give none.
 
 
 CurvesVariables section

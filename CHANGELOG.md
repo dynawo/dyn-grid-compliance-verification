@@ -79,9 +79,13 @@ The performance verification of a storage installation of type C or D, given its
 checks the tests of the Fiche I18 that the revision 20260723 of the DTR adds: the curves of each
 test against its envelope, generated from the `[GFM Parameters]` of the INI file of the producer
 or read from the output of `dycov generate_gfm_envelopes` given with `-g`, and the damping of
-the oscillations of their currents, estimated as in RTE's implementation of the Matrix Pencil
-method, the one the fiche names, of which only the modes that oscillate in their window above the
-numerical noise count. A run on a model leaves those tests out, as does a run on an
+the oscillations of their currents, estimated with the Matrix Pencil method the fiche names, of
+which only the modes that oscillate in their window above the numerical noise count. Where RTE's
+implementation fits six poles whatever the curve holds, the fit takes only the poles of the
+modes present, which `damping_rank_tolerance` and `damping_rank_gap` of the `[GFM]` section set:
+it finds a small, poorly damped oscillation on top of the transient of a test, which six poles
+miss, and the kink of a current limit gives it no false one, though it can hide an oscillation
+riding on it. A run on a model leaves those tests out, as does a run on an
 earlier revision or for an installation of another type. The curves of a test hold the active and
 reactive currents and the voltage at the terminals of the converter (the PGU), and cover the whole
 envelope. As in the Fiche I16.2, the tests run at OC2 and OC3, and at the operating points the fiche

@@ -648,7 +648,8 @@ def save_results(path: Path, envelopes: Envelopes, curves_check: Any = None) -> 
             ],
             "damping_event_delay": config.get_float("GFM", "damping_event_delay", 0.005),
             "damping_time_step": config.get_float("GFM", "damping_time_step", 0.005),
-            "damping_pencil_order": config.get_int("GFM", "damping_pencil_order", 6),
+            "damping_rank_tolerance": config.get_float("GFM", "damping_rank_tolerance", 0.0001),
+            "damping_rank_gap": config.get_float("GFM", "damping_rank_gap", 10.0),
             "damping_min_amplitude": config.get_float("GFM", "damping_min_amplitude", 0.001),
             "modes": [mode._asdict() for mode in curves_check.modes],
         }

@@ -349,11 +349,15 @@ envelopes nor `[GFM Parameters]` a test is `Compliance.WithoutEnvelopes`; curves
 Iq, or stopping before the end of the envelope, are `WithoutProducerCurves`. `verification/curves_compliance.py` reads the curves through
 `CurvesImporter` (Zone 1 naming), filters them at the `[GFM]` cutoff (30 Hz) per
 `signal_windows.filter_windows` to check the envelope, estimates the damping of Ip and Iq on the
-unfiltered curves with `sigpro/matrix_pencil.py`, a port of RTE's implementation that the fiche
-names (6 poles on the curve sampled every 5 ms, from 5 ms after the event to the end of the
-envelope; a complex fit and SciPy's eigenvalues, without which the ill-conditioned pencil finds
-other poles; `_oscillates_in` drops the modes whose window holds less than half of their period or that
-are below `damping_min_amplitude`), and `results.json` adds the verdict. `report.create_pdf` inputs
+unfiltered curves with `sigpro/matrix_pencil.py`, the Matrix Pencil method the fiche names, on the
+curve sampled every 5 ms from 5 ms after the event to the end of the envelope. Unlike RTE's
+implementation, which fits six poles whatever the curve holds, its pencil parameter is a third of
+the samples and it takes only the poles of the modes present: those of the largest singular values
+of the pencil down to the last one above `damping_rank_tolerance` of the largest that is
+`damping_rank_gap` times the next, and past it while the next drop is steeper so as not to split
+the pair of an oscillation shorter than a period (`_order`); noise, rounding and the kink of a
+current limit give none. `_oscillates_in` drops the modes whose window holds less than half of their period or that
+are below `damping_min_amplitude`, and `results.json` adds the verdict. `report.create_pdf` inputs
 `commonz1`/`commonz3` only when they were copied, which a performance verification does not.
 
 ## Logging (`logging/`)

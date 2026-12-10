@@ -365,14 +365,22 @@ A test is **compliant** when:
 * no oscillation of the active or reactive current between ``damping_f_min``
   and ``damping_f_max`` (0.1 Hz and 10 Hz) is damped less than
   ``thr_damping_ratio`` (40 %). The damping is estimated with the Matrix
-  Pencil method as RTE implements it, the implementation the fiche names for
-  checking the compliance: the unfiltered curve, from
-  ``damping_event_delay`` (5 ms) after each discontinuity of the event to the
-  end of the envelope (during the frequency ramp and after it, for the RoCoF
-  tests), is sampled every ``damping_time_step`` (5 ms) and fitted with a
-  pencil of ``damping_pencil_order`` (6) poles. The fit is complex and its
-  poles are the eigenvalues SciPy gives, as in RTE's implementation, which
-  finds the same modes in the same samples. The fiche judges every oscillation
+  Pencil method the fiche names for checking the compliance: the unfiltered
+  curve, from ``damping_event_delay`` (5 ms) after each discontinuity of the
+  event to the end of the envelope (during the frequency ramp and after it,
+  for the RoCoF tests), is sampled every ``damping_time_step`` (5 ms) and
+  fitted with the poles of the modes it holds. The pencil parameter is a third
+  of the samples, and the poles are those of the largest singular values of
+  the pencil, down to the last one above ``damping_rank_tolerance`` (1e-4)
+  times the largest that is ``damping_rank_gap`` (10) times the next one, and
+  past it while the next drop is steeper, so that the two singular values of
+  an oscillation that spans less than a period of the window are not cut
+  apart. A sum of damped exponentials under noise or rounding has that gap
+  between its modes and the noise, so neither gives a pole; a curve that is
+  not one, such as one that ramps up to a current limit, has none, and gives
+  no pole for its kink. RTE's implementation fits six poles, whatever the curve holds, which
+  leaves the noise or the rounding of the values to decide the poles the curve
+  does not need. The fiche judges every oscillation
   present in the curve, so a mode of the band counts unless its window does
   not hold half of its period (the fit follows a trend of the curve with it,
   such as the response to a ramp of the frequency), or its amplitude is below
@@ -400,13 +408,22 @@ amplitude, in pu).
 
 .. note::
    The Matrix Pencil method fits the response with a sum of damped
-   exponentials, here six of them, as in RTE's implementation: up to three
-   oscillating modes besides the trend of the curve. Every mode that counts is
-   listed, with its amplitude, in the ``results.json`` of the test. Six poles
-   do not always find a small oscillation on top of the transient of a test.
-   An oscillation of 0.05 pu at 1 Hz with a damping of 5 %, added to the ideal
-   response of the 64 tests of a unit at OC2 and OC3, is found in 12 of them,
-   with a damping estimated between 9 % and 15 %, and one of 0.02 pu in none;
-   on a flat curve, white noise of 1e-4 pu hides an oscillation of 0.2 pu. A
-   test whose damping check finds no oscillation has therefore not been shown
-   to have none. The settings of the estimate are being agreed with RTE.
+   exponentials, as many as the modes the curve holds. Every mode that counts
+   is listed, with its amplitude, in the ``results.json`` of the test. An
+   oscillation of 1 Hz with a damping of 5 %, added to the ideal response of
+   the 64 tests of a unit at OC2 and OC3 under white noise of 1e-4 pu, is
+   found in 62 of them when it is of 0.05 pu or of 0.01 pu, with a damping
+   estimated between 2 % and 11 %; RTE's six poles find it in none of them.
+   Without an oscillation no test fails, nor does one whose unit responds as
+   with D 20 % lower or higher, or one whose current is clipped at a limit.
+   Near the threshold the estimate spreads: a mode of 0.05 pu at 1 Hz damped
+   45 % fails 7 of the 64 tests, and one damped 35 % fails 53. In the 0.5 s of
+   the fast frequency ramps, a well-damped mode that spans less than a period
+   cannot always be told from the trend under noise or the rounding of the
+   values: on a rise with one mode damped 45 % to 70 %, about 5 % of such
+   curves fail. A kink hides the oscillations on it: on a curve that ramps up
+   to a current limit, or is clipped at it, the singular values show no gap
+   and the fit may keep no pole in the band, so the oscillation above is found
+   in only 16 of the 64 tests when their current is clipped at 70 % of its
+   excursion. A test whose damping check finds no oscillation has not been
+   shown to have none.
