@@ -229,7 +229,6 @@ def _test_map(test: GFMTestReport, outputs_by_producer: bool) -> dict:
         "checked": test.compliance is not None,
         "envelope": _envelope_row(test),
         "modes": _mode_rows(test),
-        "cutoff": config.get_float("GFM", "cutoff", 30.0),
         "tolerance": config.get_float("GFM", "envelope_tolerance", 0.005),
         "threshold": config.get_float("GFM", "thr_damping_ratio", 0.40),
         "timestep": config.get_float("GFM", "damping_time_step", 0.005),

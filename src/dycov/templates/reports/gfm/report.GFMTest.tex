@@ -39,8 +39,8 @@
     \BLOCK{if checked}
     \subsubsection*{Compliance checks}
 
-    \noindent The producer curve, low-pass filtered at {{ cutoff }}~Hz, must stay inside the
-    envelopes, with a tolerance of {{ tolerance }}~pu:
+    \noindent The producer curve, unfiltered, must stay inside the envelopes over the time both
+    cover, with a tolerance of {{ tolerance }}~pu:
     \begin{center}
         \scriptsize
         \begin{tabular}{lcccc}
@@ -54,8 +54,8 @@
 
     \noindent Every oscillation of the active and reactive currents between {{ fmin }} and
     {{ fmax }}~Hz must have a damping ratio of at least {{ threshold }}. The damping ratio is
-    estimated with the Matrix Pencil method: the unfiltered curve, during the event and after it
-    up to the end of the envelope, is sampled every {{ timestep }}~s and fitted with the poles of
+    estimated with the Matrix Pencil method: the curve, during the event and after it up to the
+    end of the envelope or of the curve, is sampled every {{ timestep }}~s and fitted with the poles of
     the modes it holds, which the singular values of its pencil tell apart from the noise
     (tolerance {{ rank_tolerance }}, gap {{ rank_gap }}). A mode of the fit is an oscillation of
     the curve when its window holds half of its period and its amplitude reaches

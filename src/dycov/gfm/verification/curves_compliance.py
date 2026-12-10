@@ -10,10 +10,11 @@
 """Compliance of the producer curves of a Grid Forming test, as the DTR Fiche I18 defines it.
 
 The producer delivers the RMS active and reactive currents, and the voltage, at the PGU
-terminals. Once filtered, the current the envelope bounds must stay inside it, and no oscillation
-of the currents between ``damping_f_min`` and ``damping_f_max`` may be damped less than
-``thr_damping_ratio``, as the Matrix Pencil method estimates it with the poles of the modes the
-curve holds.
+terminals, at least until the unit reaches its steady state. The current the envelope bounds
+must stay inside it, and no oscillation of the currents between ``damping_f_min`` and
+``damping_f_max`` may be damped less than ``thr_damping_ratio``, as the Matrix Pencil method
+estimates it with the poles of the modes the curve holds. The fiche sets no filter for the
+curves, so they are checked as they are.
 """
 
 from collections import namedtuple
@@ -28,7 +29,7 @@ from dycov.curves.importer.importer import CurvesImporter
 from dycov.files import manage_files
 from dycov.logging import dycov_logging
 from dycov.model.compliance import Compliance
-from dycov.sigpro import matrix_pencil, signal_windows, sigpro
+from dycov.sigpro import matrix_pencil, sigpro
 
 # The producer curve of each magnitude, all of which the DTR Fiche I18 asks for
 _CURVES = {
@@ -87,9 +88,8 @@ def check(
     Returns
     -------
     CurvesCheck
-        The compliance of the test, the filtered producer curve on the time values of the
-        envelope (NaN where the curve does not reach), the envelope check and every oscillating
-        mode found.
+        The compliance of the test, the producer curve on the time values of the envelope (NaN
+        where the curve does not reach), the envelope check and every oscillating mode found.
 
     Raises
     ------
@@ -107,23 +107,23 @@ def check(
         logger.warning(f"The producer curves of the test miss {', '.join(missing)}")
         return CurvesCheck(Compliance.WithoutProducerCurves, None, None, [])
 
-    # RTE's implementation of the damping estimate reads the curves unfiltered
-    unfiltered = curves
-    curves = sigpro.resample_to_fixed_step(curves)
-    windows = signal_windows.filter_windows(list(curves["time"]), event_time, event_duration)
-    curves = sigpro.filter_curves(curves, windows, config.get_float("GFM", "cutoff", 30.0))
-
     signal = _on_envelope_time(curves, _CURVES[magnitude], time_array)
     reached = time_array[~np.isnan(signal)]
-    if not reached.size or reached[-1] < time_array[-2]:
-        stop = f"at {reached[-1]:.3f} s" if reached.size else "before its start"
+    if not reached.size:
+        logger.warning("The producer curves of the test stop before the start of its envelope")
+        return CurvesCheck(Compliance.WithoutProducerCurves, None, None, [])
+    event_end = event_time + event_duration
+    if reached[-1] < time_array[-2] and not _settled(
+        time_array, signal, reached, lower_envelope, upper_envelope, event_end
+    ):
         logger.warning(
-            f"The producer curves of the test stop {stop}, before the end of its envelope at "
-            f"{time_array[-1]:.3f} s, so its final band cannot be checked"
+            f"The producer curves of the test stop at {reached[-1]:.3f} s, before the end of its "
+            f"envelope at {time_array[-1]:.3f} s and before the unit has stayed in its final "
+            f"band for {_steady_state_duration():g} s, so they do not show its steady state"
         )
         return CurvesCheck(Compliance.WithoutProducerCurves, None, None, [])
     envelope = _check_envelope(time_array, signal, lower_envelope, upper_envelope)
-    modes = _damped_modes(unfiltered, event_time, event_duration, time_array[-1])
+    modes = _damped_modes(curves, event_time, event_duration, reached[-1])
 
     thr_damping_ratio = config.get_float("GFM", "thr_damping_ratio", 0.40)
     is_damped = all(mode.damping_ratio >= thr_damping_ratio for mode in modes)
@@ -156,6 +156,31 @@ def _on_envelope_time(curves: pd.DataFrame, curve: str, time_array: np.ndarray) 
     return np.interp(time_array, time, curves[curve].to_numpy(), left=np.nan, right=np.nan)
 
 
+def _steady_state_duration() -> float:
+    return config.get_float("GFM", "steady_state_duration", 1.0)
+
+
+def _settled(
+    time_array: np.ndarray,
+    signal: np.ndarray,
+    reached: np.ndarray,
+    lower_envelope: np.ndarray,
+    upper_envelope: np.ndarray,
+    event_end: float,
+) -> bool:
+    """Whether the curve, which reaches the given time values of the envelope, ends in the
+    steady state of the unit: inside the final band of the envelope, within its tolerance, over
+    the last ``steady_state_duration`` it covers, all of it after the event."""
+    since = reached[-1] - _steady_state_duration()
+    if since < max(reached[0], event_end):
+        return False
+    tolerance = config.get_float("GFM", "envelope_tolerance", 0.005)
+    lowest = min(lower_envelope[-1], upper_envelope[-1]) - tolerance
+    highest = max(lower_envelope[-1], upper_envelope[-1]) + tolerance
+    last = signal[(time_array >= since) & ~np.isnan(signal)]
+    return bool(np.all((last >= lowest) & (last <= highest)))
+
+
 def _check_envelope(
     time_array: np.ndarray,
     signal: np.ndarray,
@@ -186,8 +211,9 @@ def _damped_modes(
     curves: pd.DataFrame, event_time: float, event_duration: float, t_end: float
 ) -> list[DampedMode]:
     """The oscillating modes of the currents, while the event lasts and after it, up to the end
-    of the envelope. Each window starts a moment after the discontinuity that opens it, as in
-    RTE's implementation, so that the fit does not read the step itself."""
+    of the envelope or of the curves, whichever comes first. Each window starts a moment after
+    the discontinuity that opens it, as in RTE's implementation, so that the fit does not read
+    the step itself."""
     f_min = config.get_float("GFM", "damping_f_min", 0.1)
     min_amplitude = config.get_float("GFM", "damping_min_amplitude", 0.001)
     f_max = config.get_float("GFM", "damping_f_max", 10.0)

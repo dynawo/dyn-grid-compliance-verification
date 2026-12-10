@@ -81,13 +81,13 @@ Which tests a unit is given follows from what it is, declared with
 
   The scenarios of a test inherit its settings from the alias file next to
   the PCS (``PhaseJumpTest``, ``AmplitudeStepTest``, ``SCRJumpTest`` and
-  ``RoCoFTest``). The active power of the operating points is given in pu of
-  Pn, the maximum active power of the PGU, as is the power near its limits the
-  envelopes hold the unit to (``PmaxMOISTunnel`` and ``PminMOISTunnel``); an
-  operating point beyond the limits of the unit is warned of, since its
-  envelopes are cut by them. The rest of the fiche, the
-  envelopes, the reactances and the short-circuit ratios, is in pu of the rating
-  of the converter (Snom). The grid short-circuit ratios are those of the
+  ``RoCoFTest``). The fiche takes Pn, the rated active power of the PGU, as
+  the base of all of it, which the INI file declares as ``Pnom``: the active
+  power of the operating points is a fraction of it (``0.95*Pnom``), as is the
+  power near its limits the envelopes hold the unit to (``PmaxMOISTunnel`` and
+  ``PminMOISTunnel``), and the envelopes, the reactances and the short-circuit
+  ratios are in pu of it. An operating point beyond the limits of the unit is
+  warned of, since its envelopes are cut by them. The grid short-circuit ratios are those of the
   fiche: ``SCRmin = 2``, ``SCRmed = 10`` and ``SCRmax = 20`` (``[GFM]``
   section of the configuration). The events and the envelopes are drawn from
   the ideal converter of the fiche, whose effective reactance is 0.27 pu and
@@ -309,7 +309,7 @@ them are checked against their envelopes, which are:
 The fiche tests a single converter, the PGU, while the ``[DEFAULT]`` section
 of the INI file of a performance verification describes the whole
 installation, which the other fiches test at the PDR. The ``[GFM Parameters]``
-section therefore describes the PGU: its ``Snom`` and, when they differ from
+section therefore describes the PGU: its ``Pnom`` and, when they differ from
 those of ``[DEFAULT]``, its ``p_max_injection``, ``p_max_consumption``,
 ``q_max`` and ``q_min``, which give the operating points of the tests and the
 limits the envelopes are bounded by (``q_max`` bounds the reactive current in
@@ -330,8 +330,12 @@ every test, a curve file named after the test
 (``PCS_RTE-I18z1.S_VolAngStep1.OC2.csv``, or a COMTRADE or EUROSTAG file) with
 its ``.dict``. The fiche asks for the RMS active and reactive currents and the
 voltage at the PGU terminals, sampled every 1 ms at most and covering at least
-from the event to the steady state: a test whose curves miss one of them, or
-stop before the end of its envelope, is reported as missing producer curves. They are the Node 1 of the Zone 1 of the
+from the event to the steady state. Curves that stop before the end of the
+envelope show the steady state when the unit has stayed inside the final band
+of the envelope, within ``envelope_tolerance``, over their last
+``steady_state_duration`` (1 s, ``[GFM]`` section), after the event; they are
+then checked over the time they cover. A test whose curves miss one of them,
+or stop before that, is reported as missing producer curves. They are the Node 1 of the Zone 1 of the
 DTR, so the dictionary may name them after that bus, or after the connection
 point as the other performance curves do:
 
@@ -350,24 +354,22 @@ point as the other performance curves do:
 
 The ``.dict`` of each test declares in its ``[Curves-Metadata]`` section the
 time of the event in the curves, ``sim_t_event_start``, which DyCoV aligns
-with the event of the envelopes. The currents are in pu of the rating of the
-converter.
+with the event of the envelopes. The currents are in pu of the ``Pnom`` of the
+PGU.
 
 A test is **compliant** when:
 
 * the current the envelope bounds (:math:`I_p` or :math:`I_q`) stays inside
   it, over the time both cover, within ``envelope_tolerance`` (0.005 pu, which
-  also absorbs the narrowing of the envelopes in their first 20 ms). For this
-  check the curves are low-pass filtered at 30 Hz, the cut-off the DTR Fiche
-  I16.2 gives the curves of a Grid Forming unit (the Fiche I18 sets none;
-  ``cutoff`` of the ``[GFM]`` section; the other verifications keep the 15 Hz
-  of ``[GridCode]``), each side of the event apart;
+  also absorbs the narrowing of the envelopes in their first 20 ms). The
+  curves are checked unfiltered: the Fiche I18 sets no filter, and which one
+  it should take is pending RTE;
 * no oscillation of the active or reactive current between ``damping_f_min``
   and ``damping_f_max`` (0.1 Hz and 10 Hz) is damped less than
   ``thr_damping_ratio`` (40 %). The damping is estimated with the Matrix
-  Pencil method the fiche names for checking the compliance: the unfiltered
-  curve, from ``damping_event_delay`` (5 ms) after each discontinuity of the
-  event to the end of the envelope (during the frequency ramp and after it,
+  Pencil method the fiche names for checking the compliance: the curve, from
+  ``damping_event_delay`` (5 ms) after each discontinuity of the event to the
+  end of the envelope or of the curve (during the frequency ramp and after it,
   for the RoCoF tests), is sampled every ``damping_time_step`` (5 ms) and
   fitted with the poles of the modes it holds. The pencil parameter is a third
   of the samples, and the poles are those of the largest singular values of
@@ -392,13 +394,13 @@ fails the test, but the envelopes of the operating point at no power, OC1,
 admit a zero current over part of the test or all of it, which a tripped
 converter would also give. A test
 whose curves miss one of
-the currents or the voltage, or stop before the end of its envelope, is
+the currents or the voltage, or stop before they show the steady state, is
 reported as missing producer curves; one whose curves cannot be read is an
 invalid test.
 
 Every test is in the summary of the report, and the tests whose curves were
 judged have a page in the section of the PCS: the parameters of the test, the
-figure of the envelopes with the filtered curve, and the envelope and damping
+figure of the envelopes with the curve, and the envelope and damping
 checks with their verdict. The results of each test are under
 ``Results/<producer>/PCS_RTE-I18z1/S_<Scenario>/OC<k>/``, as for the envelope
 generation, and its ``results.json`` adds the compliance, how far the curve

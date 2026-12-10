@@ -45,7 +45,7 @@ FinalAllowedTunnelPn=0.02
 p_max_injection=1.2
 p_min_injection=-1.2
 [GFM Parameters]
-Snom=1.0
+Pnom=1.0
 """
 
 
@@ -69,7 +69,7 @@ FinalAllowedTunnelPn=0.02
 p_max_injection=1.1
 p_min_injection=-1.1
 [GFM Parameters]
-Snom=1.0
+Pnom=1.0
 """
 
 
@@ -93,7 +93,7 @@ FinalAllowedTunnelPn=0.02
 p_max_injection=1.1
 p_min_injection=-1.1
 [GFM Parameters]
-Snom=1.0
+Pnom=1.0
 """
 
 

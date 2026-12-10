@@ -316,14 +316,17 @@ it is given), which picks the PCS tree: `gfm/BESS` holds the DTR Fiche I18 as on
 `PCS_RTE-I18z1`, which the revision `20260723` adds and so describes in its delta alone
 (`templates/revisions/20260723/PCS/gfm/BESS`; its scenarios inherit the settings of their test
 from the `*Test` aliases of `config_aliases.ini`, the active power of its OCs and its
-`Pmax/PminMOISTunnel` in pu of Pn, the rest in pu of the converter rating; its PCS fixes `Xeff` 0.27 and `H` 5 whatever the producer
+`Pmax/PminMOISTunnel` fractions of Pn (`0.95*Pnom`); its PCS fixes `Xeff` 0.27 and `H` 5 whatever the producer
 declares, and its `PlantOC1/4/5/6/7` aliases name their `optional_operating_point`, run only on
 `run_OC<n>`, as in I16.2), `gfm/PPM` the four PCS agreed before the fiche. Generator and
 validation list the PCS of the shipped tree, of the delta and of the user's directory. A declared
 `Imax` bounds every envelope (`gfm.py`). `GFMParameters` holds the run (`Parameters` of the CLI,
 or the `ValidationParameters`), whose working and output dirs it uses; its powers come from
-`[GFM Parameters]`, the PGU, over `[DEFAULT]`. A test whose envelopes cannot be obtained (missing
-`Snom`, D or H) is `Compliance.InvalidTest`, and a generation that obtains none exits with an
+`[GFM Parameters]`, the PGU, over `[DEFAULT]`, in pu of its `Pnom`, the rated active power the
+fiche takes as base (`get_nominal_active_power`; a former `Snom` is read as `Pnom` until the next
+release, warned by `check_producer_values` before the PCS are shared out among processes, which
+copy what was reported). A test whose envelopes cannot be obtained (missing
+`Pnom`, D or H) is `Compliance.InvalidTest`, and a generation that obtains none exits with an
 error. Every OC with envelopes writes `results.json`, the description of its envelopes
 (magnitude, EMT, event duration, figure parameters) that `outputs.read_envelopes` reads back with
 the CSV. `gfm/report.py` writes a page per test (`templates/reports/gfm/report.GFMTest.tex`) and a
@@ -346,11 +349,13 @@ simulating, turns each `GFMTestReport` into a `Summary` and writes the section f
 checks the values of the unit (`check_producer_values`, which `generate_gfm_envelopes` also runs
 once) before each test, so a value no envelope can use makes it `InvalidTest`. Without
 envelopes nor `[GFM Parameters]` a test is `Compliance.WithoutEnvelopes`; curves missing U, Ip or
-Iq, or stopping before the end of the envelope, are `WithoutProducerCurves`. `verification/curves_compliance.py` reads the curves through
-`CurvesImporter` (Zone 1 naming), filters them at the `[GFM]` cutoff (30 Hz) per
-`signal_windows.filter_windows` to check the envelope, estimates the damping of Ip and Iq on the
-unfiltered curves with `sigpro/matrix_pencil.py`, the Matrix Pencil method the fiche names, on the
-curve sampled every 5 ms from 5 ms after the event to the end of the envelope. Unlike RTE's
+Iq, or stopping before the end of the envelope without the unit settled (inside the final band
+over the last `[GFM] steady_state_duration`, after the event: `_settled`), are
+`WithoutProducerCurves`. `verification/curves_compliance.py` reads the curves through
+`CurvesImporter` (Zone 1 naming) and checks them unfiltered, the fiche setting no filter (which
+one is pending RTE): the envelope over the time both cover, and the damping of Ip and Iq with
+`sigpro/matrix_pencil.py`, the Matrix Pencil method the fiche names, on the curve sampled every
+5 ms from 5 ms after the event to the end of the envelope or of the curve. Unlike RTE's
 implementation, which fits six poles whatever the curve holds, its pencil parameter is a third of
 the samples and it takes only the poles of the modes present: those of the largest singular values
 of the pencil down to the last one above `damping_rank_tolerance` of the largest that is

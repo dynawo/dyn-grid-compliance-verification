@@ -76,8 +76,8 @@ def test_curve_inside_its_envelope_without_oscillation_is_compliant(tmp_path):
     assert result.envelope.within
     assert result.envelope.t_from == pytest.approx(0.0)
     assert result.modes == []
-    # The 30 Hz filter rounds off the start of the decay
-    assert np.nanmax(np.abs(result.signal - _IDEAL)) < 0.02
+    # The curve is checked as it is, without a filter that would round off the start of the decay
+    assert np.nanmax(np.abs(result.signal - _IDEAL)) < 1e-3
 
 
 def test_envelope_bounds_may_come_in_either_order(tmp_path):
@@ -199,15 +199,63 @@ def test_curves_without_the_voltage_are_missing(tmp_path):
     assert _check(tmp_path).compliance == Compliance.WithoutProducerCurves
 
 
-def test_curves_that_stop_before_the_end_of_the_envelope_are_missing(tmp_path, caplog):
-    _write_curves(tmp_path / "curves", _ideal)
-    curves = pd.read_csv(tmp_path / "curves" / f"{_TEST}.csv", sep=";")
-    curves[curves["t"] < _EVENT_IN_CURVES + 3.0].to_csv(
-        tmp_path / "curves" / f"{_TEST}.csv", sep=";", index=False
+def _cut(curves_path, seconds_after_the_event):
+    curves = pd.read_csv(curves_path / f"{_TEST}.csv", sep=";")
+    curves[curves["t"] < _EVENT_IN_CURVES + seconds_after_the_event].to_csv(
+        curves_path / f"{_TEST}.csv", sep=";", index=False
     )
 
+
+def test_curves_that_stop_once_the_unit_is_settled_are_checked_up_to_their_end(tmp_path):
+    _write_curves(tmp_path / "curves", _ideal)
+    _cut(tmp_path / "curves", 3.0)
+
+    result = _check(tmp_path)
+
+    assert result.compliance == Compliance.Compliant
+    assert result.envelope.t_to == pytest.approx(2.998)
+
+
+def test_curves_that_stop_before_the_unit_has_settled_for_a_second_are_missing(tmp_path, caplog):
+    _write_curves(tmp_path / "curves", _ideal)
+    _cut(tmp_path / "curves", 1.0)
+
     assert _check(tmp_path).compliance == Compliance.WithoutProducerCurves
-    assert re.search(r"stop at 2\.99\d s, before the end of its envelope at 5\.000 s", caplog.text)
+    assert re.search(
+        r"stop at 0\.99\d s, before the end of its envelope at 5\.000 s and before the unit has "
+        r"stayed in its final band for 1 s",
+        caplog.text,
+    )
+
+
+def test_curves_that_stop_with_the_unit_out_of_the_final_band_are_missing(tmp_path):
+    _write_curves(tmp_path / "curves", lambda time: np.where(time < 2.5, 0.7, _ideal(time)))
+    _cut(tmp_path / "curves", 3.0)
+
+    assert _check(tmp_path).compliance == Compliance.WithoutProducerCurves
+
+
+def test_curves_that_reach_the_end_of_the_envelope_are_checked_settled_or_not(tmp_path):
+    _write_curves(tmp_path / "curves", lambda time: np.full_like(time, 0.7))
+
+    result = _check(tmp_path)
+
+    assert result.compliance == Compliance.NonCompliant
+    assert not result.envelope.within
+
+
+@pytest.fixture
+def short_steady_state():
+    curves_compliance.config.set_value("GFM", "steady_state_duration", "0.2")
+    yield
+    curves_compliance.config.set_value("GFM", "steady_state_duration", "1.0")
+
+
+def test_the_steady_state_duration_is_a_setting(tmp_path, short_steady_state):
+    _write_curves(tmp_path / "curves", _ideal)
+    _cut(tmp_path / "curves", 1.0)
+
+    assert _check(tmp_path).compliance == Compliance.Compliant
 
 
 def test_an_oscillation_of_the_voltage_alone_does_not_fail_the_damping(tmp_path):

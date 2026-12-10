@@ -160,16 +160,17 @@ A typical file looks like this:
    D = 20.0
    # Inertia constant (in seconds)
    H = 3.5
-   # Effective reactance from the inverter to the PGU terminals (in pu of Snom)
+   # Effective reactance from the inverter to the PGU terminals (in pu of Pnom)
    Xeff = 0.15
-   # Nominal apparent power of the PGU (in MVA)
-   Snom = 110.0
+   # Rated active power of the PGU (in MW), the Pn of the DTR Fiche I18: the
+   # base of every value in pu, of which the operating points are fractions
+   Pnom = 110.0
    # Optional: the limits of the PGU, when [DEFAULT] describes the whole
    # installation, as in a performance verification (in MW and MVAr)
    p_max_injection = 100.0
    q_max = 50.0
    q_min = -50.0
-   # Optional: short-duration maximum current (in pu of Snom), which the
+   # Optional: short-duration maximum current (in pu of Pnom), which the
    # DTR Fiche I18 asks the manufacturer to define and bounds every envelope by
    Imax = 1.2
    # Optional: the curves of the unit come from EMT simulations, so its
@@ -200,12 +201,13 @@ underdamped traces are kept in the CSV output alongside the merged envelope:
    D_Underdamped = 10.0
    H_Underdamped = 2.5
    Xeff = 0.15
-   Snom = 110.0
+   Pnom = 110.0
    save_all_envelopes = False
 
-The command checks these constants before generating anything: every ``H``
-and ``Xeff`` must be a finite number above zero, and every ``D`` a finite
-number not below zero. Otherwise it stops and names each value that fails.
+The command checks these constants before generating anything: every ``H``,
+``Xeff`` and ``Pnom`` must be a finite number above zero, and every ``D`` a
+finite number not below zero. Otherwise it stops and names each value that
+fails.
 
 .. seealso::
    :ref:`GFM Envelope Generation <gfm_envelopes_cmd>` for a description of

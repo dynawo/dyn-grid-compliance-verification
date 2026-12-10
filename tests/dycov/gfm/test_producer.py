@@ -160,7 +160,7 @@ def test_maximum_current_bounds_the_envelopes_only_when_declared(declared, expec
     ],
 )
 def test_minimum_active_power_of_a_storage_unit_is_its_maximum_consumption(declared, expected):
-    parameters = _parameters(f"[DEFAULT]\n{declared}\n[GFM Parameters]\nSnom = 100\n")
+    parameters = _parameters(f"[DEFAULT]\n{declared}\n[GFM Parameters]\nPnom = 100\n")
 
     assert parameters.get_min_active_power() == pytest.approx(expected)
 

@@ -87,14 +87,17 @@ it finds a small, poorly damped oscillation on top of the transient of a test, w
 miss, and the kink of a current limit gives it no false one, though it can hide an oscillation
 riding on it. A run on a model leaves those tests out, as does a run on an
 earlier revision or for an installation of another type. The curves of a test hold the active and
-reactive currents and the voltage at the terminals of the converter (the PGU), and cover the whole
-envelope. As in the Fiche I16.2, the tests run at OC2 and OC3, and at the operating points the fiche
+reactive currents and the voltage at the terminals of the converter (the PGU), unfiltered, since
+the fiche sets no filter for them (which one it should take is pending RTE). They cover the whole
+envelope, or stop once they show the steady state of the unit, inside the final band of the
+envelope over their last second (`steady_state_duration` of `[GFM]`), and are then checked over
+the time they cover. As in the Fiche I16.2, the tests run at OC2 and OC3, and at the operating points the fiche
 asks for only under current limitation (OC1, OC4 and OC5, and OC6 and OC7 of the steps of the
 voltage) when `run_OC1` … `run_OC7` is set to true in the `[PCS_RTE-I18z1]` section; the envelope
 generation leaves them out the same way. A run on an earlier revision says it runs no Grid Forming
 test, and that the envelopes given with `-g` are not used. The values of `[GFM Parameters]` are
 checked for every test whose envelopes they give, as the envelope generation checks them, so a
-value no envelope can use, such as an `Snom` of 0 or a negative D, makes the tests of the unit
+value no envelope can use, such as a `Pnom` of 0 or a negative D, makes the tests of the unit
 invalid instead of stopping the run; with `-g` they are not used. The options of `[GFM]` a user changes mark only the Grid Forming tests as departing from the
 norm.
 
@@ -106,26 +109,30 @@ test and a `results.json` describing its envelopes, which the performance verifi
 with `-g`, and stops when the file gives nothing to generate them from. Since it builds a report, it
 checks for LaTeX before it starts, as the verification does. Run for every PCS of the unit, it
 ends with an error when the revision of the DTR gives it no Grid Forming test, as an earlier
-revision does a storage unit, and it rejects an `Snom` that is not above zero.
+revision does a storage unit, and it rejects a `Pnom` that is not above zero.
 
 The `[GFM Parameters]` section describes the PGU, apart from the installation that `[DEFAULT]`
-describes in a performance verification: its `Snom` and, when they differ, its
+describes in a performance verification: its `Pnom` and, when they differ, its
 `p_max_injection`, `p_max_consumption`, `q_max` and `q_min`. It may also declare `Imax`, the
 short-duration maximum current the fiche asks the manufacturer to define, which bounds every
 envelope, and `emt = true` when the curves of the unit come from EMT simulations. The Fiche I18
 fixes the effective reactance, 0.27 pu, and the inertia, H = 5 s, of its events and envelopes,
 whatever the producer declares, and the values RTE sets otherwise go in a description of the
-user (`Xeff`, and `H`, `H_Overdamped` and `H_Underdamped` for the inertia). The active power of
-its operating points is in pu of Pn, the maximum active power of the PGU, and so is the power the
-envelopes hold the unit to near its limits; an operating point beyond the limits of the unit is
-warned of.
+user (`Xeff`, and `H`, `H_Overdamped` and `H_Underdamped` for the inertia). The fiche takes Pn,
+the rated active power of the PGU, as the base of all of it, which `[GFM Parameters]` declares as
+`Pnom` in place of the former `Snom`: rename it, since `Snom` is read as `Pnom`, with a warning,
+until the next release only. The values in pu of every Grid Forming test are in pu of `Pnom`, and
+the active power of the operating points of the fiche and of the four tests of a power park module
+is a fraction of it (`0.95*Pnom`), where it was one of Pmax, as is the power the envelopes hold the
+unit to near its limits; a description of your own that writes `0.95*Pmax` keeps that meaning. An
+operating point beyond the limits of the unit is warned of. The phase jumps of the fiche vary the
+damping and the inertia by 15 %, as the example envelopes the fiche links do.
 
 The Grid Forming templates of the user move by kind of unit, as the tool's do: a PCS under
 `templates/PCS/gfm/` or `templates/reports/gfm/` goes under `gfm/PPM/` or `gfm/BESS/`, and the
 tool warns of one left where it was. `SCRmax` of `[GFM]` is now 20, the maximum short-circuit
 ratio of the fiche, and the 10 it was before is `SCRmed`: a description of the user that names
-`SCRmax` is warned of. The curves of the Grid Forming tests are filtered at 30 Hz, the `cutoff`
-of `[GFM]`.
+`SCRmax` is warned of.
 
 ### The revision of the DTR is set in the configuration
 

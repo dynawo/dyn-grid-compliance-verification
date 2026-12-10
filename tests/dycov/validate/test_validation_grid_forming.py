@@ -29,7 +29,7 @@ from dycov.validate.validation import Validation, _validate_pcs
 _I18 = "PCS_RTE-I18z1"
 # The PGU under test, which [GFM Parameters] describes apart from the whole installation
 _GFM_PARAMETERS = (
-    "[GFM Parameters]\nSnom = 1\np_max_injection = 1\nq_max = 0.3\nq_min = -0.3\n"
+    "[GFM Parameters]\nPnom = 1\np_max_injection = 1\nq_max = 0.3\nq_min = -0.3\n"
     "Xeff = 0.27\nD = 100\nH = 5\n"
 )
 
@@ -327,7 +327,7 @@ def test_a_revision_without_the_fiche_says_it_runs_no_grid_forming_test(
 @pytest.mark.parametrize(
     "value, named",
     [
-        ("Snom = 0", "Snom = 0 must be a finite number above zero"),
+        ("Pnom = 0", "Pnom = 0 must be a finite number above zero"),
         ("D = -50", "D = -50 must be a finite number not below zero"),
     ],
 )
@@ -353,7 +353,7 @@ def test_envelopes_given_are_read_whatever_the_values_of_the_unit(tmp_path, monk
     parameters = _Parameters(
         tmp_path,
         ELECTRIC_PERFORMANCE_BESS,
-        gfm_parameters=_GFM_PARAMETERS.replace("Snom = 1", "Snom = 0"),
+        gfm_parameters=_GFM_PARAMETERS.replace("Pnom = 1", "Pnom = 0"),
         envelopes=tmp_path / "Envelopes",
     )
     unit = next(args for pcs, _, args in _pcs_list(parameters) if pcs == _I18)

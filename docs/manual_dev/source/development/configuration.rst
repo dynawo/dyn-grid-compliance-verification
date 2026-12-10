@@ -548,8 +548,10 @@ GFM section
 The checks the performance verification of a storage applies to the curves of
 its Grid Forming tests (``PCS_RTE-I18z1``):
 
-* ``cutoff`` — low-pass filter cut-off frequency (Hz) of those curves, 30 Hz
-  as the DTR asks for Grid Forming units, apart from the ``[GridCode]`` one.
+* ``steady_state_duration`` — time (s) the unit must stay inside the final
+  band of the envelope at the end of curves that stop before the end of the
+  envelope, after the event, for them to show its steady state (1 s). The
+  curves are checked unfiltered: the Fiche I18 sets no filter.
 * ``envelope_tolerance`` — tolerance (pu) with which a curve is still inside
   its envelope; it also absorbs the narrowing of the envelopes in their first
   20 ms.

@@ -119,14 +119,14 @@ instead.
 
 | Parameter | Description |
 |-----------|-------------|
-| `Snom` | Nominal apparent power (MVA). Used only by this workflow — Dynawo simulations take Snom from the PAR file |
+| `Pnom` | Rated active power of the PGU (MW), the Pn of the DTR Fiche I18: the base of every value in pu, of which the operating points are fractions. `Snom`, its former name, is read as `Pnom` until the next release, with a warning |
 
 **Control parameters common to both modes:**
 
 | Parameter | Description |
 |-----------|-------------|
 | `Xeff` | Effective reactance (pu). The DTR Fiche I18 fixes 0.27 pu, which its events and envelopes use whatever the unit declares; this value serves the PCS of a power park module |
-| `Imax` | Optional short-duration maximum current (pu of `Snom`), which the Fiche I18 asks the manufacturer to define; when declared, it bounds every envelope |
+| `Imax` | Optional short-duration maximum current (pu of `Pnom`), which the Fiche I18 asks the manufacturer to define; when declared, it bounds every envelope |
 
 **Standard control parameters** (used when operating in Standard mode):
 
@@ -379,7 +379,7 @@ too: the curves of each test, among the curves of the producer
 are checked against the envelopes of the test and the damping criterion of the
 fiche. The `[DEFAULT]` section of the `Producer.ini` describes the
 installation, from which its type follows, and the `[GFM Parameters]` section
-the single converter the fiche tests, the PGU: its `Snom` and, when they
+the single converter the fiche tests, the PGU: its `Pnom` and, when they
 differ from those of the installation, its powers. The envelopes come from one
 of two places:
 

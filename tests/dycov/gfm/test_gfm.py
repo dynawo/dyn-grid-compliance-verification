@@ -11,6 +11,7 @@
 an envelope generation wrote them, and the producer curves are checked against them alike."""
 
 import configparser
+import copy
 import json
 from pathlib import Path
 
@@ -35,7 +36,7 @@ q_max = 30
 q_min = -30
 """
 _GFM_PARAMETERS = """[GFM Parameters]
-Snom = 100
+Pnom = 100
 Xeff = 0.27
 D = 150
 H = 5
@@ -195,7 +196,7 @@ def test_the_pgu_is_described_apart_from_the_installation(tmp_path, i18_descript
     installation = _UNIT.replace("p_max_injection = 100", "p_max_injection = 40")
     parameters = _set_section(
         _parameters(
-            tmp_path, installation + _GFM_PARAMETERS.replace("Snom = 100", "Snom = 5") + pgu
+            tmp_path, installation + _GFM_PARAMETERS.replace("Pnom = 100", "Pnom = 5") + pgu
         )
     )
 
@@ -209,7 +210,7 @@ def test_the_minimum_power_of_the_pgu_wins_over_the_consumption_of_the_installat
     tmp_path, i18_description
 ):
     installation = _UNIT.replace("p_max_consumption = 100", "p_max_consumption = 45")
-    pgu = _GFM_PARAMETERS.replace("Snom = 100", "Snom = 5") + "p_min_injection = -6\n"
+    pgu = _GFM_PARAMETERS.replace("Pnom = 100", "Pnom = 5") + "p_min_injection = -6\n"
     parameters = _set_section(_parameters(tmp_path, installation + pgu))
 
     assert parameters.get_min_active_power() == pytest.approx(-1.2)
@@ -218,7 +219,7 @@ def test_the_minimum_power_of_the_pgu_wins_over_the_consumption_of_the_installat
 def test_a_verification_warns_of_a_pgu_given_the_limits_of_the_installation(
     tmp_path, i18_description, caplog
 ):
-    pgu = _GFM_PARAMETERS.replace("Snom = 100", "Snom = 5")
+    pgu = _GFM_PARAMETERS.replace("Pnom = 100", "Pnom = 5")
     parameters = _set_section(
         _parameters(tmp_path, _UNIT + pgu, producer_curves=tmp_path / "Curves")
     )
@@ -230,7 +231,22 @@ def test_a_verification_warns_of_a_pgu_given_the_limits_of_the_installation(
     assert len(warnings) == 1
 
 
-def test_a_pgu_declaring_its_own_powers_above_its_snom_is_not_warned(
+def test_a_single_pgu_whose_maximum_is_above_its_pnom_is_not_warned(
+    tmp_path, i18_description, caplog
+):
+    unit = _UNIT.replace("p_max_injection = 100", "p_max_injection = 120").replace(
+        "p_max_consumption = 100", "p_max_consumption = 120"
+    )
+    parameters = _set_section(
+        _parameters(tmp_path, unit + _GFM_PARAMETERS, producer_curves=tmp_path / "Curves")
+    )
+
+    assert parameters.get_max_active_power() == pytest.approx(1.2)
+    assert parameters.get_min_active_power() == pytest.approx(-1.2)
+    assert not [record for record in caplog.records if "times the Pnom" in record.message]
+
+
+def test_a_pgu_declaring_its_own_powers_above_its_pnom_is_not_warned(
     tmp_path, i18_description, caplog
 ):
     pgu = _GFM_PARAMETERS + "p_max_injection = 120\np_max_consumption = 120\n"
@@ -239,19 +255,82 @@ def test_a_pgu_declaring_its_own_powers_above_its_snom_is_not_warned(
     )
 
     assert parameters.get_max_active_power() == pytest.approx(1.2)
-    assert not [record for record in caplog.records if "exceeds" in record.message]
+    assert not [record for record in caplog.records if "times the Pnom" in record.message]
 
 
 @pytest.mark.parametrize("benchmark, fraction", [("S_VolAngStep1", 0.95), ("S_Rocof1", 0.98)])
-def test_the_tunnel_of_the_envelopes_is_in_pu_of_pn_as_the_operating_points(
+def test_the_tunnel_of_the_envelopes_is_a_fraction_of_pn_as_the_operating_points(
     tmp_path, i18_description, benchmark, fraction
 ):
     unit = _UNIT.replace("p_max_injection = 100", "p_max_injection = 120")
     parameters = _parameters(tmp_path, unit + _GFM_PARAMETERS)
     parameters.set_section(_PCS, benchmark, "OC4")
 
-    assert parameters.get_pmax_mois_tunnel() == pytest.approx(fraction * 1.2)
-    assert parameters.get_pmin_mois_tunnel() == pytest.approx(-fraction * 1.2)
+    assert parameters.get_pmax_mois_tunnel() == pytest.approx(fraction)
+    assert parameters.get_pmin_mois_tunnel() == pytest.approx(-fraction)
+
+
+@pytest.mark.parametrize("oc, p0", [("OC2", 0.5), ("OC3", -0.5), ("OC4", 0.95), ("OC5", -0.95)])
+def test_the_operating_points_are_fractions_of_pnom_whatever_pmax(
+    tmp_path, i18_description, oc, p0
+):
+    unit = _UNIT.replace("p_max_injection = 100", "p_max_injection = 120").replace(
+        "p_max_consumption = 100", "p_max_consumption = 120"
+    )
+    parameters = _parameters(tmp_path, unit + _GFM_PARAMETERS)
+    parameters.set_section(_PCS, _BM, oc)
+
+    assert parameters.get_max_active_power() == pytest.approx(1.2)
+    assert parameters.get_initial_active_power() == pytest.approx(p0)
+
+
+def test_a_power_a_pcs_gives_as_a_fraction_of_pmax_keeps_that_meaning(tmp_path, monkeypatch):
+    unit = _UNIT.replace("p_max_injection = 100", "p_max_injection = 120")
+    parameters = _parameters(tmp_path, unit + _GFM_PARAMETERS)
+    monkeypatch.setattr(
+        GFMParameters,
+        "_GFMParameters__get_value",
+        lambda self, option: "0.95*Pmax" if option == "P0" else None,
+    )
+
+    assert parameters.get_initial_active_power() == pytest.approx(1.14)
+
+
+def test_a_unit_declaring_snom_has_it_read_as_pnom_and_is_warned_once(tmp_path, caplog):
+    parameters = _parameters(tmp_path, _UNIT + _GFM_PARAMETERS.replace("Pnom = 100", "Snom = 50"))
+
+    assert parameters.get_nominal_active_power() == pytest.approx(50)
+    assert parameters.get_max_active_power() == pytest.approx(2.0)
+
+    warnings = [record for record in caplog.records if "declares Snom" in record.message]
+    assert len(warnings) == 1
+
+
+def test_snom_is_reported_before_the_tests_are_shared_out_and_not_again(tmp_path, caplog):
+    parameters = _parameters(tmp_path, _UNIT + _GFM_PARAMETERS.replace("Pnom = 100", "Snom = 50"))
+    parameters.check_producer_values()
+    shared_out = [copy.deepcopy(parameters) for _ in range(4)]
+
+    for parameters_of_a_pcs in shared_out:
+        assert parameters_of_a_pcs.get_nominal_active_power() == pytest.approx(50)
+
+    warnings = [record for record in caplog.records if "declares Snom" in record.message]
+    assert len(warnings) == 1
+
+
+def test_a_leftover_snom_next_to_pnom_is_not_checked(tmp_path):
+    parameters = _parameters(tmp_path, _UNIT + _GFM_PARAMETERS + "Snom = 0\n")
+
+    parameters.check_producer_values()
+
+    assert parameters.get_nominal_active_power() == pytest.approx(100)
+
+
+def test_pnom_wins_over_snom_without_a_warning(tmp_path, caplog):
+    parameters = _parameters(tmp_path, _UNIT + _GFM_PARAMETERS + "Snom = 50\n")
+
+    assert parameters.get_nominal_active_power() == pytest.approx(100)
+    assert not [record for record in caplog.records if "declares Snom" in record.message]
 
 
 def test_an_operating_point_beyond_the_limits_of_the_unit_is_warned(
@@ -281,7 +360,7 @@ def test_an_operating_point_within_the_limits_of_the_unit_is_not_warned(
 
 def test_a_unit_whose_parameters_are_incomplete_has_an_invalid_test(tmp_path, i18_description):
     test_report = _generate(
-        _parameters(tmp_path, _UNIT + _GFM_PARAMETERS.replace("Snom = 100\n", "")),
+        _parameters(tmp_path, _UNIT + _GFM_PARAMETERS.replace("Pnom = 100\n", "")),
         tmp_path / "test",
     )
 

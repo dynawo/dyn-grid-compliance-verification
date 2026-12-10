@@ -47,7 +47,7 @@ FinalAllowedTunnelPn=0.02
 p_max_injection=1.2
 p_min_injection=-1.2
 [GFM Parameters]
-Snom=1.0
+Pnom=1.0
 """
 
 gfm_overdamped_params = """
@@ -67,7 +67,7 @@ FinalAllowedTunnelPn=0.02
 p_max_injection=1.2
 p_min_injection=-1.2
 [GFM Parameters]
-Snom=1.0
+Pnom=1.0
 """
 
 s_scrup1_oc1_params = """
@@ -88,7 +88,7 @@ FinalAllowedTunnelPn=0.02
 p_max_injection=1.2
 p_min_injection=-1.2
 [GFM Parameters]
-Snom=1.0
+Pnom=1.0
 """
 
 
@@ -265,7 +265,7 @@ _SINGLE_SET_PRODUCER = (
     _PRODUCER_LIMITS
     + """
 [GFM Parameters]
-Snom = 90.0
+Pnom = 90.0
 D = 152.0
 H = 2.0
 Xeff = 0.27
@@ -276,7 +276,7 @@ _HYBRID_PRODUCER = (
     _PRODUCER_LIMITS
     + """
 [GFM Parameters]
-Snom = 90.0
+Pnom = 90.0
 D_Overdamped = 152
 D_Underdamped = 95
 H_Overdamped = 2
@@ -352,7 +352,7 @@ FinalAllowedTunnelPn=0.02
 p_max_injection=1.2
 p_min_injection=-1.2
 [GFM Parameters]
-Snom=1.0
+Pnom=1.0
 """
 
 

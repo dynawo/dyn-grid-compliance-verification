@@ -20,10 +20,13 @@ from dycov.gfm.producer import GFMProducer
 from dycov.logging import dycov_logging
 
 _POWER_TOLERANCE = 1e-9
+# A single PGU reaches no power of twice its rated one, so the installation [DEFAULT] describes
+# then holds several
+_SEVERAL_UNITS = 2.0
 
 _GFM_SECTION = "GFM Parameters"
 _DEFAULT_SECTION = "DEFAULT"
-_POSITIVE_PRODUCER_VALUES = ("H", "H_Overdamped", "H_Underdamped", "Xeff", "Snom")
+_POSITIVE_PRODUCER_VALUES = ("H", "H_Overdamped", "H_Underdamped", "Xeff", "Pnom", "Snom")
 _NON_NEGATIVE_PRODUCER_VALUES = ("D", "D_Overdamped", "D_Underdamped")
 
 _T = TypeVar("_T")
@@ -145,19 +148,23 @@ class GFMParameters:
 
     def check_producer_values(self) -> None:
         """
-        Rejects the D, H, Xeff and Snom of the producer that the envelopes cannot be calculated
+        Rejects the D, H, Xeff and Pnom of the producer that the envelopes cannot be calculated
         with.
 
         Raises
         ------
         ValueError
-            If any of them is not a finite number, if an H, Xeff or Snom is not above zero, or
+            If any of them is not a finite number, if an H, Xeff or Pnom is not above zero, or
             if a D is below zero; the message names every such value and the producer file.
         """
         producer_config = self._producer.get_config()
+        if self.__reads_snom_as_pnom():
+            self.__report_snom_read_as_pnom()
         problems = []
         for option in _POSITIVE_PRODUCER_VALUES + _NON_NEGATIVE_PRODUCER_VALUES:
             if not producer_config.has_option(_GFM_SECTION, option):
+                continue
+            if option == "Snom" and not self.__reads_snom_as_pnom():
                 continue
             raw_value = producer_config.get(_GFM_SECTION, option)
             positive = option in _POSITIVE_PRODUCER_VALUES
@@ -287,16 +294,37 @@ class GFMParameters:
         """
         return self._get_optional_float("H")
 
-    def get_nominal_apparent_power(self) -> float:
+    def get_nominal_active_power(self) -> float:
         """
-        Retrieves the nominal apparent power (Snom).
+        Retrieves the rated active power of the PGU (Pnom), the Pn of the DTR Fiche I18, which
+        is the base of every per unit value of the Grid Forming tests, their operating points
+        included.
 
         Returns
         -------
         float
-            The nominal apparent power.
+            The rated active power, in MW.
         """
+        if not self.__reads_snom_as_pnom():
+            return self.__get_producer_float("Pnom")
+        self.__report_snom_read_as_pnom()
         return self.__get_producer_float("Snom")
+
+    def __reads_snom_as_pnom(self) -> bool:
+        producer_config = self._producer.get_config()
+        return producer_config.has_option(_GFM_SECTION, "Snom") and not producer_config.has_option(
+            _GFM_SECTION, "Pnom"
+        )
+
+    def __report_snom_read_as_pnom(self) -> None:
+        """Warns that the former Snom is read as Pnom. The run reports it once, before the tests
+        are shared out among processes, each of which takes a copy of what was reported."""
+        self.__report_once(
+            "Snom",
+            f"[{_GFM_SECTION}] of {self._producer.get_producer_ini()} declares Snom, which is "
+            "now Pnom, the rated active power of the PGU: it is read as Pnom, and the next "
+            "release will accept Pnom only",
+        )
 
     def get_initial_active_power(self) -> float:
         """
@@ -307,12 +335,18 @@ class GFMParameters:
         float
             The initial active power in pu.
         """
-        p0_definition = self.__get_value("P0")
-        p0 = value_registry.extract_defined_value(
-            p0_definition, "Pmax", self.get_max_active_power(), 1
-        )
+        p0 = self.__active_power(self.__get_value("P0"))
         self.__report_beyond_limits(p0)
         return p0
+
+    def __active_power(self, definition: str) -> float:
+        """An active power the PCS defines as a number, in pu of Pnom, or as a fraction of Pnom
+        or of Pmax, in pu of Pnom."""
+        if definition and "pnom" in definition.lower():
+            return value_registry.extract_defined_value(definition, "Pnom", 1.0, 1)
+        return value_registry.extract_defined_value(
+            definition, "Pmax", self.get_max_active_power(), 1
+        )
 
     def __report_beyond_limits(self, p0: float) -> None:
         """Warns of an operating point the unit cannot reach, whose envelopes its limits cut."""
@@ -395,20 +429,21 @@ class GFMParameters:
         return self.__unit_power("q_max")[1]
 
     def __unit_power(self, *options: str) -> tuple[str, float]:
-        """A power of the unit under test, in pu of its Snom, and the name it is declared under.
+        """A power of the unit under test, in pu of its Pnom, and the name it is declared under.
         In a performance verification [DEFAULT] describes the whole installation, and a power
-        above the rating of the converter is one of its limits that [GFM Parameters] does not
-        restate for the PGU."""
+        that no single PGU reaches is one of its limits that [GFM Parameters] does not restate
+        for the PGU."""
         option, value, of_installation = self.__unit_option(*options)
-        snom = self.get_nominal_apparent_power()
-        if self._producer_curves is not None and of_installation and abs(float(value)) > snom:
+        pnom = self.get_nominal_active_power()
+        several_units = abs(float(value)) >= _SEVERAL_UNITS * pnom
+        if self._producer_curves is not None and of_installation and several_units:
             self.__report_once(
                 option,
-                f"The {option} of {value} the producer declares exceeds the Snom of {snom} MVA of "
-                "the PGU: if [DEFAULT] describes the whole installation, the [GFM Parameters] "
-                "section is to declare the limits of the PGU",
+                f"The {option} of {value} the producer declares is at least {_SEVERAL_UNITS:g} "
+                f"times the Pnom of {pnom} MW of the PGU, as for an installation of several "
+                "units: the [GFM Parameters] section is then to declare the limits of the PGU",
             )
-        return option, float(value) / snom
+        return option, float(value) / pnom
 
     def __report_once(self, declaration: str, message: str) -> None:
         if declaration not in self._reported_declarations:
@@ -541,7 +576,7 @@ class GFMParameters:
     def get_pmax_mois_tunnel(self) -> float:
         """
         Retrieves the maximum power limit for the MOIS tunnel, which the PCS may give as a
-        fraction of Pmax, as it gives its operating points.
+        fraction of Pnom, as it gives its operating points.
 
         Returns
         -------
@@ -553,7 +588,7 @@ class GFMParameters:
     def get_pmin_mois_tunnel(self) -> float:
         """
         Retrieves the minimum power limit for the MOIS tunnel, which the PCS may give as a
-        fraction of Pmax, as it gives its operating points.
+        fraction of Pnom, as it gives its operating points.
 
         Returns
         -------
@@ -566,9 +601,7 @@ class GFMParameters:
         definition = self.__get_value(option)
         if not definition:
             return default_value
-        return value_registry.extract_defined_value(
-            definition, "Pmax", self.get_max_active_power(), 1
-        )
+        return self.__active_power(definition)
 
     def get_min_ratio(self) -> float:
         """
@@ -878,7 +911,7 @@ class GFMParameters:
         Returns
         -------
         Optional[float]
-            The maximum current in pu of Snom, or None when the producer declares none.
+            The maximum current in pu of Pnom, or None when the producer declares none.
         """
         return self._producer.get_config().getfloat("GFM Parameters", "Imax", fallback=None)
 

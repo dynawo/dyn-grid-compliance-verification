@@ -74,7 +74,7 @@ def save_results_to_csv(
     extra_envelopes : dict[str, np.ndarray], optional
         Additional envelopes to save. Defaults to None.
     producer_signal : np.ndarray, optional
-        Filtered producer curve on the same time values. Defaults to None.
+        Producer curve on the same time values. Defaults to None.
     """
     data = {
         "Time (s)": time_array,
@@ -242,7 +242,7 @@ def plot_results(
     extra_envelopes : dict[str, np.ndarray], optional
         Additional signals to plot. Defaults to None.
     producer_signal : np.ndarray, optional
-        Filtered producer curve on the same time values, checked against the envelopes.
+        Producer curve on the same time values, checked against the envelopes.
         Defaults to None.
 
     Raises
@@ -638,7 +638,7 @@ def save_results(path: Path, envelopes: Envelopes, curves_check: Any = None) -> 
     if curves_check is not None:
         results |= {
             "compliance": curves_check.compliance.to_str(),
-            "cutoff": config.get_float("GFM", "cutoff", 30.0),
+            "steady_state_duration": config.get_float("GFM", "steady_state_duration", 1.0),
             "envelope_tolerance": config.get_float("GFM", "envelope_tolerance", 0.005),
             "envelope": curves_check.envelope._asdict() if curves_check.envelope else None,
             "thr_damping_ratio": config.get_float("GFM", "thr_damping_ratio", 0.40),

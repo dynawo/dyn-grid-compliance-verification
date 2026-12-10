@@ -566,7 +566,7 @@ class GridForming:
         envelopes : Envelopes
             The envelopes of the test.
         producer_signal : np.ndarray, optional
-            The filtered producer curve on the same time values.
+            The producer curve on the same time values.
         """
         save_results_to_csv(
             path=csv_path / f"{title}.csv",
@@ -634,7 +634,7 @@ class GridForming:
         envelopes : Envelopes
             The envelopes of the test.
         producer_signal : np.ndarray, optional
-            The filtered producer curve on the same time values.
+            The producer curve on the same time values.
         """
         plot_results(
             path=png_path / f"{title}.png",

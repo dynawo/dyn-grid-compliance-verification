@@ -153,6 +153,13 @@ def test_i18_phase_jumps():
         assert math.degrees(jump) == pytest.approx(degrees, abs=0.01)
 
 
+def test_i18_phase_jumps_vary_d_and_h_as_the_example_envelopes_the_fiche_links():
+    aliases = _aliases()
+
+    assert aliases.getfloat("PhaseJumpTest", "RatioMin") == 0.85
+    assert aliases.getfloat("PhaseJumpTest", "RatioMax") == 1.15
+
+
 def test_i18_amplitude_steps():
     parser = _description("BESS", _I18)
 
@@ -187,7 +194,7 @@ def test_i18_rocofs():
         assert _scr(parser, section) == scr
 
 
-def test_i18_operating_points_are_given_in_pu_of_the_maximum_active_power():
+def test_i18_operating_points_are_fractions_of_the_rated_active_power():
     aliases = _aliases()
     points = {
         section: (aliases.get(section, "P0"), aliases.get(section, "Q0"))
@@ -197,10 +204,10 @@ def test_i18_operating_points_are_given_in_pu_of_the_maximum_active_power():
 
     assert points == {
         "PlantOC1": ("0", "0"),
-        "PlantOC2": ("0.5*Pmax", "0"),
-        "PlantOC3": ("-0.5*Pmax", "0"),
-        "PlantOC4": ("0.95*Pmax", "0"),
-        "PlantOC5": ("-0.95*Pmax", "0"),
+        "PlantOC2": ("0.5*Pnom", "0"),
+        "PlantOC3": ("-0.5*Pnom", "0"),
+        "PlantOC4": ("0.95*Pnom", "0"),
+        "PlantOC5": ("-0.95*Pnom", "0"),
         "PlantOC6": ("0", "-Qmax"),
         "PlantOC7": ("0", "Qmax"),
     }

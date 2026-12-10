@@ -39,7 +39,7 @@ q_max=0.35
 q_min=-0.35
 VoltageStepAtGrid = 0.15*(Xeff+Xgrid)
 [GFM Parameters]
-Snom=1.0
+Pnom=1.0
 Xeff = 0.27
 """
 
@@ -58,7 +58,7 @@ q_max=0.4
 q_min=-0.4
 VoltageStepAtGrid = 0.15*(Xeff+Xgrid)
 [GFM Parameters]
-Snom=1.0
+Pnom=1.0
 Xeff = 0.27
 """
 
