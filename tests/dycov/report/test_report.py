@@ -783,14 +783,24 @@ class _CircuitPcs:
 
 
 class _CircuitProducer:
-    def __init__(self, group_xfmrs: list):
+    def __init__(
+        self, group_xfmrs: list, dynawo_model: bool = True, controls_internal_node2: bool = True
+    ):
         self.group_xfmrs = group_xfmrs
+        self._dynawo_model = dynawo_model
+        self._controls_internal_node2 = controls_internal_node2
 
     def get_category(self):
         return "B"
 
     def is_field_measurements(self):
         return False
+
+    def is_dynawo_model(self):
+        return self._dynawo_model
+
+    def controls_internal_node2(self):
+        return self._controls_internal_node2
 
 
 _ZONE1_SCHEMATIC = "circuit_z1_setpoint.tikz"
@@ -807,9 +817,16 @@ def _latex_dir_with_the_zone1_schematic(tmp_path: Path) -> Path:
     return tmp_path
 
 
-def _prepare(latex_dir: Path, zone: int, group_xfmrs: list, producer: str = "Producer") -> None:
+def _prepare(
+    latex_dir: Path,
+    zone: int,
+    group_xfmrs: list,
+    producer: str = "Producer",
+    model: _CircuitProducer | None = None,
+) -> None:
     pcs_results = {"producer": producer, "pcs": _CircuitPcs(zone)}
-    report._pcs_replace(latex_dir, pcs_results, "report.tex", _CircuitProducer(group_xfmrs))
+    model = model or _CircuitProducer(group_xfmrs)
+    report._pcs_replace(latex_dir, pcs_results, "report.tex", model)
 
 
 def _schematic_of(latex_dir: Path, unit: str = "Producer") -> str:
@@ -868,6 +885,51 @@ def test_the_report_of_a_unit_names_the_files_of_the_unit(tmp_path):
     _prepare(latex_dir, zone=1, group_xfmrs=[], producer="Unit_B")
 
     assert "\\renewcommand{\\ProducerFiles}{UnitB}" in (latex_dir / "report.tex").read_text()
+
+
+@pytest.mark.parametrize(
+    "controls_internal_node2, note",
+    [(True, "~(InternalNode2)"), (False, "~(InternalNode1)")],
+)
+def test_the_captions_of_the_powers_of_a_zone1_model_name_the_node_it_controls(
+    tmp_path, controls_internal_node2, note
+):
+    latex_dir = _latex_dir_with_the_zone1_schematic(tmp_path)
+    (latex_dir / "report.tex").write_text("{{ producercommand }}")
+    model = _CircuitProducer([], controls_internal_node2=controls_internal_node2)
+
+    _prepare(latex_dir, zone=1, group_xfmrs=[], model=model)
+
+    assert (
+        f"\\renewcommand{{\\ControlledNodeNote}}{{{note}}}"
+        in (latex_dir / "report.tex").read_text()
+    )
+
+
+@pytest.mark.parametrize(
+    "zone, dynawo_model", [(1, False), (3, True)], ids=["curves without a model", "zone 3"]
+)
+def test_the_captions_name_no_node_the_tool_does_not_know_or_that_zone_3_has_not(
+    tmp_path, zone, dynawo_model
+):
+    latex_dir = _latex_dir_with_the_zone1_schematic(tmp_path)
+    (latex_dir / "report.tex").write_text("{{ producercommand }}")
+
+    _prepare(latex_dir, zone=zone, group_xfmrs=[], model=_CircuitProducer([], dynawo_model))
+
+    assert "\\renewcommand{\\ControlledNodeNote}{}" in (latex_dir / "report.tex").read_text()
+
+
+@pytest.mark.parametrize("installation", ["PPM", "BESS"])
+def test_every_caption_of_the_controlled_powers_of_zone1_names_the_node(installation):
+    templates = Path(report.__file__).resolve().parent.parent / "templates/reports"
+    common = (templates / f"model/{installation}/PCS_RTE-I16z1/commonz1.tex").read_text()
+
+    for figure in ("fig_P", "fig_Q"):
+        for macro in ("GridCurveDescriptionZone", "GridCurveZone"):
+            entry = common.split(f"\\{macro}{{{figure}}}", 1)[1].split("\\GridCurve", 1)[0]
+            assert "\\ControlledNodeNote." in entry, (macro, figure)
+    assert "\\newcommand{\\ControlledNodeNote}{}" in (templates / "report.tex").read_text()
 
 
 def _test_of(pcs: str, operating_condition: str = "OC", zone: int = 3) -> Summary:
