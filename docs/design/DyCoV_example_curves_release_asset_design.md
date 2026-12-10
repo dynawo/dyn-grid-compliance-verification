@@ -23,7 +23,7 @@ that consumes them.
 **Out of scope:** the layout of the examples, which does not move; the content of the curves,
 which is what `tools/scripts/regenerate_curves.sh` already decides; the 6.17 GB the history
 already holds, which only leaves the pack with a rewrite that RTE performs; and
-`docs/GFM_envelopes_curves/` (263 files, 42 MB), which has the same problem on a smaller scale and
+`docs/GFM_envelopes_curves/` (345 files, 85 MB), which has the same problem on a smaller scale and
 is a separate decision.
 
 ---
