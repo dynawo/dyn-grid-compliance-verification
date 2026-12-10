@@ -171,15 +171,15 @@ you replaced them, or a later change of the packaged ones will not reach your re
 
 ### Fixed
 
-- Reference and producer curves given as abc waveforms are converted to RMS as they are read,
-  where they were reported missing: the reference ones were converted after the check for the
-  required curves, and the producer ones never (#695).
 - The summary table of the PDF report lists every test, page after page: it was cut at the end of
   its first page, so a run of more than about 56 tests, as every one of the Fiche I16.2 is, lost
   the rows after it, those of Zone 3 and of the failed tests among them.
 - The report of a PCS of many tests no longer holds the curves of all of them in memory, which
   made the full report of the Zone 1 of a storage installation of type C or D exceed 6 GB: the
   curves of each test wait on disk until the report draws them.
+- Reference and producer curves given as abc waveforms are converted to RMS as they are read,
+  where they were reported missing: the reference ones were converted after the check for the
+  required curves, and the producer ones never (#695).
 - The IEC wind power plants of zone 3 are measured at Node2 itself, as the turbines of zone 1
   are since 1.3.0. With the low-voltage transformer inside the converter model
   (`WPP_ConverterLVControl = false`), their voltage and powers there were read on its grid side,
