@@ -189,6 +189,28 @@ lacks the figure of the frequency of the converter that the RoCoF tests of the F
 (#813), and the node the converter of a Dynawo model controls, InternalNode1 or InternalNode2,
 which the captions of its active and reactive power now name in parentheses (#902).
 
+### A Grid Forming unit gives Dmax, Dmin and H
+
+The `[GFM Parameters]` of a Grid Forming unit give its damping and inertia as RTE names them for
+every test: `Dmax` and `Dmin`, the highest and the lowest damping of the unit, and `H`, its inertia.
+The envelopes of both dampings are merged into the widest band, as the two regimes of the former
+hybrid mode were, and a unit with a single damping gives `Dmax = Dmin` (#762). The figures give
+both dampings and draw the response at each, and the dumps and the envelopes `save_all_envelopes`
+keeps are named after them (`Dmax`, `Dmin`).
+
+`Dmax`, `Dmin` and `H` go together: a file that gives one of them without the others, or no
+damping and inertia at all, stops the run before any envelope, where it ended without envelopes
+yet with success. A PCS may still fix any of them for its tests, the most specific section
+prevailing, and a `D` it fixes stands for `Dmax` and `Dmin` alike. Its tests stop when a value it
+fixes is not valid, where it was ignored or used as it came, and when it fixes a key of the form
+the file does not use, where it was ignored or changed which sets were merged.
+
+The former keys, `D` with `H`, or `D_Overdamped`, `H_Overdamped`, `D_Underdamped` and
+`H_Underdamped`, are still read for this release, with a warning, when the file gives neither
+`Dmax` nor `Dmin`, and their outputs keep their names; rename them, since a later release will not
+read them. The GFM examples give the new keys, and the `Fusion` one now merges the dampings 250
+and 80 at an inertia of 5 s.
+
 ### The logo at the root of your report templates is used
 
 The logo `TSO_logo.pdf`, the placeholder of a missing figure `fig_placeholder.pdf` and the
@@ -369,7 +391,7 @@ supplied without a model do not state it, and their captions stay without it (#9
 - The continuous integration runs on pushes to master as well, builds the wheel and runs the tests
   once, against the installed package, on current versions of its actions (#844).
 - The Epsilon of the GFM SCR jump figures is that of the producer's D and H, not that of one of
-  their variations, and a hybrid run leaves it out as it does D and H (#771).
+  their variations, and a run that merges two dampings leaves it out (#771).
 - A run whose process group is told to end, as a closed terminal does, ends within 15 s of the
   signal even when its pool waits for a worker it can no longer start, the signal having also ended
   the process that starts them. Such a run says on its error output that its shutdown did not end

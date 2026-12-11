@@ -81,7 +81,7 @@ This tutorial explains:
 - analytical Grid‑Forming envelope calculation,
 - supported disturbance scenarios,
 - interpretation of admissible envelopes,
-- standard and hybrid configurations.
+- a single damping, or a highest and a lowest one whose envelopes are merged.
 
 See: [Grid‑Forming (GFM) analysis](grid_forming_analysis.md)
 

@@ -273,6 +273,18 @@ Xeff = 0.27
 """
 )
 
+_DAMPING_RANGE_PRODUCER = (
+    _PRODUCER_LIMITS
+    + """
+[GFM Parameters]
+Snom = 90.0
+Dmax = 250
+Dmin = 80
+H = 5
+Xeff = 0.27
+"""
+)
+
 _HYBRID_PRODUCER = (
     _PRODUCER_LIMITS
     + """
@@ -301,7 +313,7 @@ def scr_jump_pcs():
     layer_defaults.update(leftover_defaults)
 
 
-def _figure_parameters(tmp_path, monkeypatch, producer: str) -> list[str]:
+def _figure(tmp_path, monkeypatch, producer: str) -> dict:
     producer_ini = tmp_path / "Producer.ini"
     producer_ini.write_text(producer)
     parameters = GFMParameters(
@@ -318,22 +330,45 @@ def _figure_parameters(tmp_path, monkeypatch, producer: str) -> list[str]:
     finally:
         parameters.cleanup_working_dir(preserve_on_debug=False)
     (figure,) = figures
-    return figure["params_list"]
+    return figure
 
 
 def test_figures_show_the_damping_ratio_of_the_producer(scr_jump_pcs, tmp_path, monkeypatch):
-    figure = _figure_parameters(tmp_path, monkeypatch, _SINGLE_SET_PRODUCER)
+    figure = _figure(tmp_path, monkeypatch, _SINGLE_SET_PRODUCER)
 
-    assert "D = 152.000" in figure
-    assert "H = 2.000 s" in figure
-    assert "Epsilon = 1.882" in figure
+    assert "D = 152.000" in figure["params_list"]
+    assert "H = 2.000 s" in figure["params_list"]
+    assert "Epsilon = 1.882" in figure["params_list"]
+    assert figure["response_name"] is None and not figure["extra_envelopes"]
 
 
-def test_hybrid_figures_show_no_value_of_a_single_set(scr_jump_pcs, tmp_path, monkeypatch):
-    figure = _figure_parameters(tmp_path, monkeypatch, _HYBRID_PRODUCER)
+def test_figures_of_the_former_sets_of_each_regime_show_both(scr_jump_pcs, tmp_path, monkeypatch):
+    figure = _figure(tmp_path, monkeypatch, _HYBRID_PRODUCER)
 
-    assert "Xeff = 0.270 pu" in figure
-    assert not [line for line in figure if line.startswith(("D =", "H =", "Epsilon ="))]
+    assert "Xeff = 0.270 pu" in figure["params_list"]
+    assert [line for line in figure["params_list"] if line.startswith(("D ", "H "))] == [
+        "D overdamped = 152.000",
+        "D underdamped = 95.000",
+        "H overdamped = 2.000 s",
+        "H underdamped = 5.000 s",
+    ]
+    assert not [line for line in figure["params_list"] if line.startswith("Epsilon")]
+    assert figure["response_name"] == "overdamped"
+    assert list(figure["extra_envelopes"]) == ["response_underdamped"]
+
+
+def test_figures_draw_the_response_of_the_highest_and_the_lowest_damping(
+    scr_jump_pcs, tmp_path, monkeypatch
+):
+    figure = _figure(tmp_path, monkeypatch, _DAMPING_RANGE_PRODUCER)
+
+    assert [line for line in figure["params_list"] if line.startswith(("D", "H"))] == [
+        "Dmax = 250.000",
+        "Dmin = 80.000",
+        "H = 5.000 s",
+    ]
+    assert figure["response_name"] == "Dmax"
+    assert list(figure["extra_envelopes"]) == ["response_Dmin"]
 
 
 _MIXED_REGIMES_PARAMS = """

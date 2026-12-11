@@ -47,26 +47,36 @@ critical damping may fall on both sides of it and the envelopes take them all
 into account.
 
 
-Standard mode vs. Hybrid mode
------------------------------
+Damping and inertia of the unit
+-------------------------------
 
-DyCoV automatically detects the operating mode from the parameters defined in
-the ``[GFM Parameters]`` section of the input file.
+The ``[GFM Parameters]`` section of the input file gives the damping and the
+inertia of the unit as RTE names them for every test: ``Dmax`` and ``Dmin``,
+the highest and the lowest damping of the unit, and ``H``, its inertia. DyCoV:
 
-**Standard mode** uses a single set of damping and inertia constants (``D``
-and ``H``) to compute one pair of upper and lower envelopes.
+1. Computes the envelopes of each of the two dampings, with that inertia.
+2. Merges them into the widest band: the maximum of the upper limits and the
+   minimum of the lower limits of both.
 
-**Hybrid mode** is activated when both overdamped and underdamped parameter
-sets are provided (``D_Overdamped``, ``H_Overdamped``, ``D_Underdamped``,
-``H_Underdamped``). In this case DyCoV:
+The merged envelopes cover the response of the unit at either damping. When
+both are equal, the unit has a single damping and the envelopes are its own.
 
-1. Computes independent envelopes for each damping regime.
-2. Constructs a **merged envelope** by taking the maximum of the upper limits
-   and the minimum of the lower limits across both cases.
+``Dmax``, ``Dmin`` and ``H`` go together: the command stops before generating
+anything when the file gives one of them without the others. A PCS may fix
+any of them for its tests, over the file, the most specific section that fixes
+one prevailing; a ``D`` it fixes stands for ``Dmax`` and ``Dmin`` alike, unless
+the same or a more specific section fixes them. Its tests stop when a value it
+fixes is not a finite number, not below zero for a damping and above zero for
+``H``; when it leaves ``Dmax`` below ``Dmin``; or when it fixes a key of the
+other form: a key of the set of each regime below over a file that gives
+``Dmax``, ``Dmin`` and ``H``, or ``D`` and ``H``, and the reverse.
 
-The merged envelope provides a robust validation range that covers both dynamic
-regimes simultaneously. For Hybrid mode, an INI dump file is also generated
-for full traceability (see :ref:`GFM outputs <gfm_outputs>` below).
+When the file gives neither ``Dmax`` nor ``Dmin``, the keys of earlier releases
+are still read, for this release only and with a warning: a single ``D`` with
+``H``, which is ``Dmax = Dmin = D``, or the set of each regime of the
+closed-form responses, ``D_Overdamped`` with ``H_Overdamped`` and
+``D_Underdamped`` with ``H_Underdamped``, whose envelopes are merged in the same
+way. Rename them to ``Dmax``, ``Dmin`` and ``H``.
 
 For the input file format, see :ref:`GFM Producer Input <gfm_producer_input>`.
 
@@ -124,7 +134,7 @@ Results are organized hierarchically under ``Results/``:
                ├── *.csv
                ├── *.png
                ├── *.html
-               └── *_ini_dump.txt   (Hybrid mode only)
+               └── *_ini_dump*.txt
 
 Where:
 
@@ -137,20 +147,24 @@ For each combination of PCS, scenario, and operating condition:
 
 * **CSV file** — the numerical time series of the admissible envelopes (upper
   and lower bounds for the relevant signal: :math:`P`, :math:`Q`, or
-  :math:`I_q`). When ``save_all_envelopes = true`` in the INI file, the CSV
-  also includes the individual overdamped and underdamped traces.
+  :math:`I_q`), and the response of the unit at ``Dmax`` (the ``PGU`` column).
+  When the unit has two dampings and ``save_all_envelopes = true`` in the INI
+  file, the CSV also includes the envelopes of each damping (``upper_Dmax``,
+  ``lower_Dmax``, ``upper_Dmin`` and ``lower_Dmin``); the response at ``Dmin``
+  is only in the figure.
 
 * **PNG figure** — a static visualization of the envelopes alongside the PCC
-  signal. In Hybrid mode, the individual over/underdamped traces can also be
-  shown.
+  signal, the response of the unit at ``Dmax``. With two dampings it also draws
+  the response at ``Dmin``, and the envelopes of each when they are saved, and
+  its parameters give both dampings.
 
 * **HTML file** — an interactive version of the same figure (powered by
   Plotly), allowing zooming, panning, and detailed data inspection.
 
-* **INI dump file** (Hybrid mode only) — the exact set of input parameters
-  used for the calculation, including internally derived values such as the
-  damping ratio :math:`\varepsilon`. Intended for full traceability when hybrid
-  configurations are used.
+* **INI dump file** — the exact set of input parameters used for the
+  calculation, including internally derived values such as the damping ratio
+  :math:`\varepsilon`, one per damping when the unit has two
+  (``*_ini_dump_Dmax.txt`` and ``*_ini_dump_Dmin.txt``).
 
 
 Interpretation
