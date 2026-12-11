@@ -104,6 +104,18 @@ Which tests a unit is given follows from what it is, declared with
   at the PGU terminals, the Node 1 of the Zone 1 of the DTR, and so the PCS is
   one of Zone 1.
 
+  The fiche links a set of example envelopes, which the repository keeps under
+  ``docs/GFM_envelopes_curves/Envelopes``. For the unit its README describes,
+  in EMT mode and with every optional operating point run, the PCS gives the
+  same responses in all its tests, and the same envelopes in the phase jumps
+  and the steps of the voltage, within the four significant digits of the
+  files; a test of the tool checks it. The envelopes of the SCR jumps and of
+  the RoCoF tests keep the settings of DyCoV, as agreed with RTE, which are not
+  those of the set: a ``MarginLow`` of 0.5 where the set takes 0.3, the limits
+  of the tunnel of the SCR jumps at ±0.95 Pn where it takes ±0.98, and the
+  variations of D and H of the RoCoF tests at 0.8 and 1.2 where it takes 0.85
+  and 1.15. Given those settings, the PCS gives the envelopes of the set too.
+
 * ``PPM`` — a power park module, which the fiche does not cover. It keeps the
   four PCS built on the envelope method agreed with RTE before the fiche
   existed (``templates/PCS/gfm/PPM``).
