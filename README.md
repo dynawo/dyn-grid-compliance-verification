@@ -27,9 +27,7 @@ the TSO reviewing it.
 DyCoV implements the DTR of 15/02/2024, which carries revision 3.3 of article 8.3.3, and the
 revisions that followed it, up to that of 23/07/2026, which carries revision 3.6. Each later
 revision enters the tool as a delta over the first, as `docs/design/DTR_revisions.md` says, and
-the configuration names the one a run validates against (`current` in its `[DTR]` section). The
-fiches those revisions add that the tool does not cover yet are listed in the
-[Roadmap](#roadmap).
+the configuration names the one a run validates against (`current` in its `[DTR]` section).
 
 ---
 
@@ -85,12 +83,7 @@ DyCoV automates two independent and mandatory studies required
 for grid connection validation:
 
 - **RMS model validation** — verifies that a dynamic model reproduces a reference
-  behaviour within defined tolerances: first against reference curves (PCS‑I16,
-  Zones 1 and 3, in its version I16.2 for a storage installation of type C or D
-  under the DTR of 23/07/2026, which has to be Grid Forming and whose Zone 1 also
-  runs the Grid Forming tests of fiche I18), then against the records of the
-  on-site commissioning tests at the PDR (PCS‑F16, Zone 3). Model validation
-  covers power park modules and storage.
+  behaviour within defined tolerances (PCS‑I16, Zones 1 and 3, and PCS‑F16, Zone 3)
 
 - **Electrical performance verification** — evaluates the installation response
   under grid disturbances and checks compliance with grid‑code requirements
@@ -114,9 +107,7 @@ The following terms are used throughout the documentation:
 - **PPM**: Power Park Module — wind, solar or aggregated generation installation
 - **RMS model validation** — model validation workflow (PCS I16 and F16)
 - **Electrical performance verification** — compliance assessment workflow (PCS I2–I8 and I10)
-- **GFM**: Grid‑Forming — control mode for inverter-based resources, which a storage
-  installation of type C or D has under the DTR of 23/07/2026; the calculation of its envelopes
-  alone is an optional workflow
+- **GFM**: Grid‑Forming — control mode for inverter-based resources (optional workflow)
 
 ### Acronyms
 
@@ -434,19 +425,14 @@ The following roadmap outlines the main development directions currently guiding
 
 * Ongoing bug fixes and robustness improvements
 * ~~Complete support for WECC and IEC models (PV, wind, BESS)~~ — *available since v1.1.0*
-* Support for multi-generator topologies — *waiting on Dynawo, for a single plant
-  controller over several units, and on how the workbook describes each unit*
-* ~~On-site measurement support for RMS model validation~~ — *available since v1.3.0,
-  through fiche F16 (Zone 3)*
+* Support for multi-generator topologies
+* ~~On-site measurement support for RMS model validation~~ — *available since v1.3.0 (fiche F16)*
 
 ### Axis 2 — Ease of use and long-term maintenance
 
 * ~~Windows and Docker installation improvements~~ — *available since v1.1.0*
-* ~~Migration of initialization layer to pypowsybl~~ — *discarded: the study was closed
-  on a Dynawo release-cycle blocker and its tools retired
-  ([details](docs/design/Dynawo_PyPowsybl_feasibility.md))*
-* ~~Dynamic generation of topology schematics in reports~~ — *discarded with it, since it
-  depended on pypowsybl*
+* ~~Migration of initialization layer to pypowsybl~~ — *postponed — Dynawo release-cycle blocker ([details](docs/design/Dynawo_PyPowsybl_feasibility.md))*
+* ~~Dynamic generation of topology schematics in reports~~ — *postponed — depends on pypowsybl*
 * ~~Expanded test coverage and typing enforcement~~ — *available since v1.1.0*
 * ~~Documentation and tutorials~~ — *available since v1.1.0, fully revised in v1.2.0*
 
@@ -455,13 +441,7 @@ The following roadmap outlines the main development directions currently guiding
 * ~~Support for multiple DTR versions~~ — *available since v1.3.0*
 * ~~Update of fiches according to DTR 2025 revisions (I5)~~ — *available since v1.3.0*
 * ~~Implementation of fiche F16~~ — *available since v1.3.0*
-* ~~Fiche I16.2 for storage installations of types C and D, and the revisions of the DTR of
-  01/08/2025 and 13/10/2025 as revisions a run can validate against~~ — *available since v1.4.0*
-* New GFM-related fiches (I18) with PPM/BESS differentiation — *in progress; the Zone 1 of
-  fiche I16.2 already simulates its tests, all but the unbalanced faults*
-* Fiches I17 and F17, the damping of oscillations that revision 3.5 adds — *planned*
-* The conformity procedure of type A units that revision 3.4 adds — *planned; it is an
-  attestation rather than a simulation, so its scope is still to be agreed*
+* New GFM-related fiches (I18) with PPM/BESS differentiation
 
 ---
 
