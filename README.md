@@ -83,7 +83,7 @@ DyCoV automates two independent and mandatory studies required
 for grid connection validation:
 
 - **RMS model validation** — verifies that a dynamic model reproduces a reference
-  behaviour within defined tolerances (PCS‑I16, Zones 1 and 3)
+  behaviour within defined tolerances (PCS‑I16, Zones 1 and 3, and PCS‑F16, Zone 3)
 
 - **Electrical performance verification** — evaluates the installation response
   under grid disturbances and checks compliance with grid‑code requirements
@@ -105,8 +105,8 @@ The following terms are used throughout the documentation:
 
 - **PCS**: Performance Checking Sheet — set of validation tests defined in the RTE grid code (DTR)
 - **PPM**: Power Park Module — wind, solar or aggregated generation installation
-- **RMS model validation** — model validation workflow (PCS I16)
-- **Electrical performance verification** — compliance assessment workflow (PCS I2–I10)
+- **RMS model validation** — model validation workflow (PCS I16 and F16)
+- **Electrical performance verification** — compliance assessment workflow (PCS I2–I8 and I10)
 - **GFM**: Grid‑Forming — control mode for inverter-based resources (optional workflow)
 
 ### Acronyms
@@ -426,7 +426,7 @@ The following roadmap outlines the main development directions currently guiding
 * Ongoing bug fixes and robustness improvements
 * ~~Complete support for WECC and IEC models (PV, wind, BESS)~~ — *available since v1.1.0*
 * Support for multi-generator topologies
-* On-site measurement support for RMS model validation
+* ~~On-site measurement support for RMS model validation~~ — *available since v1.3.0 (fiche F16)*
 
 ### Axis 2 — Ease of use and long-term maintenance
 
