@@ -36,7 +36,30 @@ def _baseline(tmp_path: Path) -> Path:
     baseline = tmp_path / "baseline"
     with tarfile.open(RESOURCES / "envelopes.tar.xz") as archive:
         archive.extractall(baseline, filter="data")
+    _rename_the_rocof_tests_of_igfm4(baseline / "PCS_RTE-IGFM4")
     return baseline
+
+
+def _rename_the_rocof_tests_of_igfm4(pcs: Path) -> None:
+    """The release ran the frequency profiles of PCS_RTE-IGFM4 at SCRmax as S_Rocof1-4 and at
+    SCRmin as S_Rocof5-8, the opposite order to the one of Fiche I18 that the PCS follows, so its
+    envelopes of each profile and SCR go under the name that test has now."""
+    for first in range(1, 5):
+        _swap_scenarios(pcs, f"S_Rocof{first}", f"S_Rocof{first + 4}")
+
+
+def _swap_scenarios(pcs: Path, one: str, other: str) -> None:
+    aside = pcs / f"{one}.aside"
+    (pcs / one).rename(aside)
+    (pcs / other).rename(pcs / one)
+    aside.rename(pcs / other)
+    _rename_csv_files(pcs / one, other, one)
+    _rename_csv_files(pcs / other, one, other)
+
+
+def _rename_csv_files(scenario: Path, old: str, new: str) -> None:
+    for csv in scenario.rglob("*.csv"):
+        csv.rename(csv.with_name(csv.name.replace(f".{old}.", f".{new}.")))
 
 
 def test_the_envelopes_are_those_of_the_release(tmp_path, run_dycov):

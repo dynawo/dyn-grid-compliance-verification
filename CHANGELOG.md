@@ -354,6 +354,9 @@ supplied without a model do not state it, and their captions stay without it (#9
   topology the simulation did not have. The log names any such value and its set (#837).
 - The appendix of the report draws the illustration of the step-response characteristics,
   where it showed the placeholder of a missing figure (#891).
+- The RoCoF tests of `PCS_RTE-IGFM4` run the four frequency profiles at SCRmin first,
+  `S_Rocof1`–`4`, and at SCRmax next, `S_Rocof5`–`8`, as Fiche I18 and the reference envelopes of
+  RTE do: they ran them the other way round (#906).
 
 ## 1.3.0 — 2026-10-29
 
