@@ -13,7 +13,7 @@ The revision of the DTR of 20260723 gives a storage installation of type C or D 
 the Fiche I16, the Fiche I16.2. Its Zone 1 runs the setpoint steps on a grid of short-circuit
 ratio 2 and simulates the tests of the Fiche I18 (Grid Forming); its Zone 3 has neither the fault
 of the Fiche I5 nor the ramp of the grid frequency; both filter the curves at 30 Hz, on a common
-sampling interval of 1 ms.
+sampling interval of 1 ms (#809).
 
 DyCoV applies it to the installations the DTR puts in category C or D, which the tool computes
 from the connection voltage and the maximum power at injection of the INI file of `Zone3/`, so
@@ -61,7 +61,7 @@ The revision of the DTR of 20260723 asks the Fiche I5 of a storage installation 
 where the earlier revisions asked it of types B, C and D. Under that revision, the performance
 verification of a storage installation of type C or D leaves PCS I5 out and says why in the log.
 The tool computes the category as the DTR does, from the connection voltage and the maximum power
-at injection of the producer's INI file, so nothing has to be declared for it.
+at injection of the producer's INI file, so nothing has to be declared for it (#743).
 
 ### The report shows the values each test ran with
 
@@ -71,14 +71,42 @@ the impedances of the grid, the impedance of the fault, including the one the hi
 bolted fault search settled on, and the event and its step or the voltages of its dip or swell.
 Powers are given in MW and Mvar as well as in pu, and voltages in kV, on the nominal voltage of the
 bus of the test (#885). The same values are recorded in the `[Conditions]` section of the
-`simulation_inputs.ini` of each test.
+`simulation_inputs.ini` of each test (#698).
 
 ### The revision of the DTR is set in the configuration
 
 The configuration the tool ships no longer names a revision of the DTR, and `--dtr` is gone from
-the command line. Set `current` in the `[DTR]` section of `config.ini`, or of the file given with
-`--user-config`, to the revision in force when the PTF of the installation was signed. A run that
-finds none, or one the tool does not implement, stops and lists the revisions it implements.
+the command line and from `tools/scripts/test_tool.sh`. Set `current` in the `[DTR]` section of
+`config.ini`, or of the file given with `--user-config`, to the revision in force when the PTF of
+the installation was signed. A run that finds none, or one the tool does not implement, stops and
+lists the revisions it implements (#753). The configuration in your home directory is brought to
+the new version the first time the release runs, so that it gains the `[DTR]` section, and keeps
+every value you set, also those of options its template leaves commented out or does not carry,
+which such an update dropped until now (#662, #665).
+
+### Two more revisions of the DTR, and the reactance b of the later ones
+
+Besides `20240215` and `20260723`, the tool implements `20250801`, which carries revision 3.4 of
+article 8.3.3, and `20251013`, which carries revision 3.5 (#641, #642). Under `20250801`, at 110 kV
+and above, a unit that does not store energy is of type D from 30 MW, and everything else follows
+the base. `20251013` is `20260723` without the Fiches I16.2 and I18 of the storage installations of
+types C and D and without the withdrawal of their Fiche I5.
+
+Under `20251013` and `20260723`, a unit connected at HTB1 takes the reactance b those revisions
+give it: 0.3 for a power park module below 250 MW and for a storage unit of any power, where both
+took 0.2 below 50 MW, as they still do under the earlier revisions. That reactance sets the line
+reactances of the fiches I2, I5, I10 and I16 zone 3 and the reactance of the impedant fault, so the
+verdicts of a unit of less than 50 MW at HTB1 under `20260723` may differ from those of 1.3.0. The
+short-circuit impedance Zcc of these revisions is taken at Un, which changes only the value the
+report and the `[Conditions]` of its tests show (#642).
+
+### A storage installation declares its maximum power at consumption
+
+A performance verification of a storage installation, on its model or on its curves, reads the
+maximum power at consumption from `p_max_consumption`, in the `[DEFAULT]` section of its
+`Producer.ini`, and now stops, as a model validation already did, when the file does not give it:
+on a model, its tests in consumption ran at zero power and still got a verdict. Add it to the INI
+of a storage installation that lacks it (#680).
 
 ### Workbooks name the version of their template
 
@@ -178,6 +206,88 @@ supplied without a model do not state it, and their captions stay without it (#9
 
 ### Fixed
 
+- The impedant three-phase fault of the fiches I5 and I16 zone 3 has the reactance the DTR gives
+  it, from the Pmax of the test, the SNom of the unit and its reactance b, where it was bolted,
+  the same test as the bolted fault (#708).
+- The instant the voltage recovers above 0.85 pu after a fault, which the checks of the fiches
+  I4, I5 and I6 time the recovery of the power from, is found on curves of any sampling: on
+  curves sampled on a regular grid, as field records are, it came out at the event, and those
+  times were measured from the start of the fault (#682).
+- The reaction, rise and settling times and the overshoot of a model validation pass when their
+  error relative to the reference, the one the report shows, is within the threshold: a slower
+  or larger value passed up to 11.1 % with a threshold of 10 % (#693).
+- The tracking errors and step-response indicators of a model validation are relative to the step
+  itself when it is a step of voltage or frequency, those of the voltage setpoint and of the grid
+  voltage among them, where the step was scaled by the power base of the unit, as only the steps of
+  power must be: their criteria were up to 400 times more lenient for units of a few MVA or less,
+  and stricter above 100 MVA (#677).
+- A simulation that Dynawo ends as a success after the voltages, powers or currents of the PDR or
+  of the units diverged, beyond `divergence_voltage_limit` and `divergence_power_limit` of
+  `[Dynawo]`, or reached a value that is not finite, is retried, and fails if it diverges still;
+  the fault searches take it as a failed step, where a diverged run steered them the wrong way
+  (#675).
+- A simulation that Dynawo rejects for an error in its inputs, such as a parameter missing from
+  a PAR file, fails at once with Dynawo's message, where it was retried four times as a numerical
+  failure (#700).
+- With `solver_lib = dynawo_SolverSIM`, the retries of a failed simulation reduce the
+  `minimalAcceptableStep` of SIM, the solver in use, where they reduced that of IDA, which then ran
+  with it after the switch while the report gave its configured value (#702).
+- A failed simulation is reported as a time out only when it runs past the simulation time
+  limit, where it was as soon as an earlier test of its benchmark had taken less (#692).
+- The failure message of a simulation gives the path of the Dynawo log where the results keep
+  it, where it left out the producer directory (#707).
+- A performance check whose curve is missing is reported as not computable and its test as not
+  compliant, where the rotor angle stability, AVR_5, freq_1, static_diff and imax_reac passed
+  without it (#676).
+- A fault test whose curves do not declare the maximum current of the generator leaves its check
+  of the reactive current without a verdict and names the missing value, where the test ended as
+  invalid with a stack trace (#669).
+- The voltage and power figures of the performance verification draw the bands their checks measure
+  against, ±5 or 10 % of the change of the voltage or of the final power, where they drew ±X % of 1
+  pu around the final value, or of the final value when it was above 1 pu (#694).
+- The Islanding test of power park modules and storage draws the frequency of the synchronous
+  condenser of its TSO model, the one `freq_1` checks, in a figure of its own with the band of
+  `freq_1`, where it drew that band over the frequency the first unit measures (#625).
+- The DYD, PAR and INI of a producer are matched by their own names, so a folder named like
+  `WindPark` or `Parc_eolien`, or a Zone 1 unit whose name ends another one's, no longer makes the
+  tool read the wrong file or stop (#689).
+- In model validation, the index DyCoV generates in an empty directory of reference curves is
+  written at its root, one for Zone 3 and one per Zone 1 model, and the user is asked to complete
+  it, where the run stopped with an error (#683).
+- A subdirectory of the curves directory that no INI describes, such as the `Results` that
+  `generate_gfm_envelopes` writes beside its INI, is skipped with a warning, where it ended the
+  whole performance run and lost the results of the other producers (#687).
+- A PCS given with `-p` that does not apply to the model, or does not exist, is reported and left
+  out, where the run then stopped with "'bool' object is not iterable" (#738).
+- The prompt to overwrite a results directory deletes it only on `y` or `yes`, keeps it on `n`,
+  `no` or Enter, and asks again on anything else, where any other answer deleted it (#690).
+- A `--user-config` file that does not exist or cannot be read stops the command with an error
+  naming it, where the run went on with the default configuration while the log said it was loaded
+  (#691).
+- An invalid value of the `--user-config` file is reported at its own line there, where the error
+  named the line of the default in the packaged description of the PCS (#739).
+- The workers of a parallel run keep the configuration of the run, the revision of the DTR and the
+  file given with `--user-config` included, when they start with `forkserver`, the default of Linux
+  from Python 3.14, or with `spawn`: they ran the default configuration while the log and the
+  report named the requested one (#678).
+- A terminated worker of a parallel run no longer prints a `SystemExit` traceback on the console
+  (#706).
+- `--curves-only` runs need no pdflatex, since they build no report, and a missing pdflatex is
+  reported as such, where it was blamed on the Dynawo launcher (#703).
+- The reports of the three-phase faults of the fiches I5 and I16 zone 3 describe the fault as the
+  TSO model applies it, `Line4` being a `LineFault` faulted at 1 % of its length from the PDR
+  (#737).
+- In the step-response tables of the reports, every time not calculated because its reference is
+  zero points to the note that explains it, where the rows after the first pointed to a note 1
+  that does not exist (#747).
+- The TSO models whose infinite bus follows a table of the grid voltage, those of the fiches I6
+  and I7, of the voltage step of I16 zone 1 and of the dip and swell of I16 zone 3, no longer set
+  a nominal voltage that bus does not have, which Dynawo ignored: the results do not change
+  (#705).
+- `tools/scripts/fetch_example_curves.sh` updates a clone that already holds a set of curves, where
+  it ended in an error and kept the record of the previous set (#674).
+- `tools/scripts/test_tool.sh` runs its Grid Forming phase and fails when a command of DyCoV fails,
+  where it called a command that no longer exists and passed (#699).
 - The summary table of the PDF report lists every test, page after page: it was cut at the end of
   its first page, so a run of more than about 56 tests, as every one of the Fiche I16.2 is, lost
   the rows after it, those of Zone 3 and of the failed tests among them.
