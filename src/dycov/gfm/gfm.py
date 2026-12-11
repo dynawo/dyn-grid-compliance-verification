@@ -6,6 +6,7 @@
 #     omsg@aia.es
 #     demiguelm@aia.es
 
+import configparser
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, NamedTuple, Optional
@@ -15,9 +16,19 @@ import numpy as np
 from dycov.gfm import constants
 from dycov.gfm.calculators import calculator_factory
 from dycov.gfm.calculators.gfm_calculator import GFMCalculator
-from dycov.gfm.outputs import plot_results, save_ini_dump, save_results_to_csv
+from dycov.gfm.outputs import (
+    Envelopes,
+    plot_results,
+    read_envelopes,
+    save_ini_dump,
+    save_results,
+    save_results_to_csv,
+)
 from dycov.gfm.parameters import DampingSet, GFMParameters
+from dycov.gfm.report import GFMTestReport
+from dycov.gfm.verification import curves_compliance
 from dycov.logging import dycov_logging
+from dycov.model.compliance import Compliance
 
 LOGGER = dycov_logging.get_logger(__name__)
 
@@ -70,9 +81,10 @@ _PLOT_PARAMETERS = (
 
 
 @dataclass
-class _Envelopes:
+class _Calculation:
     """
-    What a calculation gives: the expected signal and the envelopes around it.
+    What a calculation of a set of D and H gives: the expected signal and the envelopes around
+    it.
     """
 
     magnitude_name: str
@@ -80,6 +92,16 @@ class _Envelopes:
     upper_envelope: np.ndarray
     lower_envelope: np.ndarray
     extra_envelopes: Optional[dict[str, np.ndarray]] = None
+
+    def clipped(self, max_current: float) -> "_Calculation":
+        """The calculation with every signal bounded by a maximum current."""
+        return _Calculation(
+            self.magnitude_name,
+            np.clip(self.pcc_signal, -max_current, max_current),
+            np.clip(self.upper_envelope, -max_current, max_current),
+            np.clip(self.lower_envelope, -max_current, max_current),
+            _clipped(self.extra_envelopes, max_current),
+        )
 
 
 class GridForming:
@@ -92,13 +114,11 @@ class GridForming:
         pcs_name: str,
         bm_name: str,
         oc_name: str,
-    ) -> None:
+        producer_name: str,
+    ) -> GFMTestReport:
         """
-        Calculates the envelopes of an operating condition and writes them, with the
-        simulation dump and the figures, under working_path.
-
-        The producer gives the sets of D and H of the unit (GFMParameters.get_damping_sets), and
-        the envelopes cover them all.
+        Obtains the envelopes of an operating condition and writes them, with the figures and,
+        when the producer curves are given, their check, under working_path.
 
         Parameters
         ----------
@@ -112,13 +132,138 @@ class GridForming:
             The name of the benchmark.
         oc_name : str
             The name of the operating condition.
+        producer_name : str
+            The name of the producer, that of the directory holding its curves.
+
+        Returns
+        -------
+        GFMTestReport
+            What the report shows of the test: its parameters and, when the producer curves are
+            given, their compliance and checks.
+        """
+        parameters.set_section(pcs_name, bm_name, oc_name)
+        title = f"{pcs_name}.{bm_name}.{oc_name}"
+
+        try:
+            envelopes = self._obtain_envelopes(working_path, parameters, pcs_name, title)
+            compliance = Compliance.WithoutEnvelopes
+        except (ValueError, configparser.Error) as e:
+            LOGGER.error(f"The envelopes of {title} cannot be obtained: {e}")
+            envelopes = None
+            compliance = Compliance.InvalidTest
+        if envelopes is None:
+            return GFMTestReport(
+                producer_name=producer_name,
+                pcs=pcs_name,
+                benchmark=bm_name,
+                operating_condition=oc_name,
+                magnitude="",
+                parameters=[],
+                compliance=compliance,
+                envelope=None,
+                modes=[],
+            )
+
+        curves_check = self._check_producer_curves(
+            working_path, parameters, producer_name, title, envelopes
+        )
+        producer_signal = curves_check.signal if curves_check else None
+
+        self._export_csv(working_path, title, envelopes, producer_signal)
+        save_results(working_path / "results.json", envelopes, curves_check)
+        self._plot(working_path, title, envelopes, producer_signal)
+
+        return GFMTestReport(
+            producer_name=producer_name,
+            pcs=pcs_name,
+            benchmark=bm_name,
+            operating_condition=oc_name,
+            magnitude=envelopes.magnitude,
+            parameters=envelopes.parameters,
+            compliance=curves_check.compliance if curves_check else None,
+            envelope=curves_check.envelope if curves_check else None,
+            modes=curves_check.modes if curves_check else [],
+        )
+
+    def _obtain_envelopes(
+        self, working_path: Path, parameters: GFMParameters, pcs_name: str, title: str
+    ) -> Optional[Envelopes]:
+        """
+        Obtains the envelopes of the test: read from the directory of envelopes given, or else
+        calculated from the parameters of the unit.
+
+        Parameters
+        ----------
+        working_path : Path
+            The directory path for intermediate and final outputs.
+        parameters : GFMParameters
+            The parsed parameter configuration object.
+        pcs_name : str
+            The name of the PCS.
+        title : str
+            The name of the test.
+
+        Returns
+        -------
+        Optional[Envelopes]
+            The envelopes of the test, None when the directory given lacks them or when the unit
+            declares no parameters to calculate them.
+
+        Raises
+        ------
+        ValueError
+            If the envelopes are calculated and the unit declares a value no envelope can be
+            obtained with, which the performance verification reads without the check the
+            envelope generation makes.
+        """
+        envelopes_path = parameters.get_envelopes_path()
+        if envelopes_path is None:
+            if not parameters.declares_unit_parameters():
+                return None
+            parameters.check_producer_values()
+            return self._calculate_test_envelopes(working_path, parameters, pcs_name, title)
+
+        test_path = envelopes_path.joinpath(*title.split("."))
+        try:
+            envelopes = read_envelopes(test_path, title)
+        except (OSError, ValueError, KeyError) as e:
+            LOGGER.error(f"The envelopes in '{test_path}' cannot be read. {e}")
+            return None
+        if envelopes is None:
+            LOGGER.warning(f"No envelopes for the test in '{test_path}'")
+        return envelopes
+
+    def _calculate_test_envelopes(
+        self, working_path: Path, parameters: GFMParameters, pcs_name: str, title: str
+    ) -> Envelopes:
+        """
+        Calculates the envelopes of the test from the parameters of the unit, writing the
+        simulation dump of each set of D and H.
+
+        The producer gives the sets of D and H of the unit (GFMParameters.get_damping_sets), and
+        the envelopes cover them all.
+
+        Parameters
+        ----------
+        working_path : Path
+            The directory path for intermediate and final outputs.
+        parameters : GFMParameters
+            The parsed parameter configuration object.
+        pcs_name : str
+            The name of the PCS.
+        title : str
+            The name of the test.
+
+        Returns
+        -------
+        Envelopes
+            The envelopes of the test.
 
         Raises
         ------
         ValueError
             If the dampings and the inertia the producer and the PCS give make no set.
         """
-        parameters.set_section(pcs_name, bm_name, oc_name)
         x_eff = parameters.get_effective_reactance()
 
         calculator_name = parameters.get_calculator_name()
@@ -128,13 +273,12 @@ class GridForming:
         params_list = calculator.get_plot_parameter_names() if calculator else None
 
         damping_sets = parameters.get_damping_sets()
-        title = f"{pcs_name}.{bm_name}.{oc_name}"
         if len(damping_sets) > 1:
             LOGGER.info(
                 f"Merging the envelopes of {', '.join(s.name for s in damping_sets)} "
                 f"for {pcs_name}."
             )
-        envelopes, plot_signals = self._calculate_merged_envelopes(
+        calculation, other_responses = self._calculate_merged_envelopes(
             working_path,
             title,
             parameters,
@@ -144,31 +288,27 @@ class GridForming:
             damping_sets,
             x_eff,
         )
+        max_current = parameters.get_max_current()
+        if max_current is not None:
+            # The DTR Fiche I18 bounds every envelope by the short-duration maximum current
+            calculation = calculation.clipped(max_current)
+            other_responses = _clipped(other_responses, max_current)
 
-        save_results_to_csv(
-            path=working_path / f"{title}.csv",
-            magnitude=envelopes.magnitude_name,
-            time_array=time_array,
-            pcc_signal=envelopes.pcc_signal,
-            lower_envelope=envelopes.lower_envelope,
-            upper_envelope=envelopes.upper_envelope,
-            extra_envelopes=envelopes.extra_envelopes,
-        )
-
-        self._plot(
-            working_path,
-            title,
-            _Envelopes(
-                envelopes.magnitude_name,
-                envelopes.pcc_signal,
-                envelopes.upper_envelope,
-                envelopes.lower_envelope,
-                plot_signals,
+        return Envelopes(
+            magnitude=calculation.magnitude_name,
+            emt=parameters.is_emt(),
+            time=time_array,
+            event_time=event_time,
+            event_duration=calculator.get_event_duration(),
+            response=calculation.pcc_signal,
+            lower=calculation.lower_envelope,
+            upper=calculation.upper_envelope,
+            extra=calculation.extra_envelopes,
+            parameters=self._get_params_plot_info(
+                parameters, params_list, calculator, damping_sets
             ),
-            time_array,
-            event_time,
-            self._get_params_plot_info(parameters, params_list, calculator, damping_sets),
-            damping_sets[0].name,
+            other_responses=other_responses,
+            response_name=damping_sets[0].name,
         )
 
     def _calculate_merged_envelopes(
@@ -181,7 +321,7 @@ class GridForming:
         event_time: float,
         damping_sets: list[DampingSet],
         x_eff: float,
-    ) -> tuple[_Envelopes, Optional[dict[str, np.ndarray]]]:
+    ) -> tuple[_Calculation, Optional[dict[str, np.ndarray]]]:
         """
         Calculates the envelopes of every set of D and H and merges them.
 
@@ -208,10 +348,10 @@ class GridForming:
 
         Returns
         -------
-        tuple[_Envelopes, Optional[dict[str, np.ndarray]]]
+        tuple[_Calculation, Optional[dict[str, np.ndarray]]]
             The signal of the first set and the envelopes that cover every set, with the
-            envelopes of each set when the producer asks for them; and what the figures draw
-            besides them, the response of every other set and those envelopes.
+            envelopes of each set when the producer asks for them; and the response of every
+            other set, by the name of the set, which the figures draw besides them.
         """
         calculated = []
         for damping_set in damping_sets:
@@ -233,27 +373,26 @@ class GridForming:
         extra_envelopes = None
         if len(damping_sets) > 1 and parameters.should_save_all_envelopes():
             extra_envelopes = {}
-            for damping_set, envelopes in zip(damping_sets, calculated):
-                extra_envelopes[f"upper_{damping_set.name}"] = envelopes.upper_envelope
-                extra_envelopes[f"lower_{damping_set.name}"] = envelopes.lower_envelope
-        plot_signals = {
-            f"response_{damping_set.name}": envelopes.pcc_signal
-            for damping_set, envelopes in zip(damping_sets[1:], calculated[1:])
+            for damping_set, calculation in zip(damping_sets, calculated):
+                extra_envelopes[f"upper_{damping_set.name}"] = calculation.upper_envelope
+                extra_envelopes[f"lower_{damping_set.name}"] = calculation.lower_envelope
+        other_responses = {
+            damping_set.name: calculation.pcc_signal
+            for damping_set, calculation in zip(damping_sets[1:], calculated[1:])
         }
-        plot_signals.update(extra_envelopes or {})
         return (
-            _Envelopes(
+            _Calculation(
                 first.magnitude_name,
                 first.pcc_signal,
                 upper_envelope,
                 lower_envelope,
                 extra_envelopes,
             ),
-            plot_signals or None,
+            other_responses or None,
         )
 
     @staticmethod
-    def _merge_envelopes(calculated: list[_Envelopes]) -> tuple[np.ndarray, np.ndarray]:
+    def _merge_envelopes(calculated: list[_Calculation]) -> tuple[np.ndarray, np.ndarray]:
         """
         Merges the envelopes of the sets of D and H into the widest band.
 
@@ -261,7 +400,7 @@ class GridForming:
 
         Parameters
         ----------
-        calculated : list[_Envelopes]
+        calculated : list[_Calculation]
             The envelopes of every set.
 
         Returns
@@ -273,8 +412,8 @@ class GridForming:
             return calculated[0].upper_envelope, calculated[0].lower_envelope
         bounds = [
             bound
-            for envelopes in calculated
-            for bound in (envelopes.upper_envelope, envelopes.lower_envelope)
+            for calculation in calculated
+            for bound in (calculation.upper_envelope, calculation.lower_envelope)
         ]
         return np.maximum.reduce(bounds), np.minimum.reduce(bounds)
 
@@ -287,6 +426,56 @@ class GridForming:
             producer_config=producer.get_config() if producer else None,
             calculator=calculator,
         )
+
+    def _check_producer_curves(
+        self,
+        working_path: Path,
+        parameters: GFMParameters,
+        producer_name: str,
+        title: str,
+        envelopes: Envelopes,
+    ) -> Optional[curves_compliance.CurvesCheck]:
+        """
+        Checks the producer curves of the test against its envelopes, when they are given.
+
+        Parameters
+        ----------
+        working_path : Path
+            The directory path for intermediate and final outputs.
+        parameters : GFMParameters
+            The parsed parameter configuration object.
+        producer_name : str
+            The name of the producer, that of the directory holding its curves.
+        title : str
+            The name of the test.
+        envelopes : Envelopes
+            The envelopes of the test.
+
+        Returns
+        -------
+        Optional[curves_compliance.CurvesCheck]
+            The result of the check, None when no producer curves are given.
+        """
+        curves_path = parameters.get_producer_curves_path()
+        if curves_path is None:
+            return None
+
+        try:
+            return curves_compliance.check(
+                curves_path / producer_name,
+                working_path,
+                title,
+                envelopes.magnitude,
+                envelopes.time,
+                envelopes.event_time,
+                envelopes.event_duration,
+                envelopes.lower,
+                envelopes.upper,
+            )
+        except (OSError, ValueError, TypeError, KeyError, configparser.Error) as e:
+            # The envelopes are still delivered: only the producer curves cannot be judged
+            LOGGER.error(f"The producer curves of {title} cannot be checked. {e}")
+            return curves_compliance.CurvesCheck(Compliance.InvalidTest, None, None, [])
 
     def _get_time(self, calculator_name: str) -> tuple[np.ndarray, float]:
         """
@@ -320,7 +509,7 @@ class GridForming:
         damping_constant: float,
         inertia_constant: float,
         x_eff: float,
-    ) -> _Envelopes:
+    ) -> _Calculation:
         """
         Computes the response envelopes delegating to the specific calculator.
 
@@ -341,7 +530,7 @@ class GridForming:
 
         Returns
         -------
-        _Envelopes
+        _Calculation
             The magnitude identifier, the expected signal and the upper and lower envelopes.
         """
         magnitude_name, pcc_signal, upper_envelope, lower_envelope = (
@@ -353,7 +542,39 @@ class GridForming:
                 event_time=event_time,
             )
         )
-        return _Envelopes(magnitude_name, pcc_signal, upper_envelope, lower_envelope)
+        return _Calculation(magnitude_name, pcc_signal, upper_envelope, lower_envelope)
+
+    def _export_csv(
+        self,
+        csv_path: Path,
+        title: str,
+        envelopes: Envelopes,
+        producer_signal: np.ndarray = None,
+    ) -> None:
+        """
+        Exports the envelopes to a CSV file.
+
+        Parameters
+        ----------
+        csv_path : Path
+            The directory path to save the CSV.
+        title : str
+            The file name for the CSV (without extension).
+        envelopes : Envelopes
+            The envelopes of the test.
+        producer_signal : np.ndarray, optional
+            The producer curve on the same time values.
+        """
+        save_results_to_csv(
+            path=csv_path / f"{title}.csv",
+            magnitude=envelopes.magnitude,
+            time_array=envelopes.time,
+            pcc_signal=envelopes.response,
+            lower_envelope=envelopes.lower,
+            upper_envelope=envelopes.upper,
+            extra_envelopes=envelopes.extra,
+            producer_signal=producer_signal,
+        )
 
     def _get_params_plot_info(
         self,
@@ -380,7 +601,8 @@ class GridForming:
         Returns
         -------
         list[str]
-            A list of formatted string lines for display on plots.
+            A list of formatted string lines for display on plots, with the D and H of every
+            set, and the maximum current when the producer gives one.
         """
         if params_list is None:
             return []
@@ -393,20 +615,20 @@ class GridForming:
             lines += _damping_lines(damping_sets)
         if "Epsilon" in params_list and len(damping_sets) == 1:
             lines.append(f"Epsilon = {calculator.get_damping_ratio():.3f}")
+        max_current = parameters.get_max_current()
+        if max_current is not None:
+            lines.append(f"Imax = {max_current:.3f} pu")
         return lines
 
     def _plot(
         self,
         png_path: Path,
         title: str,
-        envelopes: _Envelopes,
-        time_array: np.ndarray,
-        event_time: float,
-        params_info: list[str],
-        response_name: Optional[str],
+        envelopes: Envelopes,
+        producer_signal: np.ndarray = None,
     ) -> None:
         """
-        Draws the envelopes in PNG and HTML format.
+        Dispatches variables to render visual plots in PNG and HTML format.
 
         Parameters
         ----------
@@ -414,32 +636,45 @@ class GridForming:
             The directory path to save the visual plots.
         title : str
             The title of the plot and filename.
-        envelopes : _Envelopes
-            The signal and envelopes to draw, and the other signals the figure draws.
-        time_array : np.ndarray
-            The simulation time vector.
-        event_time : float
-            The timestamp when the grid event happens.
-        params_info : list[str]
-            The lines of the parameter box of the figure.
-        response_name : str, optional
-            The name of the set whose response is the main signal, when there are several.
+        envelopes : Envelopes
+            The envelopes of the test, with the response of every other set of D and H.
+        producer_signal : np.ndarray, optional
+            The producer curve on the same time values.
         """
         plot_results(
             path=png_path / f"{title}.png",
             title=title,
-            magnitude=envelopes.magnitude_name,
-            time_array=time_array,
-            event_time=event_time,
+            magnitude=envelopes.magnitude,
+            time_array=envelopes.time,
+            event_time=envelopes.event_time,
             shift_time=0,
-            pcc_signal=envelopes.pcc_signal,
-            lower_envelope=envelopes.lower_envelope,
-            upper_envelope=envelopes.upper_envelope,
+            pcc_signal=envelopes.response,
+            lower_envelope=envelopes.lower,
+            upper_envelope=envelopes.upper,
             output_format="png&html",
-            params_list=params_info,
-            extra_envelopes=envelopes.extra_envelopes,
-            response_name=response_name,
+            params_list=envelopes.parameters,
+            extra_envelopes=_plot_signals(envelopes),
+            producer_signal=producer_signal,
+            response_name=envelopes.response_name,
         )
+
+
+def _clipped(
+    signals: Optional[dict[str, np.ndarray]], max_current: float
+) -> Optional[dict[str, np.ndarray]]:
+    if signals is None:
+        return None
+    return {name: np.clip(signal, -max_current, max_current) for name, signal in signals.items()}
+
+
+def _plot_signals(envelopes: Envelopes) -> Optional[dict[str, np.ndarray]]:
+    """What the figures draw besides the response and the envelopes: the response of every other
+    set of D and H, and the envelopes of each set when the producer asks for them."""
+    signals = {
+        f"response_{name}": signal for name, signal in (envelopes.other_responses or {}).items()
+    }
+    signals.update(envelopes.extra or {})
+    return signals or None
 
 
 def _damping_lines(damping_sets: list[DampingSet]) -> list[str]:

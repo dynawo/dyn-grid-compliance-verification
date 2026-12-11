@@ -16,7 +16,6 @@ import numpy as np
 import pandas as pd
 
 from dycov.configuration.cfg import config
-from dycov.core.parameters import Parameters
 from dycov.gfm.calculators.amplitude_step import AmplitudeStep
 from dycov.gfm.parameters import GFMParameters
 from dycov.gfm.producer import GFMProducer
@@ -40,7 +39,7 @@ q_max=0.35
 q_min=-0.35
 VoltageStepAtGrid = 0.15*(Xeff+Xgrid)
 [GFM Parameters]
-Snom=1.0
+Pnom=1.0
 Xeff = 0.27
 """
 
@@ -59,7 +58,7 @@ q_max=0.4
 q_min=-0.4
 VoltageStepAtGrid = 0.15*(Xeff+Xgrid)
 [GFM Parameters]
-Snom=1.0
+Pnom=1.0
 Xeff = 0.27
 """
 
@@ -73,9 +72,7 @@ class ProducerHelper(GFMProducer):
 
 class ParametersHelper(GFMParameters):
     def __init__(self, config_str: str):
-        Parameters.__init__(self, None, "", None, False)
-        self._emt = True
-        self._producer = ProducerHelper(config_str)
+        super().__init__(None, ProducerHelper(config_str), emt=True)
         self._pcs_section = "DEFAULT"
         self._bm_section = "DEFAULT"
         self._oc_section = "DEFAULT"
