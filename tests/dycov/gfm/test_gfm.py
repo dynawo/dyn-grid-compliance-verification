@@ -22,7 +22,7 @@ import pytest
 import dycov
 from dycov.configuration.cfg import config
 from dycov.gfm.gfm import GridForming
-from dycov.gfm.parameters import GFMParameters
+from dycov.gfm.parameters import DampingSet, GFMParameters
 from dycov.gfm.producer import GFMProducer
 from dycov.model.compliance import Compliance
 
@@ -164,12 +164,24 @@ def _set_section(parameters):
 
 
 def test_the_fiche_fixes_the_effective_reactance_and_the_inertia(tmp_path, i18_description):
-    parameters = _set_section(
-        _parameters(tmp_path, _UNIT + _GFM_PARAMETERS.replace("Xeff = 0.27", "Xeff = 0.15"))
+    unit_parameters = _GFM_PARAMETERS.replace("Xeff = 0.27", "Xeff = 0.15").replace(
+        "H = 5", "H = 2"
     )
+    parameters = _set_section(_parameters(tmp_path, _UNIT + unit_parameters))
 
     assert parameters.get_effective_reactance() == pytest.approx(0.27)
-    assert parameters.get_inertia_constant() == pytest.approx(5.0)
+    assert parameters.get_damping_sets() == [DampingSet(None, 150, 5)]
+
+
+def test_the_fiche_asks_a_unit_given_the_set_of_each_regime_for_its_dampings(
+    tmp_path, i18_description
+):
+    regimes = "D_Overdamped = 280\nH_Overdamped = 5\nD_Underdamped = 95\nH_Underdamped = 5\n"
+    unit_parameters = _GFM_PARAMETERS.replace("D = 150\nH = 5\n", regimes)
+    parameters = _set_section(_parameters(tmp_path, _UNIT + unit_parameters))
+
+    with pytest.raises(ValueError, match="give Dmax, Dmin and H in the producer instead"):
+        parameters.get_damping_sets()
 
 
 def test_a_higher_effective_reactance_of_the_producer_does_not_replace_the_fiche(
@@ -425,7 +437,7 @@ def rocof_test():
 @pytest.mark.parametrize("f_nom", [50.0, 60.0])
 def test_figures_show_the_frequencies_of_the_pcs(rocof_test, f_nom):
     lines = GridForming()._get_params_plot_info(
-        _Parameters(f_nom), ["Frequency0", "RoCoF"], calculator=None
+        _Parameters(f_nom), ["Frequency0", "RoCoF"], calculator=None, damping_sets=[]
     )
 
     assert lines == ["f0 = 49.500 Hz", "RoCoF = 0.500 Hz/s"]

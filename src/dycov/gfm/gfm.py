@@ -24,7 +24,7 @@ from dycov.gfm.outputs import (
     save_results,
     save_results_to_csv,
 )
-from dycov.gfm.parameters import GFMParameters
+from dycov.gfm.parameters import DampingSet, GFMParameters
 from dycov.gfm.report import GFMTestReport
 from dycov.gfm.verification import curves_compliance
 from dycov.logging import dycov_logging
@@ -38,53 +38,46 @@ class _PlotParameter(NamedTuple):
 
     name: str
     text: str
-    value: Callable[[GFMParameters, GFMCalculator], Optional[float]]
+    value: Callable[[GFMParameters], float]
 
 
 # In the order the figures show them.
 _PLOT_PARAMETERS = (
-    _PlotParameter("P0", "P0 = {:.3f} pu", lambda p, c: p.get_initial_active_power()),
-    _PlotParameter("Q0", "Q0 = {:.3f} pu", lambda p, c: p.get_initial_reactive_power()),
-    _PlotParameter("TimeTo90", "t_90% = {:.3f} ms", lambda p, c: p.get_time_to_90() * 1000),
-    _PlotParameter("Pmax", "Pmax = {:.3f} pu", lambda p, c: p.get_max_active_power()),
-    _PlotParameter("Qmax", "Qmax = {:.3f} pu", lambda p, c: p.get_max_reactive_power()),
-    _PlotParameter("Pmin", "Pmin = {:.3f} pu", lambda p, c: p.get_min_active_power()),
-    _PlotParameter("Qmin", "Qmin = {:.3f} pu", lambda p, c: p.get_min_reactive_power()),
-    _PlotParameter("DeltaPhase", "Δθ_grid = {:.3f}°", lambda p, c: p.get_delta_phase()),
-    _PlotParameter("SCR", "SCR = {:.3f}", lambda p, c: p.get_scr()),
+    _PlotParameter("P0", "P0 = {:.3f} pu", lambda p: p.get_initial_active_power()),
+    _PlotParameter("Q0", "Q0 = {:.3f} pu", lambda p: p.get_initial_reactive_power()),
+    _PlotParameter("TimeTo90", "t_90% = {:.3f} ms", lambda p: p.get_time_to_90() * 1000),
+    _PlotParameter("Pmax", "Pmax = {:.3f} pu", lambda p: p.get_max_active_power()),
+    _PlotParameter("Qmax", "Qmax = {:.3f} pu", lambda p: p.get_max_reactive_power()),
+    _PlotParameter("Pmin", "Pmin = {:.3f} pu", lambda p: p.get_min_active_power()),
+    _PlotParameter("Qmin", "Qmin = {:.3f} pu", lambda p: p.get_min_reactive_power()),
+    _PlotParameter("DeltaPhase", "Δθ_grid = {:.3f}°", lambda p: p.get_delta_phase()),
+    _PlotParameter("SCR", "SCR = {:.3f}", lambda p: p.get_scr()),
     _PlotParameter(
-        "VoltageStepAtGrid", "ΔV_Grid = {:.3f} pu", lambda p, c: p.get_voltage_step_at_grid() / 100
+        "VoltageStepAtGrid", "ΔV_Grid = {:.3f} pu", lambda p: p.get_voltage_step_at_grid() / 100
     ),
     _PlotParameter(
-        "VoltageStepAtPDR", "ΔV_PGU = {:.3f} pu", lambda p, c: p.get_voltage_step_at_pdr() / 100
+        "VoltageStepAtPDR", "ΔV_PGU = {:.3f} pu", lambda p: p.get_voltage_step_at_pdr() / 100
     ),
-    _PlotParameter("AngleStepAtPDR", "Δθ_PGU = {:.3f}°", lambda p, c: p.get_delta_step()),
-    _PlotParameter("SCRinitial", "SCR_initial = {:.3f}", lambda p, c: p.get_initial_scr()),
-    _PlotParameter("SCRfinal", "SCR_final = {:.3f}", lambda p, c: p.get_final_scr()),
+    _PlotParameter("AngleStepAtPDR", "Δθ_PGU = {:.3f}°", lambda p: p.get_delta_step()),
+    _PlotParameter("SCRinitial", "SCR_initial = {:.3f}", lambda p: p.get_initial_scr()),
+    _PlotParameter("SCRfinal", "SCR_final = {:.3f}", lambda p: p.get_final_scr()),
     _PlotParameter(
         "Frequency0",
         "f0 = {:.3f} Hz",
-        lambda p, c: p.get_initial_frequency() * p.get_nominal_frequency(),
+        lambda p: p.get_initial_frequency() * p.get_nominal_frequency(),
     ),
     _PlotParameter(
         "RoCoF",
         "RoCoF = {:.3f} Hz/s",
-        lambda p, c: p.get_change_frequency() * p.get_nominal_frequency(),
+        lambda p: p.get_change_frequency() * p.get_nominal_frequency(),
     ),
     _PlotParameter(
         "RoCoFDuration",
         "RoCoF Duration = {:.3f} ms",
-        lambda p, c: p.get_change_frequency_duration() * 1000,
+        lambda p: p.get_change_frequency_duration() * 1000,
     ),
-    _PlotParameter("Xeff", "Xeff = {:.3f} pu", lambda p, c: p.get_effective_reactance()),
-    _PlotParameter("D", "D = {:.3f}", lambda p, c: p.get_damping_constant()),
-    _PlotParameter("H", "H = {:.3f} s", lambda p, c: p.get_inertia_constant()),
-    _PlotParameter("Epsilon", "Epsilon = {:.3f}", lambda p, c: c.get_damping_ratio()),
+    _PlotParameter("Xeff", "Xeff = {:.3f} pu", lambda p: p.get_effective_reactance()),
 )
-
-# A hybrid run calculates with two sets of D and H, so the figures do not show the values of a
-# single set.
-_SINGLE_DAMPING_PARAMETERS = ("D", "H", "Epsilon")
 
 
 @dataclass
@@ -99,6 +92,16 @@ class _Calculation:
     upper_envelope: np.ndarray
     lower_envelope: np.ndarray
     extra_envelopes: Optional[dict[str, np.ndarray]] = None
+
+    def clipped(self, max_current: float) -> "_Calculation":
+        """The calculation with every signal bounded by a maximum current."""
+        return _Calculation(
+            self.magnitude_name,
+            np.clip(self.pcc_signal, -max_current, max_current),
+            np.clip(self.upper_envelope, -max_current, max_current),
+            np.clip(self.lower_envelope, -max_current, max_current),
+            _clipped(self.extra_envelopes, max_current),
+        )
 
 
 class GridForming:
@@ -237,8 +240,8 @@ class GridForming:
         Calculates the envelopes of the test from the parameters of the unit, writing the
         simulation dump of each set of D and H.
 
-        The producer gives either one set of D and H, or two (overdamped and underdamped), in
-        which case the envelopes cover both.
+        The producer gives the sets of D and H of the unit (GFMParameters.get_damping_sets), and
+        the envelopes cover them all.
 
         Parameters
         ----------
@@ -259,7 +262,7 @@ class GridForming:
         Raises
         ------
         ValueError
-            If neither one set of D and H nor the overdamped and underdamped sets are given.
+            If the dampings and the inertia the producer and the PCS give make no set.
         """
         x_eff = parameters.get_effective_reactance()
 
@@ -269,50 +272,27 @@ class GridForming:
         time_array, event_time = self._get_time(calculator_name)
         params_list = calculator.get_plot_parameter_names() if calculator else None
 
-        hybrid_params = parameters.get_hybrid_parameters()
-        standard_params = parameters.get_standard_parameters()
-
-        if hybrid_params:
+        damping_sets = parameters.get_damping_sets()
+        if len(damping_sets) > 1:
             LOGGER.info(
-                f"Hybrid parameters detected for {pcs_name}. Running Merged Envelope generation."
+                f"Merging the envelopes of {', '.join(s.name for s in damping_sets)} "
+                f"for {pcs_name}."
             )
-            calculation = self._calculate_hybrid_envelopes(
-                working_path,
-                title,
-                parameters,
-                calculator,
-                time_array,
-                event_time,
-                hybrid_params,
-                x_eff,
-            )
-            if params_list:
-                params_list = [p for p in params_list if p not in _SINGLE_DAMPING_PARAMETERS]
-        elif standard_params:
-            LOGGER.debug(f"Standard parameters (D, H) detected for {pcs_name}.")
-            d_val, h_val = standard_params
-            calculation = self._calculate_envelopes(
-                calculator, time_array, event_time, d_val, h_val, x_eff
-            )
-            self._save_dump(working_path / f"{title}_ini_dump.txt", parameters, calculator)
-        else:
-            error_msg = (
-                f"Configuration Error in {pcs_name}: Neither standard parameters (D, H) "
-                "nor hybrid parameters are defined in the Producer.ini."
-            )
-            LOGGER.error(error_msg)
-            raise ValueError(error_msg)
-
-        pcc_signal = calculation.pcc_signal
-        lower_envelope = calculation.lower_envelope
-        upper_envelope = calculation.upper_envelope
+        calculation, other_responses = self._calculate_merged_envelopes(
+            working_path,
+            title,
+            parameters,
+            calculator,
+            time_array,
+            event_time,
+            damping_sets,
+            x_eff,
+        )
         max_current = parameters.get_max_current()
         if max_current is not None:
             # The DTR Fiche I18 bounds every envelope by the short-duration maximum current
-            pcc_signal, lower_envelope, upper_envelope = (
-                np.clip(signal, -max_current, max_current)
-                for signal in (pcc_signal, lower_envelope, upper_envelope)
-            )
+            calculation = calculation.clipped(max_current)
+            other_responses = _clipped(other_responses, max_current)
 
         return Envelopes(
             magnitude=calculation.magnitude_name,
@@ -320,14 +300,18 @@ class GridForming:
             time=time_array,
             event_time=event_time,
             event_duration=calculator.get_event_duration(),
-            response=pcc_signal,
-            lower=lower_envelope,
-            upper=upper_envelope,
+            response=calculation.pcc_signal,
+            lower=calculation.lower_envelope,
+            upper=calculation.upper_envelope,
             extra=calculation.extra_envelopes,
-            parameters=self._get_params_plot_info(parameters, params_list, calculator),
+            parameters=self._get_params_plot_info(
+                parameters, params_list, calculator, damping_sets
+            ),
+            other_responses=other_responses,
+            response_name=damping_sets[0].name,
         )
 
-    def _calculate_hybrid_envelopes(
+    def _calculate_merged_envelopes(
         self,
         working_path: Path,
         title: str,
@@ -335,13 +319,13 @@ class GridForming:
         calculator: GFMCalculator,
         time_array: np.ndarray,
         event_time: float,
-        hybrid_params: tuple[float, float, float, float],
+        damping_sets: list[DampingSet],
         x_eff: float,
-    ) -> _Calculation:
+    ) -> tuple[_Calculation, Optional[dict[str, np.ndarray]]]:
         """
-        Calculates the envelopes of both sets of D and H and merges them.
+        Calculates the envelopes of every set of D and H and merges them.
 
-        Each calculation writes the simulation dump of its own set.
+        Each calculation writes the simulation dump of its own set, named after it.
 
         Parameters
         ----------
@@ -357,68 +341,81 @@ class GridForming:
             The simulation time vector.
         event_time : float
             The timestamp of the grid event.
-        hybrid_params : tuple[float, float, float, float]
-            D and H of the overdamped set, then D and H of the underdamped one.
+        damping_sets : list[DampingSet]
+            The sets, the first one being the one whose response the outputs show.
         x_eff : float
             The effective reactance.
 
         Returns
         -------
-        _Calculation
-            The signal of the overdamped set and the envelopes that cover both sets.
+        tuple[_Calculation, Optional[dict[str, np.ndarray]]]
+            The signal of the first set and the envelopes that cover every set, with the
+            envelopes of each set when the producer asks for them; and the response of every
+            other set, by the name of the set, which the figures draw besides them.
         """
-        d_over, h_over, d_under, h_under = hybrid_params
+        calculated = []
+        for damping_set in damping_sets:
+            calculated.append(
+                self._calculate_envelopes(
+                    calculator,
+                    time_array,
+                    event_time,
+                    damping_set.damping,
+                    damping_set.inertia,
+                    x_eff,
+                )
+            )
+            suffix = f"_{damping_set.name}" if damping_set.name else ""
+            self._save_dump(working_path / f"{title}_ini_dump{suffix}.txt", parameters, calculator)
 
-        over = self._calculate_envelopes(calculator, time_array, event_time, d_over, h_over, x_eff)
-        self._save_dump(working_path / f"{title}_ini_dump_overdamped.txt", parameters, calculator)
-
-        under = self._calculate_envelopes(
-            calculator, time_array, event_time, d_under, h_under, x_eff
-        )
-        self._save_dump(working_path / f"{title}_ini_dump_underdamped.txt", parameters, calculator)
-
-        upper_envelope, lower_envelope = self._merge_envelopes(
-            over.upper_envelope, over.lower_envelope, under.upper_envelope, under.lower_envelope
-        )
-
+        first = calculated[0]
+        upper_envelope, lower_envelope = self._merge_envelopes(calculated)
         extra_envelopes = None
-        if parameters.should_save_all_envelopes():
-            extra_envelopes = {
-                "upper_overdamped": over.upper_envelope,
-                "lower_overdamped": over.lower_envelope,
-                "upper_underdamped": under.upper_envelope,
-                "lower_underdamped": under.lower_envelope,
-            }
-        return _Calculation(
-            over.magnitude_name,
-            over.pcc_signal,
-            upper_envelope,
-            lower_envelope,
-            extra_envelopes,
+        if len(damping_sets) > 1 and parameters.should_save_all_envelopes():
+            extra_envelopes = {}
+            for damping_set, calculation in zip(damping_sets, calculated):
+                extra_envelopes[f"upper_{damping_set.name}"] = calculation.upper_envelope
+                extra_envelopes[f"lower_{damping_set.name}"] = calculation.lower_envelope
+        other_responses = {
+            damping_set.name: calculation.pcc_signal
+            for damping_set, calculation in zip(damping_sets[1:], calculated[1:])
+        }
+        return (
+            _Calculation(
+                first.magnitude_name,
+                first.pcc_signal,
+                upper_envelope,
+                lower_envelope,
+                extra_envelopes,
+            ),
+            other_responses or None,
         )
 
     @staticmethod
-    def _merge_envelopes(
-        up_over: np.ndarray, low_over: np.ndarray, up_under: np.ndarray, low_under: np.ndarray
-    ) -> tuple[np.ndarray, np.ndarray]:
+    def _merge_envelopes(calculated: list[_Calculation]) -> tuple[np.ndarray, np.ndarray]:
         """
-        Merges the envelopes of the two sets of D and H into the widest band.
+        Merges the envelopes of the sets of D and H into the widest band.
 
-        The four envelopes are compared all with all, since the envelopes of a set can cross.
+        The envelopes are compared all with all, since the envelopes of a set can cross.
+
+        Parameters
+        ----------
+        calculated : list[_Calculation]
+            The envelopes of every set.
 
         Returns
         -------
         tuple[np.ndarray, np.ndarray]
             The upper and lower envelopes.
         """
-        upper_envelope1 = np.maximum(up_over, up_under)
-        lower_envelope1 = np.minimum(low_over, low_under)
-        upper_envelope2 = np.maximum(low_over, low_under)
-        lower_envelope2 = np.minimum(up_over, up_under)
-        return (
-            np.maximum(upper_envelope1, upper_envelope2),
-            np.minimum(lower_envelope1, lower_envelope2),
-        )
+        if len(calculated) == 1:
+            return calculated[0].upper_envelope, calculated[0].lower_envelope
+        bounds = [
+            bound
+            for calculation in calculated
+            for bound in (calculation.upper_envelope, calculation.lower_envelope)
+        ]
+        return np.maximum.reduce(bounds), np.minimum.reduce(bounds)
 
     @staticmethod
     def _save_dump(path: Path, parameters: GFMParameters, calculator: GFMCalculator) -> None:
@@ -514,7 +511,7 @@ class GridForming:
         x_eff: float,
     ) -> _Calculation:
         """
-        Computes analytical response envelopes delegating to the specific calculator.
+        Computes the response envelopes delegating to the specific calculator.
 
         Parameters
         ----------
@@ -580,7 +577,11 @@ class GridForming:
         )
 
     def _get_params_plot_info(
-        self, parameters: GFMParameters, params_list: list, calculator: GFMCalculator
+        self,
+        parameters: GFMParameters,
+        params_list: Optional[list],
+        calculator: GFMCalculator,
+        damping_sets: list[DampingSet],
     ) -> list[str]:
         """
         Extracts and formats key simulation variables for UI rendering.
@@ -589,27 +590,31 @@ class GridForming:
         ----------
         parameters : GFMParameters
             The main parameter configuration object.
-        params_list : list
+        params_list : list, optional
             The list of parameter names requested by the calculator.
         calculator : GFMCalculator
-            The instantiated calculator object to query.
+            The instantiated calculator object to query, which holds the calculation of the
+            last set.
+        damping_sets : list[DampingSet]
+            The sets of D and H the envelopes cover, each named in the figures.
 
         Returns
         -------
         list[str]
-            A list of formatted string lines for display on plots, leaving out a parameter the
-            test does not give (such as the D and H a hybrid producer does not set), and the
-            maximum current when the producer gives one.
+            A list of formatted string lines for display on plots, with the D and H of every
+            set, and the maximum current when the producer gives one.
         """
         if params_list is None:
             return []
-        lines = []
-        for parameter in _PLOT_PARAMETERS:
-            if parameter.name not in params_list:
-                continue
-            value = parameter.value(parameters, calculator)
-            if value is not None:
-                lines.append(parameter.text.format(value))
+        lines = [
+            parameter.text.format(parameter.value(parameters))
+            for parameter in _PLOT_PARAMETERS
+            if parameter.name in params_list
+        ]
+        if "D" in params_list:
+            lines += _damping_lines(damping_sets)
+        if "Epsilon" in params_list and len(damping_sets) == 1:
+            lines.append(f"Epsilon = {calculator.get_damping_ratio():.3f}")
         max_current = parameters.get_max_current()
         if max_current is not None:
             lines.append(f"Imax = {max_current:.3f} pu")
@@ -632,7 +637,7 @@ class GridForming:
         title : str
             The title of the plot and filename.
         envelopes : Envelopes
-            The envelopes of the test.
+            The envelopes of the test, with the response of every other set of D and H.
         producer_signal : np.ndarray, optional
             The producer curve on the same time values.
         """
@@ -648,6 +653,45 @@ class GridForming:
             upper_envelope=envelopes.upper,
             output_format="png&html",
             params_list=envelopes.parameters,
-            extra_envelopes=envelopes.extra,
+            extra_envelopes=_plot_signals(envelopes),
             producer_signal=producer_signal,
+            response_name=envelopes.response_name,
         )
+
+
+def _clipped(
+    signals: Optional[dict[str, np.ndarray]], max_current: float
+) -> Optional[dict[str, np.ndarray]]:
+    if signals is None:
+        return None
+    return {name: np.clip(signal, -max_current, max_current) for name, signal in signals.items()}
+
+
+def _plot_signals(envelopes: Envelopes) -> Optional[dict[str, np.ndarray]]:
+    """What the figures draw besides the response and the envelopes: the response of every other
+    set of D and H, and the envelopes of each set when the producer asks for them."""
+    signals = {
+        f"response_{name}": signal for name, signal in (envelopes.other_responses or {}).items()
+    }
+    signals.update(envelopes.extra or {})
+    return signals or None
+
+
+def _damping_lines(damping_sets: list[DampingSet]) -> list[str]:
+    """The lines of the parameter box that give the D and H of every set."""
+    if len(damping_sets) == 1:
+        return [f"D = {damping_sets[0].damping:.3f}", f"H = {damping_sets[0].inertia:.3f} s"]
+    lines = [
+        f"{_damping_name(damping_set)} = {damping_set.damping:.3f}" for damping_set in damping_sets
+    ]
+    inertias = {damping_set.inertia for damping_set in damping_sets}
+    if len(inertias) == 1:
+        return lines + [f"H = {inertias.pop():.3f} s"]
+    return lines + [
+        f"H {damping_set.name} = {damping_set.inertia:.3f} s" for damping_set in damping_sets
+    ]
+
+
+def _damping_name(damping_set: DampingSet) -> str:
+    """Dmax and Dmin name themselves; a set named after a regime takes D before its name."""
+    return damping_set.name if damping_set.name.startswith("D") else f"D {damping_set.name}"

@@ -101,8 +101,8 @@ Each OC folder contains the data generated for that specific test:
 GFM Envelope Generation Results
 ---------------------------------
 
-GFM analysis produces a different set of outputs, since no simulation is
-involved. Results are written directly under ``Results/<PCS>/`` (the
+GFM analysis produces a different set of outputs, since no Dynawo simulation
+is involved. Results are written directly under ``Results/<PCS>/`` (the
 ``PCS_RTE-I18z1`` of a storage unit, the ``PCS_RTE-IGFM1`` to ``4`` of a power
 park module), organized by disturbance scenario and operating condition:
 
@@ -117,26 +117,27 @@ park module), organized by disturbance scenario and operating condition:
                ├── *.csv      (envelope time series)
                ├── *.png      (static figure)
                ├── *.html     (interactive figure)
-               ├── *_ini_dump.txt
+               ├── *_ini_dump*.txt (input parameters)
                └── results.json  (description of the envelopes)
 
 * **CSV files** — the numerical time series of the upper and lower admissible
-  envelopes. When ``save_all_envelopes = true``, the file also includes the
-  individual overdamped and underdamped traces.
+  envelopes. When the unit has two dampings and ``save_all_envelopes = true``,
+  the file also includes the envelopes of each (``Dmax`` and ``Dmin``).
 * **PNG figures** — static visualizations of the envelopes alongside the PCC
   signal.
 * **HTML files** — interactive versions of the same figures.
 * **INI dump** — the exact set of input parameters used for the calculation,
-  including internally derived values. Intended for full traceability.
+  including internally derived values, one per damping when the unit has two.
+  Intended for full traceability.
 * **results.json** — the current the envelopes bound, whether they are for EMT
   simulations, the duration of the event and the parameters of the test, which
   the performance verification reads back when it is given the envelopes.
 
 In the performance verification of a storage unit, the Grid Forming tests of
 each producer are under ``Results/<producer>/PCS_RTE-I18z1/``, laid out alike;
-their CSV file and figures also carry the filtered curve of the producer, and
-their ``results.json`` the verdict of the checks (see :ref:`Grid Forming tests
-in the performance verification <gfm_performance>`).
+their CSV file and figures also carry the curve of the producer, and their
+``results.json`` the verdict of the checks (see :ref:`Grid Forming tests in the
+performance verification <gfm_performance>`).
 
 
 Report interpretation

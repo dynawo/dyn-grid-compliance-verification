@@ -330,12 +330,14 @@ def _pcs_replace(
         pcs_results["pcs"].get_name(), "setpoint_tracking_thresholds", ""
     )
 
-    _render_zone1_circuits(working_path, producer, pcs_results["pcs"].get_zone(), producer_name)
-    operating_point_bus = "InternalNode1" if pcs_results["pcs"].get_zone() == 1 else "the PDR"
+    zone = pcs_results["pcs"].get_zone()
+    _render_zone1_circuits(working_path, producer, zone, producer_name)
+    operating_point_bus = "InternalNode1" if zone == 1 else "the PDR"
 
     subst_dict = {
         "producercommand": f"\\renewcommand{{\\Producer}}{{{pcs_results['producer']}}}"
-        f"\\renewcommand{{\\ProducerFiles}}{{{producer_name}}}",
+        f"\\renewcommand{{\\ProducerFiles}}{{{producer_name}}}"
+        f"\\renewcommand{{\\ControlledNodeNote}}{{{_controlled_node_note(producer, zone)}}}",
         "category": producer.get_category(),
     }
     subreports = []
@@ -427,6 +429,17 @@ def _pcs_replace(
     subst_dict2 = {k.replace("_", ""): v for k, v in subst_dict.items()}
     template.stream(subst_dict2).dump(str(working_path / report_name))
     return len(subreports)
+
+
+def _controlled_node_note(producer: ModelProducer, zone: int) -> str:
+    """The node a Zone 1 unit controls, in parentheses, for the captions of its powers.
+
+    Only a Dynawo model states that node: curves supplied without one leave the captions
+    without it.
+    """
+    if zone != 1 or not producer.is_dynawo_model():
+        return ""
+    return "~(InternalNode2)" if producer.controls_internal_node2() else "~(InternalNode1)"
 
 
 def _stability_label(stabilized: bool | str) -> str:

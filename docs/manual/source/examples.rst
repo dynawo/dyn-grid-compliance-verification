@@ -63,7 +63,7 @@ A few things worth noting about this layout:
   to a DyCoV-specific concept.
 
 * **GFM examples** require only a ``Producer.ini`` — no network model and no
-  simulation involved.
+  Dynawo simulation involved.
 
 
 RMS Model Validation
@@ -126,8 +126,8 @@ and HTML structure.
 Grid-Forming (GFM) Envelope Generation
 --------------------------------------
 
-Unlike the other two workflows, GFM analysis is purely analytical — it
-computes admissible dynamic response envelopes without running any simulation.
+Unlike the other two workflows, GFM analysis needs no Dynawo model — it
+computes admissible dynamic response envelopes from the parameters of the unit.
 All you need is a ``Producer.ini`` describing the GFM unit parameters.
 
 .. code-block:: console
@@ -135,12 +135,16 @@ All you need is a ``Producer.ini`` describing the GFM unit parameters.
    cd examples/GFM/Overdamped
    dycov generate_gfm_envelopes -i Producer.ini
 
-The three example configurations represent different dynamic regimes:
+The three example configurations represent different dynamic regimes of the
+closed-form responses:
 
-* ``Overdamped/`` — the unit's response is overdamped
-* ``Underdamped/`` — the unit's response is underdamped
-* ``Fusion/`` — hybrid mode, combining overdamped and underdamped envelopes
-  into a single merged envelope
+* ``Overdamped/`` — a single damping (``Dmax = Dmin``) at which the unit's
+  response is overdamped
+* ``Underdamped/`` — a single damping at which the unit's response is
+  underdamped
+* ``Fusion/`` — a highest and a lowest damping (``Dmax`` and ``Dmin``) at
+  which the response is overdamped and underdamped, whose envelopes are merged
+  into a single one
 
 Outputs are CSV files with the envelope data, static PNG figures,
 interactive HTML plots and the ``results.json`` of each test, with a PDF

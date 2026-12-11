@@ -478,6 +478,8 @@ class Validation:
                 f"{producer_ini} declares no [GFM Parameters] and no Grid Forming envelopes are "
                 f"given, so the Grid Forming tests of {producer_name} cannot be checked"
             )
+        else:
+            parameters.warn_of_former_damping_keys()
         return parameters
 
     def __get_envelopes_path(self, producer_name: str) -> Optional[Path]:

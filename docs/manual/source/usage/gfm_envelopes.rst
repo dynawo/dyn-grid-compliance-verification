@@ -5,11 +5,12 @@ GFM Envelope Generation
 Overview
 --------
 
-Grid-Forming (GFM) analysis is a purely analytical workflow — no dynamic
-simulation is involved. Given the key parameters of a GFM unit, DyCoV solves
-the second-order differential equations that govern its dynamic behavior and
-computes a set of *admissible response envelopes*: upper and lower bounds on
-the dynamic response for specific grid disturbances.
+Grid-Forming (GFM) analysis needs no Dynawo model and runs no Dynawo
+simulation. Given the key parameters of a GFM unit, DyCoV computes its dynamic response, from
+closed-form solutions or, for the phase jumps of ``PCS_RTE-IGFM1``, by
+simulating its transfer function, and derives a set of *admissible response
+envelopes*: upper and lower bounds on the dynamic response for specific grid
+disturbances.
 
 On its own, the result is not a pass/fail verdict but a quantitative envelope
 that can be:
@@ -18,8 +19,7 @@ that can be:
 * compared against external requirements or certification criteria,
 * reused across multiple engineering studies.
 
-Because the computation is analytical, it runs much faster than a time-domain
-simulation and requires no Dynawo model.
+It runs in seconds and requires no Dynawo model.
 
 They are also what the curves of a storage unit are checked against in its
 performance verification, where ``dycov performance`` gives a verdict for every
@@ -95,9 +95,10 @@ Which tests a unit is given follows from what it is, declared with
   are used whatever the input file says, and the events are those the fiche
   tabulates. RTE may set other values in
   the convention d'exploitation, which a description of the user for
-  ``PCS_RTE-I18z1`` holds, in its ``Xeff`` and in the inertia of both modes,
-  ``H`` and, for the Hybrid mode, ``H_Overdamped`` and ``H_Underdamped`` (see
-  :ref:`GFM Producer Input <gfm_producer_input>`).
+  ``PCS_RTE-I18z1`` holds, in its ``Xeff`` and its ``H`` (see
+  :ref:`GFM Producer Input <gfm_producer_input>`). Since the fiche fixes the
+  inertia, the unit gives its damping as ``Dmax`` and ``Dmin``, or as the
+  single ``D`` of earlier releases, and not as the set of each regime.
   Test 5, the faults, is for information only in the fiche: it has no
   envelope, and DyCoV does not generate it. The fiche applies
   at the PGU terminals, the Node 1 of the Zone 1 of the DTR, and so the PCS is
@@ -118,7 +119,15 @@ DyCoV currently supports four predefined disturbance families:
 
 * **Phase Jump** — computes active current (:math:`I_p`) envelopes in response
   to a sudden change in the grid voltage phase angle. This is typically the
-  most critical disturbance for GFM units.
+  most critical disturbance for GFM units. In ``PCS_RTE-IGFM1`` the responses
+  are those of the transfer function of the converter (a virtual synchronous
+  machine whose PLL is a washout filter), as RTE now computes them, whatever
+  the damping: overdamped and underdamped units are treated alike. A phase
+  jump PCS of your own keeps the closed-form response of each regime unless
+  its tests name ``calculator = PhaseJumpTransferFunction``. A copy of
+  ``PCS_RTE-IGFM1`` that sets only some keys takes the others from the
+  packaged one, its calculator and its ``RatioMin`` and ``RatioMax`` of 0.7
+  and 1.3 included.
 
 * **RoCoF** (Rate of Change of Frequency) — computes active power
   (:math:`P`) envelopes in response to a frequency ramp, active current
@@ -136,27 +145,36 @@ critical damping may fall on both sides of it and the envelopes take them all
 into account.
 
 
-Standard mode vs. Hybrid mode
------------------------------
+Damping and inertia of the unit
+-------------------------------
 
-DyCoV automatically detects the operating mode from the parameters defined in
-the ``[GFM Parameters]`` section of the input file.
+The ``[GFM Parameters]`` section of the input file gives the damping and the
+inertia of the unit as RTE names them for every test: ``Dmax`` and ``Dmin``,
+the highest and the lowest damping of the unit, and ``H``, its inertia. DyCoV:
 
-**Standard mode** uses a single set of damping and inertia constants (``D``
-and ``H``) to compute one pair of upper and lower envelopes.
+1. Computes the envelopes of each of the two dampings, with that inertia.
+2. Merges them into the widest band: the maximum of the upper limits and the
+   minimum of the lower limits of both.
 
-**Hybrid mode** is activated when both overdamped and underdamped parameter
-sets are provided (``D_Overdamped``, ``H_Overdamped``, ``D_Underdamped``,
-``H_Underdamped``). In this case DyCoV:
+The merged envelopes cover the response of the unit at either damping. When
+both are equal, the unit has a single damping and the envelopes are its own.
 
-1. Computes independent envelopes for each damping regime.
-2. Constructs a **merged envelope** by taking the maximum of the upper limits
-   and the minimum of the lower limits across both cases.
+``Dmax``, ``Dmin`` and ``H`` go together: the command stops before generating
+anything when the file gives one of them without the others. A PCS may fix
+any of them for its tests, over the file, the most specific section that fixes
+one prevailing; a ``D`` it fixes stands for ``Dmax`` and ``Dmin`` alike, unless
+the same or a more specific section fixes them. Its tests stop when a value it
+fixes is not a finite number, not below zero for a damping and above zero for
+``H``; when it leaves ``Dmax`` below ``Dmin``; or when it fixes a key of the
+other form: a key of the set of each regime below over a file that gives
+``Dmax``, ``Dmin`` and ``H``, or ``D`` and ``H``, and the reverse.
 
-The merged envelope provides a robust validation range that covers both dynamic
-regimes simultaneously. The INI dump file of each test (see
-:ref:`GFM outputs <gfm_outputs>` below) then holds the parameters of both
-regimes, for full traceability.
+When the file gives neither ``Dmax`` nor ``Dmin``, the keys of earlier releases
+are still read, for this release only and with a warning: a single ``D`` with
+``H``, which is ``Dmax = Dmin = D``, or the set of each regime of the
+closed-form responses, ``D_Overdamped`` with ``H_Overdamped`` and
+``D_Underdamped`` with ``H_Underdamped``, whose envelopes are merged in the same
+way. Rename them to ``Dmax``, ``Dmin`` and ``H``.
 
 For the input file format, see :ref:`GFM Producer Input <gfm_producer_input>`.
 
@@ -195,7 +213,10 @@ In EMT mode, the envelopes and the PCC signal are shifted in time by the
 ``emt_delay`` value (in seconds) read from the ``[GFM Parameters]`` section of
 the input file, to account for the initial response of an EMT simulation. The
 delay defaults to 0.02 s when the key is absent; all the shipped examples
-define it explicitly. Without EMT mode, ``emt_delay`` has no effect.
+define it explicitly. Without EMT mode, ``emt_delay`` has no effect. During
+the delay of a phase jump of ``PCS_RTE-IGFM1``, the envelopes span from the
+initial active current to the values they start from once the delay is over,
+so they hold both a unit that has not responded yet and one that already has.
 
 A unit whose curves come from EMT simulations may declare it in its input file
 instead, with ``emt = true`` in its ``[GFM Parameters]`` section: the
@@ -221,7 +242,7 @@ Results are organized hierarchically under ``Results/``:
                ├── *.csv
                ├── *.png
                ├── *.html
-               ├── *_ini_dump.txt
+               ├── *_ini_dump*.txt
                └── results.json
 
 Where:
@@ -243,20 +264,25 @@ For each combination of PCS, scenario, and operating condition:
 
 * **CSV file** — the numerical time series of the admissible envelopes (upper
   and lower bounds for the relevant signal: :math:`P`, :math:`I_p` or
-  :math:`I_q`). When ``save_all_envelopes = true`` in the INI file, the CSV
-  also includes the individual overdamped and underdamped traces.
+  :math:`I_q`), and the response of the unit at ``Dmax`` (the ``PGU`` column).
+  When the unit has two dampings and ``save_all_envelopes = true`` in the INI
+  file, the CSV also includes the envelopes of each damping (``upper_Dmax``,
+  ``lower_Dmax``, ``upper_Dmin`` and ``lower_Dmin``); the response at ``Dmin``
+  is only in the figure.
 
 * **PNG figure** — a static visualization of the envelopes alongside the PCC
-  signal. In Hybrid mode, the individual over/underdamped traces can also be
-  shown.
+  signal, the response of the unit at ``Dmax``. With two dampings it also draws
+  the response at ``Dmin``, and the envelopes of each when they are saved, and
+  its parameters give both dampings.
 
 * **HTML file** — an interactive version of the same figure (powered by
   Plotly), allowing zooming, panning, and detailed data inspection.
 
 * **INI dump file** — the exact set of input parameters used for the
   calculation, including internally derived values such as the damping ratio
-  :math:`\varepsilon`, one for each damping regime in Hybrid mode. Intended for
-  full traceability.
+  :math:`\varepsilon`, one per damping when the unit has two
+  (``*_ini_dump_Dmax.txt`` and ``*_ini_dump_Dmin.txt``). Intended for full
+  traceability.
 
 * **results.json** — what describes the envelopes: the magnitude they bound,
   whether they are for EMT simulations, the duration of the event and the
@@ -269,7 +295,7 @@ Interpretation
 
 The envelopes define the *admissible dynamic response bounds* for a given
 disturbance and operating condition. A GFM unit whose response remains within
-the envelope is considered compliant with the analytical criteria.
+the envelope is considered compliant with the criteria of the test.
 
 On its own, this command issues no pass/fail verdict: interpretation of the
 envelopes is the responsibility of the user and depends on the applicable

@@ -24,9 +24,9 @@ It implements three main workflows:
     an installation of type C or D given its curves, the Grid Forming tests of
     the PCS I18 that the revision 20260723 of the DTR adds.
 
-* **Grid-Forming (GFM) envelope generation** — analytically computes
-  admissible dynamic response envelopes for Grid-Forming units under specific
-  grid disturbances, without running any time-domain simulation.
+* **Grid-Forming (GFM) envelope generation** — computes admissible dynamic
+  response envelopes for Grid-Forming units under specific grid disturbances
+  from their parameters, without a Dynawo model.
 
 The tool is built with **Python** and uses **Dynawo** as the underlying RMS
 simulator. The producer response can alternatively be provided as a set of

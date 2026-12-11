@@ -95,8 +95,8 @@ files is documented in this manual.
 GFM Envelope Generation
 -----------------------
 
-Grid-Forming (GFM) analysis is a purely analytical workflow — no dynamic
-simulation is involved. Given the key parameters of a GFM unit (inertia,
+Grid-Forming (GFM) analysis needs no Dynawo model — no Dynawo simulation is
+run. Given the key parameters of a GFM unit (inertia,
 damping, effective reactance), the tool computes the admissible upper and
 lower response envelopes for specific grid disturbances: the tests of the DTR
 Fiche I18 for a storage unit, those agreed before it for a power park module.

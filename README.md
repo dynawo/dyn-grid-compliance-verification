@@ -96,9 +96,10 @@ validating a generation unit prior to grid connection.
 
 Additionally:
 
-- **Grid‑Forming (GFM) envelope calculation** — computes analytical bounds
-  for GFM unit responses (optional workflow), which the performance
-  verification of a storage checks its curves against (DTR Fiche I18)
+- **Grid‑Forming (GFM) envelope calculation** — computes bounds for GFM unit
+  responses from their parameters, without a Dynawo model (optional workflow),
+  which the performance verification of a storage checks its curves against
+  (DTR Fiche I18)
 
 The following terms are used throughout the documentation:
 

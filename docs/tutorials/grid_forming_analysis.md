@@ -1,22 +1,22 @@
 # Grid‑Forming (GFM) analysis with DyCoV
 
 **Scope:** Generation and analysis of Grid‑Forming (GFM) admissible envelopes
-using analytical methods, as supported by DyCoV.
+from the parameters of the unit, as supported by DyCoV.
 
 ---
 
 ## 1. Overview
 
-At a high level, this workflow provides an analytical characterization of Grid‑Forming 
-dynamic capabilities. Grid‑Forming (GFM) analysis in DyCoV is a **purely analytical workflow** 
+At a high level, this workflow characterizes the dynamic capabilities of a Grid‑Forming unit
+from its parameters. Grid‑Forming (GFM) analysis in DyCoV is a **workflow without Dynawo**
 used to compute **admissible dynamic envelopes** for Grid‑Forming units.
 
 Unlike other DyCoV workflows:
-- no RMS simulations are executed,
+- no Dynawo simulation is run,
 - no reference curves are required,
 - no comparison against PCS thresholds is performed.
 
-This workflow produces **analytical envelopes** that characterize
+This workflow produces **envelopes** that characterize
 the admissible dynamic response of a Grid‑Forming unit
 for specific disturbance families.
 
@@ -51,13 +51,14 @@ that may be:
 DyCoV currently supports GFM envelope generation for
 **four predefined disturbance families**.
 
-Each case corresponds to a well-defined analytical formulation
+Each case corresponds to a well-defined formulation
 and a specific class of grid disturbance:
 
 - **Amplitude Step** — reactive current envelopes in response to a grid
   voltage amplitude step.
 - **Phase Jump** — active current response to a sudden change in the grid
-  voltage phase angle.
+  voltage phase angle; in `PCS_RTE-IGFM1`, simulated from the transfer function
+  of the converter whatever its damping.
 - **RoCoF** (Rate of Change of Frequency) — active power response to a
   frequency ramp, or active current response for the Fiche I18;
   finite-duration events are modeled by superimposing step responses.
@@ -72,8 +73,8 @@ and exposed through the GFM workflow.
 
 ## 4. Inputs required
 
-GFM analysis requires **only analytical input parameters**.
-No network model and no time-domain simulation is involved.
+GFM analysis requires **only the parameters of the unit**.
+No network model and no Dynawo simulation is involved.
 
 Inputs describe:
 - nominal electrical quantities,
@@ -121,34 +122,27 @@ instead.
 |-----------|-------------|
 | `Pnom` | Rated active power of the PGU (MW), the Pn of the DTR Fiche I18: the base of every value in pu, of which the operating points are fractions. `Snom`, its former name, is read as `Pnom` until the next release, with a warning |
 
-**Control parameters common to both modes:**
+**Control parameters:**
 
 | Parameter | Description |
 |-----------|-------------|
 | `Xeff` | Effective reactance (pu). The DTR Fiche I18 fixes 0.27 pu, which its events and envelopes use whatever the unit declares; this value serves the PCS of a power park module |
+| `Dmax` | Highest damping coefficient of the unit |
+| `Dmin` | Lowest damping coefficient of the unit, equal to `Dmax` for a single one |
+| `H` | Inertia constant (s). The Fiche I18 fixes 5 s (TR = 10 s): its envelopes use that value whatever the file says |
 | `Imax` | Optional short-duration maximum current (pu of `Pnom`), which the Fiche I18 asks the manufacturer to define; when declared, it bounds every envelope |
 
-**Standard control parameters** (used when operating in Standard mode):
-
-| Parameter | Description |
-|-----------|-------------|
-| `D` | Damping coefficient |
-| `H` | Inertia constant (s). The Fiche I18 fixes 5 s (TR = 10 s): its envelopes use that value, in Hybrid mode too, whatever the file says |
-
-**Hybrid control parameters** (used when operating in Hybrid mode):
-
-| Parameter | Description |
-|-----------|-------------|
-| `D_Overdamped` | Damping coefficient for the overdamped case |
-| `H_Overdamped` | Inertia constant for the overdamped case (s) |
-| `D_Underdamped` | Damping coefficient for the underdamped case |
-| `H_Underdamped` | Inertia constant for the underdamped case (s) |
+The keys of earlier releases, `D` with `H`, or `D_Overdamped`, `H_Overdamped`,
+`D_Underdamped` and `H_Underdamped`, are still read for this release, with a
+warning, when neither `Dmax` nor `Dmin` is given. Rename them. `Dmax`, `Dmin`
+and `H` go together: a file that gives one of them without the others stops
+the run.
 
 **Output and timing settings:**
 
 | Parameter | Description |
 |-----------|-------------|
-| `save_all_envelopes` | If `true`, the CSV output includes all intermediate envelopes (individual overdamped and underdamped traces) in addition to the final merged envelope |
+| `save_all_envelopes` | If `true` and the unit has two dampings, the CSV output includes the envelopes of each damping in addition to the final merged envelope |
 | `emt_delay` | Time shift (s) applied to the envelopes when running in EMT mode (`-e`); defaults to 0.02 when absent |
 | `emt` | If `true`, the curves of the unit come from EMT simulations and its envelopes are always generated in EMT mode, by `generate_gfm_envelopes` and by the performance verification alike; defaults to `false` |
 
@@ -159,27 +153,22 @@ instead.
 > `PCS_RTE-I18z1`, and most `PCS_RTE-IGFMx` templates, define their own values;
 > when a template does not, both bounds default to 1.0) and can be overridden
 > through the tool configuration like any other PCS option.
+> So do the settings of the converter model behind the phase jumps of
+> `PCS_RTE-IGFM1`: `Tpll`, the time constant of its PLL filter (0.01 s);
+> `KddSlope` and `KddOffset`, the linear fit of its angle damping on D
+> (0.1656 and 2.0022); and `MarginLowDelay`, the delay of its response scaled
+> by `MarginLow` (0.01 s). The values in brackets apply when the PCS gives none,
+> or a `Tpll` of 0.
 
 ---
 
-### 4.3 Standard mode vs. Hybrid mode
+### 4.3 Two dampings, merged
 
-DyCoV automatically detects the operating mode based on which parameters
-are present in `[GFM Parameters]`:
-
-**Standard mode** — uses `D` and `H`.
-DyCoV calculates a single set of upper and lower envelopes.
-
-**Hybrid mode** — activated when both overdamped and underdamped parameter
-sets are defined (`D_Overdamped`, `H_Overdamped`, `D_Underdamped`,
-`H_Underdamped`).
-DyCoV then:
-1. Computes independent envelopes for the overdamped and underdamped cases.
-2. Constructs a **merged envelope** by taking the maximum of the upper limits
-   and the minimum of the lower limits across both cases.
-
-The merged envelope provides a robust validation range that covers
-both dynamic regimes simultaneously.
+DyCoV calculates the envelopes of `Dmax` and of `Dmin`, both with `H`, and
+merges them: the maximum of the upper limits and the minimum of the lower
+limits of both. The merged envelopes cover the response of the unit at either
+damping. When `Dmax` equals `Dmin`, the unit has a single damping and the
+envelopes are its own.
 
 ---
 
@@ -198,10 +187,10 @@ examples/
         └── Producer.ini
 ```
 
-Each subdirectory represents:
-
-*   a specific GFM configuration,
-*   a particular damping regime or envelope processing method.
+Each subdirectory represents a specific GFM configuration: a single damping
+at which the response is overdamped, a single one at which it is
+underdamped, and a highest and lowest damping whose envelopes are merged
+(`Fusion`).
 
 ---
 
@@ -250,8 +239,11 @@ dycov generate_gfm_envelopes -i Producer.ini -e
 In EMT mode, the envelopes and the PCC signal are shifted in time by the
 `emt_delay` value (in seconds) defined in `[GFM Parameters]`, to account for
 the initial response of an EMT simulation. Without EMT mode, `emt_delay` has
-no effect. A unit may also declare `emt = true` in `[GFM Parameters]`, which
-puts every generation of its envelopes in EMT mode.
+no effect. During the delay of a phase jump of `PCS_RTE-IGFM1`, the envelopes
+span from the initial active current to the values they start from once the
+delay is over, so they hold both a unit that has not responded yet and one
+that already has. A unit may also declare `emt = true` in `[GFM Parameters]`,
+which puts every generation of its envelopes in EMT mode.
 
 ---
 
@@ -278,7 +270,7 @@ Results/
             ├── *.csv
             ├── *.png
             ├── *.html
-            ├── *_ini_dump.txt
+            ├── *_ini_dump*.txt
             └── results.json
 ```
 
@@ -298,17 +290,15 @@ For each combination of PCS, scenario and operating condition, DyCoV generates:
 
 - **CSV file** containing the numerical time series of the admissible
   envelopes (upper and lower bounds for the relevant signal: $P$, $I_p$ or $I_q$).
-  When `save_all_envelopes = true`, the file also includes the intermediate
-  overdamped and underdamped traces.
+  When the unit has two dampings and `save_all_envelopes = true`, the file also
+  includes the envelopes of each.
 - **PNG figure** providing a static visualization of the envelopes alongside
-  the PCC signal. In Hybrid mode, individual over/underdamped traces can also
-  be shown.
+  the PCC signal; with two dampings, it also draws the response at `Dmin` and,
+  with `save_all_envelopes = true`, the envelopes of each damping.
 - **HTML file** providing an interactive visualization of the same content.
-
-- **INI dump file (`*_ini_dump.txt`)** containing the exact set of input
+- **INI dump file (`*_ini_dump*.txt`)** containing the exact set of input
   parameters used for that calculation, including internally derived values
-  such as the damping ratio $\varepsilon$, one for each damping regime in
-  Hybrid mode. Intended for full traceability.
+  such as the damping ratio $\varepsilon$, one per damping when there are two.
 - **`results.json`** describing the envelopes: the magnitude they bound,
   whether they are for EMT simulations, the duration of the event and the
   parameters of the test. The performance verification reads it back, with
@@ -348,7 +338,7 @@ and depends on the applicable regulatory or engineering framework.
 *   GFM analysis does **not** execute Dynawo.
 *   Reference curves are **not** used.
 *   Zone 1 / Zone 3 logic does **not** apply.
-*   Results are analytical and deterministic.
+*   Results are deterministic: they depend on the parameters alone.
 *   Multiple configurations may be evaluated independently.
 
 ---

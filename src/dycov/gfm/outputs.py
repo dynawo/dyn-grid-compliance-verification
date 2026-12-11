@@ -24,8 +24,9 @@ from dycov.gfm import constants
 
 # The envelopes of a test: the magnitude they bound, whether they are for EMT simulations, their
 # time values with the time and the duration of the event, the response of the ideal voltage
-# source with its two bounds, the extra bounds saved for debugging, and the parameters printed on
-# the figure
+# source with its two bounds, the extra bounds saved for debugging, the parameters printed on the
+# figure, and, when the unit is given several sets of D and H, the response of every set but the
+# first, by its name, and the name of the first
 Envelopes = namedtuple(
     "Envelopes",
     [
@@ -39,9 +40,13 @@ Envelopes = namedtuple(
         "upper",
         "extra",
         "parameters",
+        "other_responses",
+        "response_name",
     ],
+    defaults=(None, None),
 )
 _SECTION_RULE = "=" * 30
+_RESPONSE_PREFIX = "response_"
 
 
 def save_results_to_csv(
@@ -211,6 +216,7 @@ def plot_results(
     params_list: Optional[list] = None,
     extra_envelopes: Optional[dict[str, np.ndarray]] = None,
     producer_signal: Optional[np.ndarray] = None,
+    response_name: Optional[str] = None,
 ) -> None:
     """
     Renders and exports simulation results graphically.
@@ -240,9 +246,13 @@ def plot_results(
     params_list : list, optional
         List of parameter strings to display on the plot. Defaults to None.
     extra_envelopes : dict[str, np.ndarray], optional
-        Additional signals to plot. Defaults to None.
+        Additional signals to plot: the envelopes of a set, dotted, and, named
+        ``response_<set>``, the response of another set. Defaults to None.
     producer_signal : np.ndarray, optional
         Producer curve on the same time values, checked against the envelopes.
+        Defaults to None.
+    response_name : str, optional
+        The name of the set whose response pcc_signal is, which its label then gives.
         Defaults to None.
 
     Raises
@@ -272,6 +282,7 @@ def plot_results(
             event_x,
             params_list,
             watermark_text,
+            response_name,
         )
     if "html" in output_format:
         _plot_html(
@@ -282,6 +293,7 @@ def plot_results(
             event_x,
             params_list,
             watermark_text,
+            response_name,
         )
 
 
@@ -347,7 +359,16 @@ def _watermark_text() -> str:
 
 
 def _extra_envelope_color(name: str) -> str:
-    return "purple" if "overdamped" in name else "orange"
+    return "purple" if name.endswith(("overdamped", "Dmax")) else "orange"
+
+
+def _other_response(name: str) -> Optional[str]:
+    """The set whose response an additional signal is, or None if it is an envelope."""
+    return name.removeprefix(_RESPONSE_PREFIX) if name.startswith(_RESPONSE_PREFIX) else None
+
+
+def _response_label(label: str, response_name: Optional[str]) -> str:
+    return f"{label}, {response_name}" if response_name else label
 
 
 def _extra_envelope_label(name: str) -> str:
@@ -362,21 +383,39 @@ def _plot_png(
     event_x: float,
     params_list: Optional[list],
     watermark_text: str,
+    response_name: Optional[str],
 ) -> None:
     plt.figure(figsize=(8, 5))
 
     for name, signal in window.extra.items():
-        plt.plot(
-            window.time,
-            signal,
-            linestyle=":",
-            linewidth=1,
-            color=_extra_envelope_color(name),
-            alpha=0.7,
-            label=_extra_envelope_label(name),
-        )
+        if not _other_response(name):
+            plt.plot(
+                window.time,
+                signal,
+                linestyle=":",
+                linewidth=1,
+                color=_extra_envelope_color(name),
+                alpha=0.7,
+                label=_extra_envelope_label(name),
+            )
 
-    plt.plot(window.time, window.pcc, label=f"{magnitude} at PGU", linewidth=3)
+    plt.plot(
+        window.time,
+        window.pcc,
+        label=_response_label(f"{magnitude} at PGU", response_name),
+        linewidth=3,
+    )
+    for name, signal in window.extra.items():
+        other_response = _other_response(name)
+        if other_response:
+            plt.plot(
+                window.time,
+                signal,
+                linestyle="--",
+                linewidth=1.5,
+                color="blue",
+                label=_response_label(f"{magnitude} at PGU", other_response),
+            )
     plt.plot(window.time, window.lower, label=f"{magnitude} envelopes", linewidth=2, color="red")
     plt.plot(window.time, window.upper, linewidth=2, color="red")
     if window.producer is not None:
@@ -429,6 +468,7 @@ def _plot_html(
     event_x: float,
     params_list: Optional[list],
     watermark_text: str,
+    response_name: Optional[str],
 ) -> None:
     fig = go.Figure()
     fig.add_trace(
@@ -444,16 +484,17 @@ def _plot_html(
     )
 
     for name, signal in window.extra.items():
-        fig.add_trace(
-            go.Scatter(
-                x=window.time,
-                y=signal,
-                mode="lines",
-                line=dict(color=_extra_envelope_color(name), width=1, dash="dot"),
-                name=_extra_envelope_label(name),
-                opacity=0.7,
+        if not _other_response(name):
+            fig.add_trace(
+                go.Scatter(
+                    x=window.time,
+                    y=signal,
+                    mode="lines",
+                    line=dict(color=_extra_envelope_color(name), width=1, dash="dot"),
+                    name=_extra_envelope_label(name),
+                    opacity=0.7,
+                )
             )
-        )
 
     fig.add_trace(
         go.Scatter(
@@ -479,9 +520,21 @@ def _plot_html(
             y=window.pcc,
             mode="lines",
             line=dict(color="blue", width=3),
-            name=f"{magnitude} PGU",
+            name=_response_label(f"{magnitude} PGU", response_name),
         )
     )
+    for name, signal in window.extra.items():
+        other_response = _other_response(name)
+        if other_response:
+            fig.add_trace(
+                go.Scatter(
+                    x=window.time,
+                    y=signal,
+                    mode="lines",
+                    line=dict(color="blue", width=2, dash="dash"),
+                    name=_response_label(f"{magnitude} PGU", other_response),
+                )
+            )
     if window.producer is not None:
         fig.add_trace(
             go.Scatter(

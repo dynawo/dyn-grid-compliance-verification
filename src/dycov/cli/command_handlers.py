@@ -681,6 +681,7 @@ def _generate_gfm_envelopes(
             )
             return 1
         params.check_producer_values()
+        params.warn_of_former_damping_keys()
 
         use_parallel = config.get_boolean("Global", "parallel_pcs_validation", True)
         num_processes = config.get_int("Global", "parallel_num_processes", 4)
