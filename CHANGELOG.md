@@ -128,6 +128,33 @@ simulated as before. The impedance they settle on may differ slightly from the o
 IDA. `fault_search_solver_lib` and `fault_search_time_after_clearing`, in `[Dynawo]`, change both
 (#644, #830).
 
+### The phase jump envelopes of `PCS_RTE-IGFM1` follow the transfer function of the converter
+
+The envelopes of the phase jumps of `PCS_RTE-IGFM1` are built as RTE now builds its own: from the
+simulated response of the transfer function of the converter, a virtual synchronous machine whose
+PLL is a washout filter, whatever its damping. They change for every unit, since that response
+oscillates for values of D the former formulas treated as overdamped (#760). The decay of its
+peaks is timed on the response itself, as agreed with RTE, rather than when the peaks fall below
+5 % as in RTE's notebook: over the levels from 2.5 % to 10 % of the largest peak, so that close
+values of D give close envelopes, and until the response dies out, past the end of the curves if
+need be, so that the envelopes do not depend on where the curves end.
+
+Its tests name the new calculator, `calculator = PhaseJumpTransferFunction`, and its PCS sets it
+up: `RatioMin` and `RatioMax` at 0.7 and 1.3, now varying H and D in opposite directions;
+`Tpll`, the time constant of the PLL filter; `KddSlope` and `KddOffset`, the linear fit of the
+angle damping on D; and `MarginLowDelay`, the delay of the response scaled by `MarginLow`. Without
+them, or with a `Tpll` of 0, the calculator takes the values of RTE's notebook: 0.01 s, 0.1656,
+2.0022 and 0.01 s. It ignores `PmaxMOISTunnel` and `PminMOISTunnel`: its envelopes stop at the
+limits of the unit and, on the inner side, at ±(1 − tunnel), and no longer collapse to a flat
+0.95 pu.
+
+Any other phase jump PCS keeps `calculator = PhaseJump` and the envelopes it had, and so does a
+whole copy of `PCS_RTE-IGFM1` of your own in the configuration directory. A copy that sets only
+some keys takes the others from the packaged PCS, the new calculator and its `RatioMin` and
+`RatioMax` of 0.7 and 1.3 included: to keep the former envelopes, set `calculator = PhaseJump`,
+`RatioMin = 0.9` and `RatioMax = 1.1` in it. Name the new calculator in the tests of a PCS of your
+own, and set the values above, to move it to the new method.
+
 ### The IEC workbook carries the tables of the models
 
 The IEC template, now version 1.4.0, lays out the tables its models read point by point: the

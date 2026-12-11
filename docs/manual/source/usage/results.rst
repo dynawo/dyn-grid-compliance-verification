@@ -101,8 +101,8 @@ Each OC folder contains the data generated for that specific test:
 GFM Envelope Generation Results
 ---------------------------------
 
-GFM analysis produces a different set of outputs, since no simulation is
-involved. Results are written directly under ``Results/PCS_RTE-IGFMx/``,
+GFM analysis produces a different set of outputs, since no Dynawo simulation
+is involved. Results are written directly under ``Results/PCS_RTE-IGFMx/``,
 organized by disturbance scenario and operating condition:
 
 .. code-block:: text

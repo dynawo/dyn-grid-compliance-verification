@@ -322,7 +322,7 @@ class GridForming:
         x_eff: float,
     ) -> _Envelopes:
         """
-        Computes analytical response envelopes delegating to the specific calculator.
+        Computes the response envelopes delegating to the specific calculator.
 
         Parameters
         ----------

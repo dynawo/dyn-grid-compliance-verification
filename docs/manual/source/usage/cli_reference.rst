@@ -52,8 +52,8 @@ the ``Dynawo/Zone3`` half of the conversion is used.
 dycov generate_gfm_envelopes
 ----------------------------
 
-Analytically computes GFM admissible response envelopes. No Dynawo model
-required — only a ``Producer.ini`` file.
+Computes GFM admissible response envelopes from the parameters of the unit.
+No Dynawo model required — only a ``Producer.ini`` file.
 
 .. include:: helps/generate_gfm_envelopes.rst
 

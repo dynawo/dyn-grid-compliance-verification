@@ -7,18 +7,19 @@ Overview
 
 The Grid-Forming (GFM) Envelope Generation Module computes and visualizes the
 theoretical dynamic response envelopes of a GFM asset under various simulated
-grid events. It works analytically — no time-domain simulation is involved.
+grid events. No network model nor Dynawo simulation is involved.
 
 Given a set of GFM unit parameters (damping, inertia, effective reactance),
-the module solves the second-order differential equations that govern the
-unit's dynamic behavior and generates a nominal response signal together with
+the module computes the dynamic response of the unit, from closed-form
+solutions or, for the phase jumps of ``PCS_RTE-IGFM1``, by simulating its
+transfer function, and generates a nominal response signal together with
 upper and lower tolerance envelopes. These envelopes account for the
 parametric variations in **Damping (D)** and **Inertia (H)** that characterize
 the uncertainty band of the GFM response.
 
 The module handles four disturbance families:
 
-* **Phase Jump** — active power response to a sudden grid voltage angle change.
+* **Phase Jump** — active current response to a sudden grid voltage angle change.
 * **Amplitude Step** — reactive current response to a grid voltage amplitude step.
 * **RoCoF** (Rate of Change of Frequency) — active power response to a
   frequency ramp.
@@ -73,14 +74,25 @@ This is where the mathematical modeling lives. The structure follows the
   which establishes a common interface and provides shared helper methods
   (see :ref:`gfm_abc` below).
 
-* Concrete calculators, one per disturbance family:
+* Concrete calculators, one per disturbance family and two for the phase jump:
 
-  * ``phase_jump.py`` (``PhaseJump``) — active power response to a phase jump.
+  * ``phase_jump.py`` (``PhaseJump``) — active current response to a phase jump,
+    from the closed-form solutions of the swing equation.
 
     .. image:: ../../GFM_Flowchart/phase_jump.*
        :width: 70%
        :align: center
        :alt: Phase Jump calculation flowchart
+
+  * ``phase_jump_transfer_function.py`` (``PhaseJumpTransferFunction``) — active
+    current response to a phase jump, simulated from the transfer function of
+    the converter as in RTE's notebook. ``PCS_RTE-IGFM1`` uses it; any other
+    phase jump PCS keeps ``PhaseJump`` unless it names this one.
+
+    .. image:: ../../GFM_Flowchart/phase_jump_transfer_function.*
+       :width: 70%
+       :align: center
+       :alt: Phase Jump from the transfer function calculation flowchart
 
   * ``amplitude_step.py`` (``AmplitudeStep``) — reactive current response to
     a voltage amplitude step.
@@ -168,8 +180,8 @@ Key helper methods
     Rejects a time vector the envelopes cannot be calculated on: one that is
     not a one-dimensional array of floats or signed integers, has fewer than two
     points, or is not finite, strictly increasing and evenly spaced, as the
-    delays of the calculators assume. The amplitude step, RoCoF and SCR jump calculators call
-    it before anything else.
+    delays of the calculators assume. The amplitude step, RoCoF and SCR jump
+    calculators call it before anything else.
 
 ``_natural_frequency()``
     Computes the natural frequency of the swing equation of the unit on the
@@ -180,7 +192,10 @@ Key helper methods
     Shift a signal in time, holding a constant value meanwhile: the first one
     by the EMT delay, holding the signal's initial value, which is how the
     amplitude step and RoCoF calculators turn RMS envelopes into EMT ones.
-    The other calculators call ``_apply_delay()`` with values of their own.
+    The other calculators call ``_apply_delay()`` with values of their own: in
+    EMT mode ``PhaseJumpTransferFunction`` holds P0 in its response and, in its
+    envelopes, the span from P0 to the values they start from after the delay
+    (``_delay_by_emt_from_p0()``).
 
 ``_calculate_epsilon_initial_check()``
     Computes the **damping ratio** :math:`\varepsilon` to determine whether
@@ -201,7 +216,8 @@ Key helper methods
 Concrete calculator pattern
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Each concrete calculator follows the same internal structure:
+The ``PhaseJump``, SCR jump and RoCoF calculators follow the same internal
+structure:
 
 1. **Initialization** — stores event-specific parameters.
 2. **Main calculation** (``calculate_envelopes``) — orchestrates the
@@ -211,6 +227,48 @@ Each concrete calculator follows the same internal structure:
    ratio :math:`\varepsilon` of the set of D and H.
 4. **Analytical solution** — the ``_get_*damped_delta_p_base`` methods
    implement the closed-form solutions to the second-order ODEs.
+
+The ``PhaseJumpTransferFunction`` calculator does not tell the two regimes
+apart. It builds the transfer function of the converter, a virtual synchronous
+machine whose PLL is a washout filter (time constant ``Tpll``) and whose angle
+damping is the linear function ``KddSlope`` :math:`\cdot D +` ``KddOffset``,
+and simulates its response to the phase step with ``scipy.signal.lsim``, for
+the nominal :math:`H, D` and for two variations that move them in opposite
+directions (:math:`H \cdot` ``RatioMin`` with :math:`D \cdot` ``RatioMax``,
+and the reverse). The envelopes are the maximum and minimum of those
+responses, of the nominal one scaled by ``1 + MarginHigh`` and by
+``1 - MarginLow`` (the latter also delayed by ``MarginLowDelay``, to which the
+EMT delay adds in EMT mode), and of an exponential bounding the decay of the
+peaks of the scaled-up one, widened by the tunnel. They stop at the limits of
+the unit, and the inner side at :math:`\pm(1 - tunnel)`.
+
+The exponential starts at the largest peak of the scaled-up response. RTE's
+reference notebook gives it the time constant that takes it to 5 % of that peak
+when the line between two consecutive peaks crosses 5 %. That time jumps
+whenever a peak is close to 5 %, and the envelope then moves between close
+values of D: by 0.22 pu around D = 493 at SCR 10, for a jump of
+:math:`0.3 \cdot (X_{eff} + X_{grid})`, and, timing instead when the response
+itself falls below 5 % for good, by 0.26 pu around D = 1934 at SCR 2. As
+agreed with RTE, DyCoV times the decay on the response, over the levels from
+2.5 % to 10 % of the peak (``PHASE_JUMP_DECAY_LEVELS``, an octave either side of
+5 %): the response falls below a level for good when the largest value it still
+reaches drops below it, and the time constant is that of the exponential that
+falls below those levels, on average, when the response does, so that the area
+of the decay of the response between those levels equals the exponential's.
+For a response that decays as an exponential it is that exponential, and it
+changes smoothly with D. The decay is timed whole: the response is simulated on
+the steps of the time vector until its slowest mode has fallen to
+``PHASE_JUMP_DECAY_RESIDUE``, past the end of the vector if need be, so that the
+envelopes do not depend on where the curves end. That simulation stops at
+``PHASE_JUMP_DECAY_MAX_HORIZON_S`` after the jump, and a response that has not
+fallen to 10 % by then, which only a converter that hardly damps it gives,
+decays as the slowest mode of the converter.
+
+On a time vector like the notebook's, which starts 1 s before the jump in steps
+of 5 ms, DyCoV reproduces the responses of RTE's reference notebook, and its
+envelopes but for that bound, which only narrows them during the decay of the
+peaks: by up to 0.03 pu and 0.06 pu for D = 200 and D = 350 in the notebook's
+examples.
 
 As an example, the ``RoCoF`` calculator models a finite-duration frequency
 ramp using the **superposition principle**: it computes the response to a
