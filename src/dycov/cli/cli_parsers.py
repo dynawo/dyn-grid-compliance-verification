@@ -467,9 +467,10 @@ def _add_gfm_envelopes_argument(parser: argparse.ArgumentParser) -> None:
         arg_type=Path,
         help_msg=(
             "Path to the output of 'dycov generate_gfm_envelopes', whose envelopes the curves "
-            "of the Grid Forming tests of the DTR Fiche I18 are checked against instead of "
-            "being generated from the INI files of the producers: a subdirectory per producer, "
-            "named after it, or one output for all of them."
+            "of the Grid Forming tests of the DTR Fiche I18, delivered or simulated on the model "
+            "of the PGU, are checked against instead of being generated from the INI files of "
+            "the producers: a subdirectory per producer, named after it, or one output for all "
+            "of them."
         ),
         completion=shtab.DIRECTORY,
     )
@@ -802,8 +803,8 @@ def _add_performance_subparser(subparsers: argparse._SubParsersAction) -> None:
         usage=(
             "dycov performance -e EXCEL  [-h] [-l LAUNCHER] [-o OUTPUT] [-p PCS] [-od]"
             " [--curves-only]\n"
-            "       dycov performance -m MODEL  [-c CURVES] [-h] [-l LAUNCHER] [-o OUTPUT]"
-            " [-p PCS] [-od] [--curves-only]\n"
+            "       dycov performance -m MODEL  [-c CURVES] [-h] [-l LAUNCHER] [-g GFM_ENVELOPES]"
+            " [-o OUTPUT] [-p PCS] [-od] [--curves-only]\n"
             "       dycov performance -c CURVES [-h] [-l LAUNCHER] [-g GFM_ENVELOPES] [-o OUTPUT]"
             " [-p PCS] [-od]"
         ),

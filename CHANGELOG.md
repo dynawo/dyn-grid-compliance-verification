@@ -85,8 +85,11 @@ implementation fits six poles whatever the curve holds, the fit takes only the p
 modes present, which `damping_rank_tolerance` and `damping_rank_gap` of the `[GFM]` section set:
 it finds a small, poorly damped oscillation on top of the transient of a test, which six poles
 miss, and the kink of a current limit gives it no false one, though it can hide an oscillation
-riding on it. A run on a model leaves those tests out, as does a run on an
-earlier revision or for an installation of another type. The curves of a test hold the active and
+riding on it. A run on the Dynawo model of the installation (`-m`) simulates those tests on the
+model of the PGU, which the `Zone1` subdirectory of the model holds as in a model validation, as
+the Zone 1 of the Fiche I16.2 simulates their events, at the operating points of the fiche in pu
+of `Pnom` (#897); without that directory it leaves them out, as does a run on an earlier revision
+or for an installation of another type. The curves of a test hold the active and
 reactive currents and the voltage at the terminals of the converter (the PGU), unfiltered, since
 the fiche sets no filter for them (which one it should take is pending RTE). They cover the whole
 envelope, or stop once they show the steady state of the unit, inside the final band of the

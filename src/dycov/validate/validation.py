@@ -35,6 +35,7 @@ from dycov.files import manage_files
 from dycov.gfm import report as gfm_report
 from dycov.gfm.parameters import GFMParameters
 from dycov.gfm.producer import GFMProducer
+from dycov.gfm.verification import model_curves
 from dycov.logging import dycov_logging, worker_initializer
 from dycov.model.benchmark import Summary, altered_criteria
 from dycov.model.pcs import Pcs
@@ -132,8 +133,9 @@ def _validate_pcs(pcs_args) -> tuple:
 
 
 def _check_grid_forming_pcs(pcs: Pcs, parameters: GFMParameters, summary_list: list) -> tuple:
-    """Checks the producer curves of every Grid Forming test of the PCS against its envelopes,
-    instead of simulating the test, and writes the section of the PCS in the report.
+    """Checks the curves of every Grid Forming test of the PCS against its envelopes, those the
+    producer delivers or those simulated on the model of its PGU, and writes the section of the
+    PCS in the report.
 
     Parameters
     ----------
@@ -268,8 +270,9 @@ class Validation:
         if selected_pcs:
             if self.__is_grid_forming_pcs(selected_pcs) and not self._checks_grid_forming_curves:
                 dycov_logging.get_logger("Validation").warning(
-                    f"{selected_pcs} is checked on the curves of the producer (-c), so a run on "
-                    "a model leaves it out"
+                    f"{selected_pcs} is checked on the curves of the producer (-c), or on the "
+                    f"model of the PGU in a {model_curves.ZONE1} directory of the model, which "
+                    "this one has not, so the run leaves it out"
                 )
                 return []
             validation_pcs.add(selected_pcs)
@@ -346,8 +349,8 @@ class Validation:
 
     def __checks_grid_forming_curves(self) -> bool:
         """Whether the run checks the curves of the Grid Forming tests of the DTR Fiche I18: a
-        performance verification of a storage given its curves. DyCoV does not simulate those
-        tests, so a run on a model leaves them out.
+        performance verification of a storage given its curves, or given its model when the
+        model holds that of the PGU, in its Zone1 directory, on which those tests are simulated.
 
         Returns
         -------
@@ -363,16 +366,21 @@ class Validation:
                 )
             return False
         if self._parameters.is_dynawo_model_valid():
+            pgu_model = self._parameters.get_producer().get_producer_path() / model_curves.ZONE1
+            if pgu_model.is_dir():
+                return True
             logger.info(
                 "The Grid Forming tests of the DTR Fiche I18 are checked on the curves of the "
-                "producer (-c), DyCoV does not simulate them"
+                f"producer (-c), or simulated on the model of the PGU, which {pgu_model} would "
+                "hold"
             )
             return False
         return True
 
     def __get_grid_forming_pcs(self) -> set:
         """Determines which of the PCS to validate are Grid Forming PCS, whose tests are checked
-        against envelopes instead of being simulated.
+        against envelopes, on the curves of the producer or on those simulated on the model of
+        its PGU.
 
         Returns
         -------
@@ -464,11 +472,13 @@ class Validation:
             raise FileNotFoundError(f"The producer {producer_name} has no INI file")
 
         envelopes = self.__get_envelopes_path(producer_name)
+        model = producer.get_producer_path() if producer.is_dynawo_model() else None
         parameters = GFMParameters(
             self._parameters,
             GFMProducer(producer_ini),
-            producer_curves=producer.get_producer_curves_path(),
+            producer_curves=None if model else producer.get_producer_curves_path(),
             envelopes=envelopes,
+            model=model,
         )
         logger = dycov_logging.get_logger("Validation")
         if envelopes is not None:
@@ -556,6 +566,14 @@ class Validation:
                 dycov_logging.get_logger("Validation").info(
                     f"{producer_name} is a storage installation of type {category}, and the DTR "
                     "Fiche I18 applies to types C and D: its Grid Forming tests are not run"
+                )
+            elif self._parameters.is_dynawo_model_valid():
+                pgu_model = (
+                    self._parameters.get_producer().get_producer_path() / model_curves.ZONE1
+                )
+                dycov_logging.get_logger("Validation").info(
+                    f"The Grid Forming tests of the DTR Fiche I18 of {producer_name} are "
+                    f"simulated on the model of the PGU in {pgu_model}"
                 )
         return self._grid_forming_categories[producer_name] in _GRID_FORMING_CATEGORIES
 

@@ -96,12 +96,59 @@ def check(
     ValueError
         If the event time declared by the producer lies outside its curves.
     """
-    logger = dycov_logging.get_logger("GFMCompliance")
     curves = _read_producer_curves(curves_path, working_path, test_name, event_time)
     if curves is None:
-        logger.warning(f"No producer curves for the test in '{curves_path}'")
+        dycov_logging.get_logger("GFMCompliance").warning(
+            f"No producer curves for the test in '{curves_path}'"
+        )
         return CurvesCheck(Compliance.WithoutProducerCurves, None, None, [])
+    return check_curves(
+        curves,
+        magnitude,
+        time_array,
+        event_time,
+        event_duration,
+        lower_envelope,
+        upper_envelope,
+    )
 
+
+def check_curves(
+    curves: pd.DataFrame,
+    magnitude: str,
+    time_array: np.ndarray,
+    event_time: float,
+    event_duration: float,
+    lower_envelope: np.ndarray,
+    upper_envelope: np.ndarray,
+) -> CurvesCheck:
+    """Checks the curves of a test, with its event at the event time of the envelope, against
+    its envelope and the damping criterion.
+
+    Parameters
+    ----------
+    curves: pd.DataFrame
+        The curves at the PGU terminals, in pu of Pnom, with a 'time' column.
+    magnitude: str
+        Magnitude the envelope bounds, 'Ip' or 'Iq'.
+    time_array: np.ndarray
+        Time values of the envelope.
+    event_time: float
+        Time of the event in the envelope and in the curves.
+    event_duration: float
+        Duration of the event, 0 for an event made of a single step.
+    lower_envelope: np.ndarray
+        Lower envelope.
+    upper_envelope: np.ndarray
+        Upper envelope.
+
+    Returns
+    -------
+    CurvesCheck
+        The compliance of the test, the curve on the time values of the envelope (NaN where
+        the curve does not reach), the envelope check and every oscillating mode found.
+    """
+    logger = dycov_logging.get_logger("GFMCompliance")
     missing = [magnitude for magnitude, curve in _CURVES.items() if curve not in curves]
     if missing:
         logger.warning(f"The producer curves of the test miss {', '.join(missing)}")
@@ -148,6 +195,27 @@ def _read_producer_curves(
         t_event_curves=importer.metadata.get_float("sim_t_event_start"),
         t_event_reference=event_time,
     )
+
+
+def on_envelope_time(curves: pd.DataFrame, magnitude: str, time_array: np.ndarray) -> np.ndarray:
+    """
+    The curve of the magnitude an envelope bounds, at the time values of the envelope.
+
+    Parameters
+    ----------
+    curves: pd.DataFrame
+        The curves at the PGU terminals, with a 'time' column.
+    magnitude: str
+        Magnitude the envelope bounds, 'Ip' or 'Iq'.
+    time_array: np.ndarray
+        Time values of the envelope.
+
+    Returns
+    -------
+    np.ndarray
+        The curve, NaN outside the time it covers.
+    """
+    return _on_envelope_time(curves, _CURVES[magnitude], time_array)
 
 
 def _on_envelope_time(curves: pd.DataFrame, curve: str, time_array: np.ndarray) -> np.ndarray:

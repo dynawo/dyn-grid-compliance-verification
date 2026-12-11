@@ -363,8 +363,10 @@ The performance verification of a storage installation of type C or D given
 its curves, `dycov performance -c`, runs the tests of the DTR Fiche I18 along
 with those of the other fiches, as `PCS_RTE-I18z1`; the fiche is one the
 revision 20260723 of the DTR adds, so a run on an earlier revision leaves it
-out. The tests are not simulated, and a run on a Dynawo model leaves them out
-too: the curves of each test, among the curves of the producer
+out. A run on the Dynawo model of the installation (`-m`) simulates them on
+the model of the PGU in the `Zone1` subdirectory of the model, laid out as in a
+model validation, and leaves them out when there is none. Given its curves, the
+curves of each test, among the curves of the producer
 (`ProducerCurves/<producer>/PCS_RTE-I18z1.<scenario>.<OC>.csv` and its `.dict`),
 are checked against the envelopes of the test and the damping criterion of the
 fiche. The `[DEFAULT]` section of the `Producer.ini` describes the

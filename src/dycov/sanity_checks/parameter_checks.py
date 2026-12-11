@@ -304,16 +304,20 @@ def check_internal_line(line: LineParams) -> None:
         )
 
 
+# The shortest simulation, in seconds, that lets every compliance test be completed
+MIN_SIMULATION_DURATION = 60.0
+
+
 def check_simulation_duration(time: float) -> None:
-    """Check if the simulation time is greater than 60 seconds, the minimum time to guarantee that
-    all compliance tests can be completed.
+    """Check if the simulation time is greater than MIN_SIMULATION_DURATION, the minimum time to
+    guarantee that all compliance tests can be completed.
 
     Parameters
     ----------
     time: float
         Total simulation time in seconds.
     """
-    if time < 60:
+    if time < MIN_SIMULATION_DURATION:
         dycov_logging.get_logger("Sanity Checks").warning(
             "The time for the simulation is very short, it is recommended to use a minimum of 60s"
         )

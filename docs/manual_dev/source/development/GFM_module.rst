@@ -51,14 +51,19 @@ parallel using Python's ``multiprocessing`` library.
 simulation case. It coordinates the process for one specific event: it obtains
 the envelopes, by invoking the appropriate calculator or by reading back those
 of a previous generation, checks the producer curves against them when they
-are given, and calls the output functions to save the results.
+are given, or those it simulates on the model of the PGU
+(``verification/model_curves.py``), and calls the output functions to save the
+results.
 
-The performance verification of a storage given its curves
-(``validate/validation.py``) runs the same pipeline for every producer: the
-Grid Forming PCS of ``gfm/BESS`` join the PCS of ``performance/BESS``, and
-``_check_grid_forming_pcs`` generates them instead of simulating them, with a
-``GFMParameters`` by producer that names its curves and, when ``-g`` is given,
-the directory of its envelopes.
+The performance verification of a storage (``validate/validation.py``) runs the
+same pipeline for every producer: the Grid Forming PCS of ``gfm/BESS`` join the
+PCS of ``performance/BESS``, and ``_check_grid_forming_pcs`` generates them, with
+a ``GFMParameters`` by producer that names its curves, or its model, and, when
+``-g`` is given, the directory of its envelopes. On a model,
+``Zone1Simulation`` simulates each test as the Zone 1 of the Fiche I16 (Type
+C/D) simulates its events, with a description of the user of that PCS that
+gives it the operating point, the short-circuit ratio, in the base of Pnom, and
+the event of the I18 test.
 
 Parameter and data management
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

@@ -295,7 +295,9 @@ each back as it draws it (`take_curves_back`), and `_validate_pcs` discards the 
 `has_required_curves` has written its curves: `Benchmark` gives it the outcome of the simulation
 (`Compliance.Simulated` or a failure) without running the checks, and `Validation` logs the summary
 (`report.log_summary`) without the figures or the PDF. The tree is the same minus `results.json` and the
-report, which is all the anonymizer needs; the curve regeneration of the examples runs this way.
+report, which is all the anonymizer needs; the curve regeneration of the examples runs this way. The
+Grid Forming tests of I18 simulated on a model stop at `Simulated` too, and keep the `results.json`
+and the figures of their envelopes.
 
 Output naming (`curves/naming.py`): internals use `BusPDR_BUS_*` everywhere, but Zone 1
 outputs (saved CSVs, report/figure labels) rename the bus to `InternalNode1` — PDR is
@@ -336,18 +338,28 @@ step-response appendix). `report.compile_pdf` runs pdflatex three times for both
 page per test the contents span several pages, and only a third pass numbers them right.
 
 **I18 in the performance**: `Validation` (`validate/validation.py`) adds the PCS of `gfm/BESS` to
-those of `performance/BESS` for a storage given its curves (`_GRID_FORMING_UNITS`,
-`__checks_grid_forming_curves`: a run on a model leaves them out, DyCoV does not simulate them)
-whose installation is of type C or D (`__takes_grid_forming_tests`, `get_generator_category` on
-`[DEFAULT]`), and gives each producer a `GFMParameters` of its own: its INI (`ModelProducer.get_producer_ini`,
-which describes the PGU: `[GFM Parameters]` with an optional `emt`, Pmin from
-`p_max_consumption`), its curves, and the envelopes of `-g` (`<dir>/<producer>/` or `<dir>`).
-`_validate_pcs` sends a GFM PCS to `_check_grid_forming_pcs`, which generates instead of
-simulating, turns each `GFMTestReport` into a `Summary` and writes the section for the tests with
-`show_report()`, with the criteria the user altered (`[GFM]` is a section of the norm, which
+those of `performance/BESS` for a storage given its curves, or its model when the model holds
+that of the PGU in `Zone1/` (`_GRID_FORMING_UNITS`, `__checks_grid_forming_curves`; without it a
+run on a model leaves them out), whose installation is of type C or D (`__takes_grid_forming_tests`,
+`get_generator_category` on `[DEFAULT]`), and gives each producer a `GFMParameters` of its own: its
+INI (`ModelProducer.get_producer_ini`, which describes the PGU: `[GFM Parameters]` with an optional
+`emt`, Pmin from `p_max_consumption`), its curves or its model, and the envelopes of `-g`
+(`<dir>/<producer>/` or `<dir>`). `_validate_pcs` sends a GFM PCS to `_check_grid_forming_pcs`,
+which generates its tests, turns each `GFMTestReport` into a `Summary` and writes the section for
+the tests with `show_report()`, with the criteria the user altered (`[GFM]` is a section of the norm, which
 `altered_criteria(grid_forming=True)` names for these tests alone). `GridForming._obtain_envelopes`
 checks the values of the unit (`check_producer_values`, which `generate_gfm_envelopes` also runs
-once) before each test, so a value no envelope can use makes it `InvalidTest`. Without
+once) before each test, so a value no envelope can use makes it `InvalidTest`. On a model,
+`GFMParameters.get_model_simulation` gives `gfm/verification/model_curves.Zone1Simulation`, which
+`GridForming._check_simulated_curves` calls instead of reading curves: it lays the model out as a
+model validation reads it (`Zone1`, the root files as `Zone3`), loads the layers of `PCS_RTE-I16z1`
+(Type C/D) with a user layer (`fiche_test`, `_write_test`) that gives the test its I18 operating
+point in pu of Pnom, its SCR rebased from Pnom to the SNom of the unit (in an SCR jump, the weaker
+ratio as `SCR` and the stronger as `switched_SCR`, the line the jump closes or opens), its event and a
+`[Dynawo] simulation_stop` at the end of the envelopes, no sooner than
+`parameter_checks.MIN_SIMULATION_DURATION`, runs `DynawoCurves.obtain_simulated_curve`,
+puts the layers back and hands `curves_compliance.check_curves` the unfiltered currents in pu of
+Pnom, its event at that of the envelopes (`Simulated` alone with `--curves-only`). Without
 envelopes nor `[GFM Parameters]` a test is `Compliance.WithoutEnvelopes`; curves missing U, Ip or
 Iq, or stopping before the end of the envelope without the unit settled (inside the final band
 over the last `[GFM] steady_state_duration`, after the event: `_settled`), are

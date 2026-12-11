@@ -13,6 +13,7 @@ read from the directory given or else generated from the INI file of the produce
 
 import logging
 from pathlib import Path
+from typing import Optional
 
 import pytest
 
@@ -43,9 +44,17 @@ def _fiche_i18_revision(dtr_revision):
 class _Producer:
     """A storage given by its curves: an INI file next to the directory of the curves."""
 
-    def __init__(self, tmp_path: Path, sim_type: int, gfm_parameters: str, p_max: float):
+    def __init__(
+        self,
+        tmp_path: Path,
+        sim_type: int,
+        gfm_parameters: str,
+        p_max: float,
+        model: Optional[Path] = None,
+    ):
         self._sim_type = sim_type
         self._p_max = p_max
+        self._model = model
         self._curves = tmp_path / "ProducerCurves"
         self._curves.mkdir(parents=True)
         (self._curves / "Producer.ini").write_text(
@@ -66,7 +75,13 @@ class _Producer:
         return self._curves / f"{filename}.ini"
 
     def get_producer_curves_path(self):
-        return self._curves
+        return None if self._model else self._curves
+
+    def is_dynawo_model(self):
+        return self._model is not None
+
+    def get_producer_path(self):
+        return self._model if self._model else self._curves
 
 
 class _Parameters:
@@ -79,8 +94,13 @@ class _Parameters:
         dynawo_model=False,
         selected_pcs=None,
         p_max=40,
+        pgu_model=False,
     ):
-        self._producer = _Producer(tmp_path, sim_type, gfm_parameters, p_max)
+        model = None
+        if dynawo_model:
+            model = tmp_path / "Model"
+            (model / "Zone1" if pgu_model else model).mkdir(parents=True)
+        self._producer = _Producer(tmp_path, sim_type, gfm_parameters, p_max, model)
         self._working_dir = tmp_path / "working"
         self._output_dir = tmp_path / "Results"
         self._envelopes = envelopes
@@ -138,10 +158,48 @@ def test_a_storage_installation_of_type_b_is_not_given_the_grid_forming_pcs(tmp_
     assert any("of type B" in record.getMessage() for record in caplog.records)
 
 
-def test_a_storage_given_its_model_is_not_given_the_grid_forming_pcs(tmp_path):
-    pcs_list = _pcs_list(_Parameters(tmp_path, ELECTRIC_PERFORMANCE_BESS, dynawo_model=True))
+def test_a_storage_given_its_model_without_that_of_its_pgu_is_not_given_the_grid_forming_pcs(
+    tmp_path, caplog
+):
+    with caplog.at_level(logging.INFO, logger="DyCoV"):
+        pcs_list = _pcs_list(_Parameters(tmp_path, ELECTRIC_PERFORMANCE_BESS, dynawo_model=True))
 
     assert not any(pcs == _I18 for pcs, _, _ in pcs_list)
+    assert any(
+        f"which {tmp_path / 'Model' / 'Zone1'} would hold" in record.getMessage()
+        for record in caplog.records
+    )
+
+
+@pytest.mark.parametrize("p_max, said", [(40, True), (1, False)])
+def test_the_simulation_on_the_pgu_is_said_for_an_installation_of_type_c_or_d_alone(
+    tmp_path, caplog, p_max, said
+):
+    parameters = _Parameters(
+        tmp_path, ELECTRIC_PERFORMANCE_BESS, dynawo_model=True, pgu_model=True, p_max=p_max
+    )
+
+    with caplog.at_level(logging.INFO, logger="DyCoV"):
+        _pcs_list(parameters)
+
+    assert (
+        any(
+            "are simulated on the model of the PGU" in record.getMessage()
+            for record in caplog.records
+        )
+        == said
+    )
+
+
+def test_a_storage_given_its_model_and_that_of_its_pgu_simulates_the_grid_forming_pcs(tmp_path):
+    parameters = _Parameters(
+        tmp_path, ELECTRIC_PERFORMANCE_BESS, dynawo_model=True, pgu_model=True
+    )
+
+    gfm_parameters = next(args for pcs, _, args in _pcs_list(parameters) if pcs == _I18)
+
+    assert gfm_parameters.get_producer_curves_path() is None
+    assert gfm_parameters.get_model_simulation("Producer") is not None
 
 
 def test_a_storage_given_its_curves_and_the_grid_forming_pcs_alone_is_given_that_pcs(tmp_path):
@@ -159,7 +217,8 @@ def test_a_storage_given_its_model_and_the_grid_forming_pcs_alone_is_given_none(
 
     warnings = [record.getMessage() for record in caplog.records if record.levelname == "WARNING"]
     warning = (
-        f"{_I18} is checked on the curves of the producer (-c), so a run on a model leaves it out"
+        f"{_I18} is checked on the curves of the producer (-c), or on the model of the PGU in a "
+        "Zone1 directory of the model, which this one has not, so the run leaves it out"
     )
     assert pcs_list == []
     # The message may carry the prefix of the test context an earlier test left

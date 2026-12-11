@@ -309,12 +309,32 @@ verification applies.
 Grid Forming tests in the performance verification
 --------------------------------------------------
 
-The performance verification of a storage unit given its curves (``dycov
-performance -c``) runs the tests of the DTR Fiche I18 along with those of the
-other fiches, under ``PCS_RTE-I18z1``; a power park module or a synchronous
-machine is not given them. They are not simulated, and a verification run on a
-Dynawo model (``-m``) leaves them out: the curves the producer delivers for
-them are checked against their envelopes, which are:
+The performance verification of a storage unit runs the tests of the DTR Fiche
+I18 along with those of the other fiches, under ``PCS_RTE-I18z1``; a power park
+module or a synchronous machine is not given them. Given the curves of the
+producer (``dycov performance -c``), it checks those the producer delivers for
+the tests. Given the Dynawo model of the installation (``-m``), it simulates the
+tests on the model of the PGU, which the ``Zone1`` subdirectory of the model
+holds, laid out as the Zone 1 of a model validation (its DYD, PAR and INI
+files), next to the files of the installation; a model without it leaves the
+tests out, and one with several PGU makes them invalid. Each test is simulated
+on the grid of the version Type C/D of the Fiche I16, whose Zone 1 runs the same
+events, with the values of the test the envelopes are drawn from: its operating
+point, its short-circuit ratio and its event, all in the base of ``Pnom``, as
+the PCS, or a description of the user of ``PCS_RTE-I18z1``, defines them, so
+the ``[GFM Parameters]`` section is needed even when the envelopes are given
+with ``-g``; a description of the user of that Zone 1 plays no part. The
+currents at the PGU terminals, in pu of ``Pnom`` too, are checked as delivered
+curves are, and the simulation lasts until the envelopes end, a minute at the
+least. A test that
+Dynawo cannot simulate is reported as a failed simulation, and the jumps of the
+short-circuit ratio are not applicable at OC1, which that Zone 1 does not run:
+at no power the jump moves no current. As in that Zone 1, the grid ramps to its
+initial frequency before a RoCoF test, so a unit with a frequency droop starts
+the test away from its operating point, outside its envelope, and fails it.
+With ``--curves-only`` the simulated tests are not checked. Otherwise the
+curves, delivered or simulated, are checked against the envelopes of the test,
+which are:
 
 * read from the directory given with ``-g``/``--gfm-envelopes``, the output of
   ``dycov generate_gfm_envelopes`` for the producer. It holds a subdirectory
