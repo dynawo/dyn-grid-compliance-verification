@@ -158,7 +158,8 @@ still names the shared template, and its report draws both circuits one over the
 again from the package, or write `\ProducerFiles.circuit_z1_fault.tikz` and
 `\ProducerFiles.circuit_z1_setpoint.tikz` where it names the schematics (#793). Such a copy also
 lacks the figure of the frequency of the converter that the RoCoF tests of the Fiche I16.2 draw
-(#813).
+(#813), and the node the converter of a Dynawo model controls, InternalNode1 or InternalNode2,
+which the captions of its active and reactive power now name in parentheses (#902).
 
 ### The logo at the root of your report templates is used
 
@@ -168,6 +169,12 @@ illustration of the appendix `step_response_characteristics.png` placed at the r
 the report never read that folder, and every run put the packaged logo and placeholder back
 there. The copies that earlier releases left there are now taken as yours, so delete them unless
 you replaced them, or a later change of the packaged ones will not reach your reports (#893).
+
+### The captions of the powers of Zone 1 name the node the converter controls
+
+In the report of a Zone 1 Dynawo model, the figures of the active and reactive power at the point
+the converter controls name that node in their caption, InternalNode1 or InternalNode2. Curves
+supplied without a model do not state it, and their captions stay without it (#902).
 
 ### Fixed
 
