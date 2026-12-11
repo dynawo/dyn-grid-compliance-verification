@@ -621,14 +621,15 @@ class GFMParameters:
     def get_pmin_mois_tunnel(self) -> float:
         """
         Retrieves the minimum power limit for the MOIS tunnel, which the PCS may give as a
-        fraction of Pnom, as it gives its operating points.
+        fraction of Pnom, as it gives its operating points; without it, the opposite of the
+        maximum one, as the PCS of the tool that set them do.
 
         Returns
         -------
         float
             The minimum power limit in pu.
         """
-        return self.__power_limit("PminMOISTunnel", 0.95)
+        return self.__power_limit("PminMOISTunnel", -self.get_pmax_mois_tunnel())
 
     def __power_limit(self, option: str, default_value: float) -> float:
         definition = self.__get_value(option)

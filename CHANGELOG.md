@@ -579,6 +579,10 @@ supplied without a model do not state it, and their captions stay without it (#9
 - The RoCoF tests of `PCS_RTE-IGFM4` run the four frequency profiles at a short-circuit ratio of
   2 first, `S_Rocof1`–`4`, and of 10 next, `S_Rocof5`–`8`, as Fiche I18 and the reference
   envelopes of RTE do: they ran them the other way round (#906).
+- A Grid Forming PCS of your own that leaves out `PminMOISTunnel` takes the opposite of its
+  `PmaxMOISTunnel` (−0.95 when it sets neither), as the PCS of the tool that set them do, where it
+  took 0.95: the envelopes of its SCR jumps, RoCoF tests and phase jumps of `calculator =
+  PhaseJump` no longer stay at 0.95 pu where the power is below it (#774).
 
 ## 1.3.0 — 2026-10-29
 
