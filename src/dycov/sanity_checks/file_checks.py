@@ -388,6 +388,7 @@ def check_validation_model(
     z3_names: list,
     z1_names: list,
     zone1_required: bool = True,
+    reference_curves_required: bool = True,
 ) -> None:
     """
     Checks if the Dynawo model files for Zone3 are present, that Zone1 is delivered when a PCS
@@ -408,11 +409,15 @@ def check_validation_model(
         List of Zone1 generator names, empty when no Zone1 model is delivered.
     zone1_required : bool
         Whether a PCS of zone 1 is going to be validated.
+    reference_curves_required : bool
+        Whether the tests are compared with the reference curves: a run that only keeps the
+        curves of its simulations simulates without them.
 
     Raises
     ------
     FileNotFoundError
-        If the Zone1 model is required and not delivered.
+        If the Zone1 model is required and not delivered, or the reference curves are
+        required and their directory does not exist.
     ValueError
         If the number of Zone3 generators does not match the number of Zone1 files.
     """
@@ -430,6 +435,8 @@ def check_validation_model(
     for z1_name in z1_names:
         check_dynawo_model_files(model_path / "Zone1", z1_name)
 
+    if not reference_curves_required and not reference_path.is_dir():
+        return
     for file in reference_path.resolve().iterdir():
         if not file.is_dir():
             continue

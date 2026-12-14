@@ -69,6 +69,7 @@ class ValidationParameters(Parameters):
             reference_curves_path,
             verification_type,
             zone1_required=_requires_zone1(selected_pcs),
+            reference_curves_required=not curves_only,
         )
         self._producer_workbook = producer_workbook
         self._curves_only = curves_only
