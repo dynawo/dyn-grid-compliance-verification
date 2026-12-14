@@ -29,10 +29,11 @@ magnitude in the base of the producer — by `[Dynawo] divergence_voltage_limit`
 `divergence_power_limit` and catches a value that is not finite; a diverged attempt is retried,
 and the fault searches see it as a failed step (`SimulateOutcome.succeeded` is `usable`). The CCT
 search does not post-process the curves and keeps its own test on the internal angles.
-`timeline_error` carries the first error Dynawo logged, stripped of its timestamp and level
-(`find_timeline_error`, `runtime/_process.py`), so the retry message and the failure warning quote what
-Dynawo said instead of the fact that it said something; a run that reports nothing leaves no log file,
-which is the ordinary case and not worth a warning.
+`timeline_error` carries the first error Dynawo logged, stripped of its timestamp and level and with
+the lines it continues on joined to it, up to the next entry of the log (`find_timeline_error`,
+`runtime/_process.py`), so the retry message and the failure warning quote what Dynawo said instead of
+the fact that it said something; a run that reports nothing leaves no log file, which is the ordinary
+case and not worth a warning.
 
 ## Input file generation (io/)
 
