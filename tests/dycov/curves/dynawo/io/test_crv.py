@@ -212,6 +212,7 @@ def _terminal_voltage_requests(
         ("PhotovoltaicsWeccVoltageSource1NoPlantControl", "photovoltaics_SourceMeasurements_UPu"),
         ("WT4BWeccCurrentSource", "WT4B_injector_UPu"),
         ("BESSWeccCurrentSource", "BESS_injector_UPu"),
+        ("IECWT4BCurrentSource2020", "WT_wT4Injector_elecSystem_U1Pu"),
     ],
 )
 def test_a_unit_that_publishes_its_terminal_voltage_amplitude_is_asked_for_it(
@@ -228,7 +229,6 @@ def test_a_unit_that_publishes_its_terminal_voltage_amplitude_is_asked_for_it(
     "generator_lib, terminal",
     [
         ("PhotovoltaicsWeccVoltageSource1", "photovoltaics_injector_terminal"),
-        ("IECWT4BCurrentSource2020", "WT_wT4Injector_genSystem_terminal"),
     ],
 )
 def test_a_unit_declaring_its_terminal_voltage_by_components_is_asked_for_them(
