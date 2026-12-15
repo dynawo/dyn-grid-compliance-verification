@@ -15,8 +15,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import pytest
+from tests.dycov.utils import MODEL
 
-import dycov
 from dycov.configuration.cfg import config
 from dycov.curves import curves_factory
 from dycov.gfm.gfm import GridForming
@@ -25,9 +25,7 @@ from dycov.gfm.verification import model_curves
 from dycov.gfm.verification.model_curves import FicheTest, SimulationFailed, Zone1Simulation
 from dycov.model.compliance import Compliance
 
-_EXAMPLE = (
-    Path(dycov.__file__).resolve().parents[2] / "examples/Model/BESS/GridFormingDroop/Dynawo"
-)
+_EXAMPLE = MODEL / "BESS" / "GridFormingDroop" / "Dynawo"
 _UNIT_S_NOM = 5.0
 _PNOM = 4.5
 _EVENT_IN_SIMULATION = 20.0
