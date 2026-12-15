@@ -17,7 +17,7 @@ import numpy as np
 import pytest
 
 from dycov.configuration.cfg import config
-from dycov.gfm.gfm import GridForming, _damping_lines, _Envelopes
+from dycov.gfm.gfm import GridForming, _Calculation, _damping_lines
 from dycov.gfm.parameters import DampingSet, GFMParameters
 from dycov.gfm.producer import GFMProducer
 
@@ -281,8 +281,8 @@ def test_the_new_keys_alone_are_not_warned_of(caplog):
     assert "a later one" not in caplog.text and "ignored" not in caplog.text
 
 
-def _envelopes(upper: list[float], lower: list[float]) -> _Envelopes:
-    return _Envelopes("Ip", np.zeros(len(upper)), np.array(upper), np.array(lower))
+def _envelopes(upper: list[float], lower: list[float]) -> _Calculation:
+    return _Calculation("Ip", np.zeros(len(upper)), np.array(upper), np.array(lower))
 
 
 def test_the_envelopes_of_every_set_are_merged_into_the_widest_band():

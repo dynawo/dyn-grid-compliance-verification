@@ -18,7 +18,6 @@ from scipy import signal
 
 import dycov
 from dycov.configuration.cfg import config
-from dycov.core.parameters import Parameters
 from dycov.gfm.calculators import calculator_factory
 from dycov.gfm.calculators.phase_jump import PhaseJump
 from dycov.gfm.calculators.phase_jump_transfer_function import PhaseJumpTransferFunction
@@ -51,7 +50,7 @@ Tpll=0.01
 p_max_injection=1.2
 p_min_injection=-1.2
 [GFM Parameters]
-Snom=1.0
+Pnom=1.0
 """
 
 
@@ -64,9 +63,7 @@ class ProducerHelper(GFMProducer):
 
 class ParametersHelper(GFMParameters):
     def __init__(self, config_str: str):
-        Parameters.__init__(self, None, "", None, False)
-        self._emt = True
-        self._producer = ProducerHelper(config_str)
+        super().__init__(None, ProducerHelper(config_str), emt=True)
         self._pcs_section = "DEFAULT"
         self._bm_section = "DEFAULT"
         self._oc_section = "DEFAULT"
@@ -487,7 +484,7 @@ def test_phase_jump_follows_the_pll_time_constant():
 
 def test_only_pcs_rte_igfm1_names_the_transfer_function():
     templates = Path(dycov.__file__).parent / "templates"
-    igfm1 = templates / "PCS" / "gfm" / "PCS_RTE-IGFM1" / "PCSDescription.ini"
+    igfm1 = templates / "PCS" / "gfm" / "PPM" / "PCS_RTE-IGFM1" / "PCSDescription.ini"
     description = configparser.ConfigParser(interpolation=None)
     description.read(igfm1)
 
