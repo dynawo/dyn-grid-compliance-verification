@@ -578,6 +578,12 @@ supplied without a model do not state it, and their captions stay without it (#9
 - The RoCoF tests of `PCS_RTE-IGFM4` run the four frequency profiles at a short-circuit ratio of
   2 first, `S_Rocof1`–`4`, and of 10 next, `S_Rocof5`–`8`, as Fiche I18 and the reference
   envelopes of RTE do: they ran them the other way round (#906).
+- The currents at Node2 of a unit are zero where its voltage is within 2e-4 pu of zero, the
+  tolerance of a dip, as those at the connection point are. A bolted fault takes there the
+  terminal of a unit that has no transformer, or that blocks its current and so leaves its
+  transformer no drop, and the six decimals of the curves Dynawo writes leave its powers and
+  voltage no digits to divide: the currents of the Grid Forming example `BESS/GridFormingEpri`
+  swung between −20 and +40 pu, and it failed its own validation (#916).
 
 ## 1.3.0 — 2026-10-29
 

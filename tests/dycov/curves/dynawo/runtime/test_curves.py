@@ -356,36 +356,26 @@ def test_the_injector_currents_are_emitted_under_their_own_name():
     assert "GEN1_GEN_ReactivePowerNode2" not in curves_dict
 
 
-def test_injector_terminal_currents_divide_however_small_the_voltage_is():
+def test_the_currents_at_node2_are_zero_where_its_voltage_is_within_the_tolerance_of_a_dip():
     df_curves = pd.DataFrame(
         {
-            "GEN1_GEN_VoltageNode2": [complex(1e-6, 0.0), complex(1.0, 0.0)],
-            "GEN1_GEN_ActivePowerNode2": [1e-6, 1.0],
-            "GEN1_GEN_ReactivePowerNode2": [5e-7, 0.5],
+            "GEN1_GEN_VoltageNode2": [
+                0j,
+                complex(1e-4, 0.0),
+                complex(2e-4, 0.0),
+                complex(3e-4, 0.0),
+                1 + 0j,
+            ],
+            "GEN1_GEN_ActivePowerNode2": [1.0, 1e-4, 2e-4, 3e-4, 1.0],
+            "GEN1_GEN_ReactivePowerNode2": [0.5, 5e-5, 1e-4, 1.5e-4, 0.5],
         }
     )
     curves_dict = {}
 
     _get_node2_curves(100.0, 100.0, [DummyGenerator("GEN1")], df_curves, curves_dict)
 
-    assert curves_dict["GEN1_GEN_ActiveCurrentNode2"] == pytest.approx([1.0, 1.0])
-    assert curves_dict["GEN1_GEN_ReactiveCurrentNode2"] == pytest.approx([0.5, 0.5])
-
-
-def test_injector_terminal_currents_are_zero_only_where_the_voltage_is():
-    df_curves = pd.DataFrame(
-        {
-            "GEN1_GEN_VoltageNode2": [complex(0.0, 0.0), complex(1.0, 0.0)],
-            "GEN1_GEN_ActivePowerNode2": [1.0, 1.0],
-            "GEN1_GEN_ReactivePowerNode2": [0.5, 0.5],
-        }
-    )
-    curves_dict = {}
-
-    _get_node2_curves(100.0, 100.0, [DummyGenerator("GEN1")], df_curves, curves_dict)
-
-    assert curves_dict["GEN1_GEN_ActiveCurrentNode2"] == pytest.approx([0.0, 1.0])
-    assert curves_dict["GEN1_GEN_ReactiveCurrentNode2"] == pytest.approx([0.0, 0.5])
+    assert curves_dict["GEN1_GEN_ActiveCurrentNode2"] == pytest.approx([0.0, 0.0, 0.0, 1.0, 1.0])
+    assert curves_dict["GEN1_GEN_ReactiveCurrentNode2"] == pytest.approx([0.0, 0.0, 0.0, 0.5, 0.5])
 
 
 def test_injector_terminal_curves_skip_a_unit_without_all_its_terminal_curves():
@@ -520,6 +510,47 @@ def test_the_currents_at_node2_still_show_the_unit_when_internal_node1_drops_to_
 
     assert curves["BusPDR_BUS_ReactiveCurrent"].iloc[1] == 0.0
     assert curves["Bess_GEN_ReactiveCurrentNode2"].iloc[1] == pytest.approx(1.0)
+
+
+def test_the_currents_of_a_unit_without_a_transformer_vanish_with_those_of_its_bus():
+    """#916: a bolted fault at the connection point takes the terminal of a unit that has no
+    transformer to the noise of the six decimals Dynawo writes, whose quotient is no current."""
+    df_curves_imported = pd.DataFrame(
+        {
+            "time": [0.0, 1.0],
+            "Measurements_measurements_UPu": [1.0, 6e-6],
+            "Measurements_measurements_PPu": [-0.0225, -1e-6],
+            "Measurements_measurements_QPu": [0.0, 2e-6],
+            "Bess_gfm_measurements_PPuSnRef": [0.0225, 1e-6],
+            "Bess_gfm_measurements_QPuSnRef": [0.0, -2e-6],
+            "Bess_gfm_measurements_UPu": [1.0, 6e-6],
+        }
+    )
+    df_curves = translate_curves(
+        {
+            "Measurements_measurements_UPu": ["Measurements_BUS_Voltage"],
+            "Measurements_BUS_Voltage": 1,
+            "Measurements_measurements_PPu": ["Measurements_BUS_ActivePower"],
+            "Measurements_BUS_ActivePower": 1,
+            "Measurements_measurements_QPu": ["Measurements_BUS_ReactivePower"],
+            "Measurements_BUS_ReactivePower": 1,
+            "Bess_gfm_measurements_PPuSnRef": ["Bess_GEN_ActivePowerNode2"],
+            "Bess_GEN_ActivePowerNode2": 1,
+            "Bess_gfm_measurements_QPuSnRef": ["Bess_GEN_ReactivePowerNode2"],
+            "Bess_GEN_ReactivePowerNode2": 1,
+            "Bess_gfm_measurements_UPu": ["Bess_GEN_VoltageNode2"],
+            "Bess_GEN_VoltageNode2": 1,
+        },
+        df_curves_imported,
+    )
+    generators = [DummyGenerator("Bess", s_nom=2.25)]
+
+    curves = build_output_curves(df_curves, df_curves_imported, generators, 2.25, 100.0)
+
+    for current in ("ActiveCurrent", "ReactiveCurrent"):
+        assert curves[f"BusPDR_BUS_{current}"].iloc[1] == 0.0
+        assert curves[f"Bess_GEN_{current}Node2"].iloc[1] == 0.0
+    assert curves["Bess_GEN_ActiveCurrentNode2"].iloc[0] == pytest.approx(1.0)
 
 
 def test_voltage_guard_matches_documented_value():

@@ -245,6 +245,10 @@ The network frequency is `NetworkFrequencyPu` on both sides: `create_curves` and
 copy the first `*_NetworkFrequencyPu` under that name unless the curves already carry it
 (`naming.get_network_frequency_curve`), and `fig_WRef` reads that name and nothing else.
 Core PCC signals come from the `Measurements` pseudo-model columns (`Measurements_BUS_*`).
+The currents at the PDR and at Node2 are their powers over their voltage (`_current`), zero where
+that voltage is within `ABS_TOLERANCE_FACTOR * VOLTAGE_DIP_THRESHOLD` (2e-4 pu) of zero: Dynawo
+writes its curves with six decimals, and a bolted fault takes the PDR that close, and with it the
+terminal of a unit that has no transformer or that blocks its current (no drop in its transformer).
 Dynawo drops a request for a variable its model does not have without failing, so
 `report_unserved_requests` warns for every `.crv` request absent from `curves.csv`, naming the tool
 curves that request feeds.
