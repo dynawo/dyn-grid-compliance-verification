@@ -200,6 +200,25 @@ def test_a_producer_without_parameters_nor_envelopes_is_warned(tmp_path, caplog)
     assert len([message for message in warnings if message.endswith(warning)]) == 1
 
 
+@pytest.mark.parametrize(
+    "gfm_parameters, warned",
+    [
+        (_GFM_PARAMETERS, True),
+        (_GFM_PARAMETERS.replace("D = 100", "Dmax = 100\nDmin = 100"), False),
+    ],
+)
+def test_the_former_keys_of_the_damping_of_a_producer_are_warned_of_once(
+    tmp_path, caplog, gfm_parameters, warned
+):
+    parameters = _Parameters(tmp_path, ELECTRIC_PERFORMANCE_BESS, gfm_parameters=gfm_parameters)
+
+    _pcs_list(parameters)
+
+    warnings = [record.getMessage() for record in caplog.records if record.levelname == "WARNING"]
+    former_keys = [message for message in warnings if "a key of earlier releases" in message]
+    assert len(former_keys) == (1 if warned else 0)
+
+
 def _test(oc, compliance):
     return GFMTestReport(
         producer_name="Producer",
