@@ -97,7 +97,9 @@ validating a generation unit prior to grid connection.
 Additionally:
 
 - **Grid‑Forming (GFM) envelope calculation** — computes bounds for GFM unit
-  responses from their parameters, without a Dynawo model (optional workflow)
+  responses from their parameters, without a Dynawo model (optional workflow),
+  which the performance verification of a storage checks its curves against
+  (DTR Fiche I18)
 
 The following terms are used throughout the documentation:
 
@@ -327,6 +329,11 @@ This will:
 - CSV files with envelope data
 - Static PNG plots
 - Interactive HTML plots for detailed inspection
+- A PDF report with a page per test
+
+The performance verification of a storage given its curves (`dycov performance
+-c`) checks them against these envelopes, given with `-g`, or else generated
+from the `[GFM Parameters]` of its INI file.
 
 ---
 
