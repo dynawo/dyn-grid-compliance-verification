@@ -102,19 +102,23 @@ GFM Envelope Generation Results
 ---------------------------------
 
 GFM analysis produces a different set of outputs, since no Dynawo simulation
-is involved. Results are written directly under ``Results/PCS_RTE-IGFMx/``,
-organized by disturbance scenario and operating condition:
+is involved. Results are written directly under ``Results/<PCS>/`` (the
+``PCS_RTE-I18z1`` of a storage unit, the ``PCS_RTE-IGFM1`` to ``4`` of a power
+park module), organized by disturbance scenario and operating condition:
 
 .. code-block:: text
 
    Results/
-   └── PCS_RTE-IGFMx/
+   ├── Reports/
+   │   └── report.pdf
+   └── <PCS>/
        └── S_<Scenario>/
            └── OC<k>/
                ├── *.csv      (envelope time series)
                ├── *.png      (static figure)
                ├── *.html     (interactive figure)
-               └── *_ini_dump*.txt (input parameters)
+               ├── *_ini_dump*.txt (input parameters)
+               └── results.json  (description of the envelopes)
 
 * **CSV files** — the numerical time series of the upper and lower admissible
   envelopes. When the unit has two dampings and ``save_all_envelopes = true``,
@@ -125,6 +129,15 @@ organized by disturbance scenario and operating condition:
 * **INI dump** — the exact set of input parameters used for the calculation,
   including internally derived values, one per damping when the unit has two.
   Intended for full traceability.
+* **results.json** — the current the envelopes bound, whether they are for EMT
+  simulations, the duration of the event and the parameters of the test, which
+  the performance verification reads back when it is given the envelopes.
+
+In the performance verification of a storage unit, the Grid Forming tests of
+each producer are under ``Results/<producer>/PCS_RTE-I18z1/``, laid out alike;
+their CSV file and figures also carry the curve of the producer, and their
+``results.json`` the verdict of the checks (see :ref:`Grid Forming tests in the
+performance verification <gfm_performance>`).
 
 
 Report interpretation

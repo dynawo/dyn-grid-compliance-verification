@@ -17,7 +17,6 @@ import pandas as pd
 import pytest
 
 from dycov.configuration.cfg import config
-from dycov.core.parameters import Parameters
 from dycov.gfm.calculators.rocof import RoCoF
 from dycov.gfm.parameters import GFMParameters
 from dycov.gfm.producer import GFMProducer
@@ -46,7 +45,7 @@ FinalAllowedTunnelPn=0.02
 p_max_injection=1.2
 p_min_injection=-1.2
 [GFM Parameters]
-Snom=1.0
+Pnom=1.0
 """
 
 
@@ -70,7 +69,7 @@ FinalAllowedTunnelPn=0.02
 p_max_injection=1.1
 p_min_injection=-1.1
 [GFM Parameters]
-Snom=1.0
+Pnom=1.0
 """
 
 
@@ -94,7 +93,7 @@ FinalAllowedTunnelPn=0.02
 p_max_injection=1.1
 p_min_injection=-1.1
 [GFM Parameters]
-Snom=1.0
+Pnom=1.0
 """
 
 
@@ -107,9 +106,7 @@ class ProducerHelper(GFMProducer):
 
 class ParametersHelper(GFMParameters):
     def __init__(self, config_str: str):
-        Parameters.__init__(self, None, "", None, False)
-        self._emt = True
-        self._producer = ProducerHelper(config_str)
+        super().__init__(None, ProducerHelper(config_str), emt=True)
         self._pcs_section = "DEFAULT"
         self._bm_section = "DEFAULT"
         self._oc_section = "DEFAULT"
