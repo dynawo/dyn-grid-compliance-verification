@@ -352,8 +352,8 @@ envelopes nor `[GFM Parameters]` a test is `Compliance.WithoutEnvelopes`; curves
 Iq, or stopping before the end of the envelope without the unit settled (inside the final band
 over the last `[GFM] steady_state_duration`, after the event: `_settled`), are
 `WithoutProducerCurves`. `verification/curves_compliance.py` reads the curves through
-`CurvesImporter` (Zone 1 naming) and checks them unfiltered, the fiche setting no filter (which
-one is pending RTE): the envelope over the time both cover, and the damping of Ip and Iq with
+`CurvesImporter` (Zone 1 naming) and checks them unfiltered, the fiche setting no filter: the
+envelope over the time both cover, and the damping of Ip and Iq with
 `sigpro/matrix_pencil.py`, the Matrix Pencil method the fiche names, on the curve sampled every
 5 ms from 5 ms after the event to the end of the envelope or of the curve. Unlike RTE's
 implementation, which fits six poles whatever the curve holds, its pencil parameter is a third of
