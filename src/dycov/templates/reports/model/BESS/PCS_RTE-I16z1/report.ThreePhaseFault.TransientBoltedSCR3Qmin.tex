@@ -1,29 +1,30 @@
     %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-    %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% Voltage Step %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+    %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% Three Phase Fault %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
     %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
     {{ waterMarkText }}
 
-    \renewcommand{\DTRPcs}{GridVoltageStep} % DTR pcs definition
+    \renewcommand{\DTRPcs}{ThreePhaseFault} % DTR pcs definition
     \renewcommand{\PCSname}{PCS_RTE-I16z1}
-    \renewcommand{\DTRPcsLong}{Grid Voltage Step}
-    \renewcommand{\OCname}{RiseConsumption}
+    \renewcommand{\DTRPcsLong}{Three Phase Fault}
+    \renewcommand{\OCname}{TransientBoltedSCR3Qmin}
 
 
-    \subsection{Step response to grid changes in consumption: V swell}
+    \subsection{Transient fault: full short-circuit (150 ms, $SCR=3, Q_{min}$)}
 
     Checks for compliant behavior of the generating unit under a grid scenario where there
-    is a $10\%$ voltage step increase on AC source.
+    is a transient, bolted (i.e., zero-impedance) three-phase fault to ground.
 
-    \GridCircuitZoneSetPoint
+    \GridCircuitZoneFault
 
     \begin{description}
         \item Initial conditions used at InternalNode1:
         \begin{itemize}
-            \item $P = 0.5*P_\text{max\_consumption\_unite}$
+            \item $P = P_\text{max\_injection\_unite}$
             \item $Q = Q_\text{min}$
-            \item $U = 0.95*U_{n}$
-            \item $SCR = 10$
+            \item $U = U_{n}$
+            \item $SCR = 3$
+            \item $T_\text{clear} = 150ms$
         \end{itemize}
     \end{description}
 
@@ -35,7 +36,7 @@
             \toprule
            \textbf{Parameter} & \textbf{Value (default)} \\
             \midrule
-            \BLOCK{for row in solverPCSI16z1GridVoltageStepRiseConsumption}
+            \BLOCK{for row in solverPCSI16z1ThreePhaseFaultTransientBoltedSCR3Qmin}
             {{row[0]}}         & {{row[1]}}                         \\
             \BLOCK{endfor}
             \bottomrule
@@ -64,24 +65,24 @@
     }
     \GridCurvesZone
     \\[2\baselineskip]
-    Go to  {{ linkPCSI16z1GridVoltageStepRiseConsumption }}
+    Go to  {{ linkPCSI16z1ThreePhaseFaultTransientBoltedSCR3Qmin }}
 
     \subsubsection{Analysis of results}
 
-    \noindent Dynamic behaviour: {{ stabilizedPCSI16z1GridVoltageStepRiseConsumption }}
+    \noindent Dynamic behaviour: {{ stabilizedPCSI16z1ThreePhaseFaultTransientBoltedSCR3Qmin }}
 
     \noindent Analysis of results for PCS \DTRPcs. Values extracted
     from the simulation:
     \begin{center}
         \scriptsize
-        \begin{tabular}{lccccccc}
+        \begin{tabular}{@{}lccccccccc@{}}
             \toprule
-            & \multicolumn{3}{c}{Pre-event} & \multicolumn{3}{c}{Post-event} \\
-            \cmidrule(lr){2-4}\cmidrule(lr){5-7}
-            & {MXE}      & {ME}       & {MAE}      & {MXE}      & {ME}       & {MAE}      \\
+            & \multicolumn{3}{c}{Pre-event} & \multicolumn{3}{c}{Event} & \multicolumn{3}{c}{Post-event} \\
+            \cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(lr){8-10}
+            & {MXE}      & {ME}       & {MAE}      & {MXE}      & {ME}       & {MAE}      & {MXE}      & {ME}       & {MAE}      \\
             \midrule
-            \BLOCK{for row in rmPCSI16z1GridVoltageStepRiseConsumption}
-            {{row[0]}} & {{row[1]}} & {{row[2]}} & {{row[3]}} & {{row[4]}} & {{row[5]}} & {{row[6]}} \\
+            \BLOCK{for row in rmPCSI16z1ThreePhaseFaultTransientBoltedSCR3Qmin}
+            {{row[0]}} & {{row[1]}} & {{row[2]}} & {{row[3]}} & {{row[4]}} & {{row[5]}} & {{row[6]}} & {{row[7]}} & {{row[8]}} & {{row[9]}} \\
             \BLOCK{endfor}
             \bottomrule
         \end{tabular}
@@ -94,14 +95,14 @@
     \noindent Compliance thresholds on the curves:
     \begin{center}
         \scriptsize
-        \begin{tabular}{lcccccc}
+        \begin{tabular}{@{}lccccccccc@{}}
             \toprule
-            & \multicolumn{3}{c}{Pre-event} & \multicolumn{3}{c}{Post-event} \\
-            \cmidrule(lr){2-4}\cmidrule(lr){5-7}
-            & {MXE}      & {ME}       & {MAE}      & {MXE}      & {ME}       & {MAE}      \\
+            & \multicolumn{3}{c}{Pre-event} & \multicolumn{3}{c}{Event} & \multicolumn{3}{c}{Post-event} \\
+            \cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(lr){8-10}
+            & {MXE}      & {ME}       & {MAE}      & {MXE}      & {ME}       & {MAE}      & {MXE}      & {ME}       & {MAE}      \\
             \midrule
-            \BLOCK{for row in thmPCSI16z1GridVoltageStepRiseConsumption}
-            {{row[0]}} & {{row[1]}} & {{row[2]}} & {{row[3]}} & {{row[4]}} & {{row[5]}} & {{row[6]}} \\
+            \BLOCK{for row in thmPCSI16z1ThreePhaseFaultTransientBoltedSCR3Qmin}
+            {{row[0]}} & {{row[1]}} & {{row[2]}} & {{row[3]}} & {{row[4]}} & {{row[5]}} & {{row[6]}} & {{row[7]}} & {{row[8]}} & {{row[9]}} \\
             \BLOCK{endfor}
             \bottomrule
         \end{tabular}
@@ -110,33 +111,32 @@
     \noindent Compliance checks on the curves:
     \begin{center}
         \scriptsize
-        \begin{tabular}{lccccccc}
+        \begin{tabular}{@{}lcccccccccc@{}}
             \toprule
-            & \multicolumn{3}{c}{Pre-event} & \multicolumn{3}{c}{Post-event} & \\
-            \cmidrule(lr){2-4}\cmidrule(lr){5-7}
-            & {MXE}      & {ME}       & {MAE}      & {MXE}      & {ME}       & {MAE}      & Compl.     \\
+            & \multicolumn{3}{c}{Pre-event} & \multicolumn{3}{c}{Event} & \multicolumn{3}{c}{Post-event} & \\
+            \cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(lr){8-10}
+            & {MXE}      & {ME}       & {MAE}      & {MXE}      & {ME}       & {MAE}      & {MXE}      & {ME}       & {MAE}      & Compl.      \\
             \midrule
-            \BLOCK{for row in emPCSI16z1GridVoltageStepRiseConsumption}
-            {{row[0]}} & {{row[1]}} & {{row[2]}} & {{row[3]}} & {{row[4]}} & {{row[5]}} & {{row[6]}} & {{row[7]}} \\
+            \BLOCK{for row in emPCSI16z1ThreePhaseFaultTransientBoltedSCR3Qmin}
+            {{row[0]}} & {{row[1]}} & {{row[2]}} & {{row[3]}} & {{row[4]}} & {{row[5]}} & {{row[6]}} & {{row[7]}} & {{row[8]}} & {{row[9]}} & {{row[10]}} \\
             \BLOCK{endfor}
             \bottomrule
         \end{tabular}
     \end{center}
 
-    \noindent Compliance checks on the step-response characteristic: \\
-    \begin{minipage}{\linewidth} % because otherwise, the footnote does not show
-        \centering
+    \noindent Compliance checks on the Active Power Recovery:
+    \begin{center}
         \scriptsize
-        \begin{tabular}{lccccc}
+        \begin{tabular}{cllc}
             \toprule
-            Step-response indicator & Simulated  & Reference  & Rel. Err. (\%) & Threshold (\%) & Compl.     \\
+            Variable   & Error      & Threshold   & Check      \\
             \midrule
-            \BLOCK{for row in temPCSI16z1GridVoltageStepRiseConsumption}
-            {{row[0]}}              & {{row[1]}} & {{row[2]}} & {{row[3]}} & {{row[4]}} & {{row[5]}} \\
+            \BLOCK{for row in aprPCSI16z1ThreePhaseFaultTransientBoltedSCR3Qmin}
+            {{row[0]}} & {{row[1]}} & {{row[2]}}  & {{row[3]}} \\
             \BLOCK{endfor}
             \bottomrule
         \end{tabular}
-    \end{minipage}
+    \end{center}
 
     \noindent In steady state after the event, the absolute average error must not exceed {{steadystatethreshold}}\% (configured value):
     \begin{center}
@@ -145,7 +145,7 @@
             \toprule
             Variable   & MAE        & Final Error & Compliance \\
             \midrule
-            \BLOCK{for row in ssemPCSI16z1GridVoltageStepRiseConsumption}
+            \BLOCK{for row in ssemPCSI16z1ThreePhaseFaultTransientBoltedSCR3Qmin}
             {{row[0]}} & {{row[1]}} & {{row[2]}}  & {{row[3]}} \\
             \BLOCK{endfor}
             \bottomrule

@@ -7,24 +7,24 @@
     \renewcommand{\DTRPcs}{ThreePhaseFault} % DTR pcs definition
     \renewcommand{\PCSname}{PCS_RTE-I16z1}
     \renewcommand{\DTRPcsLong}{Three Phase Fault}
-    \renewcommand{\OCname}{TransientBoltedSCR3Consumption}
+    \renewcommand{\OCname}{TransientHiZTc800}
 
 
-    \subsection{Transient fault in consumption: full short-circuit ($SCR=3, 150ms$)}
+    \subsection{Transient fault: High-impedance fault (800 ms, $V=0.5 U_{n}$)}
 
     Checks for compliant behavior of the generating unit under a grid scenario where there
-    is a transient three-phase earth fault.
+    is a transient three-phase impedant fault, causing a voltage dip of 0.5 $U_{n}$.
 
     \GridCircuitZoneFault
 
     \begin{description}
         \item Initial conditions used at InternalNode1:
         \begin{itemize}
-            \item $P = P_\text{max\_consumption\_unite}$
+            \item $P = P_\text{max\_injection\_unite}$
             \item $Q = 0$
             \item $U = U_{n}$
             \item $SCR = 3$
-            \item $T_\text{clear} = 150ms$
+            \item $T_\text{clear} = 800ms$
         \end{itemize}
     \end{description}
 
@@ -36,7 +36,7 @@
             \toprule
            \textbf{Parameter} & \textbf{Value (default)} \\
             \midrule
-            \BLOCK{for row in solverPCSI16z1ThreePhaseFaultTransientBoltedSCR3Consumption}
+            \BLOCK{for row in solverPCSI16z1ThreePhaseFaultTransientHiZTc800}
             {{row[0]}}         & {{row[1]}}                         \\
             \BLOCK{endfor}
             \bottomrule
@@ -65,11 +65,11 @@
     }
     \GridCurvesZone
     \\[2\baselineskip]
-    Go to  {{ linkPCSI16z1ThreePhaseFaultTransientBoltedSCR3Consumption }}
+    Go to  {{ linkPCSI16z1ThreePhaseFaultTransientHiZTc800 }}
 
     \subsubsection{Analysis of results}
 
-    \noindent Dynamic behaviour: {{ stabilizedPCSI16z1ThreePhaseFaultTransientBoltedSCR3Consumption }}
+    \noindent Dynamic behaviour: {{ stabilizedPCSI16z1ThreePhaseFaultTransientHiZTc800 }}
 
     \noindent Analysis of results for PCS \DTRPcs. Values extracted
     from the simulation:
@@ -81,7 +81,7 @@
             \cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(lr){8-10}
             & {MXE}      & {ME}       & {MAE}      & {MXE}      & {ME}       & {MAE}      & {MXE}      & {ME}       & {MAE}      \\
             \midrule
-            \BLOCK{for row in rmPCSI16z1ThreePhaseFaultTransientBoltedSCR3Consumption}
+            \BLOCK{for row in rmPCSI16z1ThreePhaseFaultTransientHiZTc800}
             {{row[0]}} & {{row[1]}} & {{row[2]}} & {{row[3]}} & {{row[4]}} & {{row[5]}} & {{row[6]}} & {{row[7]}} & {{row[8]}} & {{row[9]}} \\
             \BLOCK{endfor}
             \bottomrule
@@ -101,8 +101,7 @@
             \cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(lr){8-10}
             & {MXE}      & {ME}       & {MAE}      & {MXE}      & {ME}       & {MAE}      & {MXE}      & {ME}       & {MAE}      \\
             \midrule
-            \\
-            \BLOCK{for row in thmPCSI16z1ThreePhaseFaultTransientBoltedSCR3Consumption}
+            \BLOCK{for row in thmPCSI16z1ThreePhaseFaultTransientHiZTc800}
             {{row[0]}} & {{row[1]}} & {{row[2]}} & {{row[3]}} & {{row[4]}} & {{row[5]}} & {{row[6]}} & {{row[7]}} & {{row[8]}} & {{row[9]}} \\
             \BLOCK{endfor}
             \bottomrule
@@ -118,8 +117,7 @@
             \cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(lr){8-10}
             & {MXE}      & {ME}       & {MAE}      & {MXE}      & {ME}       & {MAE}      & {MXE}      & {ME}       & {MAE}      & Compl.      \\
             \midrule
-            \\
-            \BLOCK{for row in emPCSI16z1ThreePhaseFaultTransientBoltedSCR3Consumption}
+            \BLOCK{for row in emPCSI16z1ThreePhaseFaultTransientHiZTc800}
             {{row[0]}} & {{row[1]}} & {{row[2]}} & {{row[3]}} & {{row[4]}} & {{row[5]}} & {{row[6]}} & {{row[7]}} & {{row[8]}} & {{row[9]}} & {{row[10]}} \\
             \BLOCK{endfor}
             \bottomrule
@@ -133,7 +131,7 @@
             \toprule
             Variable   & Error      & Threshold   & Check      \\
             \midrule
-            \BLOCK{for row in aprPCSI16z1ThreePhaseFaultTransientBoltedSCR3Consumption}
+            \BLOCK{for row in aprPCSI16z1ThreePhaseFaultTransientHiZTc800}
             {{row[0]}} & {{row[1]}} & {{row[2]}}  & {{row[3]}} \\
             \BLOCK{endfor}
             \bottomrule
@@ -147,7 +145,7 @@
             \toprule
             Variable   & MAE        & Final Error & Compliance \\
             \midrule
-            \BLOCK{for row in ssemPCSI16z1ThreePhaseFaultTransientBoltedSCR3Consumption}
+            \BLOCK{for row in ssemPCSI16z1ThreePhaseFaultTransientHiZTc800}
             {{row[0]}} & {{row[1]}} & {{row[2]}}  & {{row[3]}} \\
             \BLOCK{endfor}
             \bottomrule
