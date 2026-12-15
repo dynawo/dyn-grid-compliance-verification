@@ -107,11 +107,13 @@ def terminate_all_children(timeout: float = 5.0) -> None:
                 pass
 
 
-def _run_pdflatex(working_path: Path, report_name_noext: str):
+def run_pdflatex(working_path: Path, report_name_noext: str):
     """Run pdflatex in a controllable way (as a process group) so we can terminate it on abort."""
     proc = subprocess.Popen(
         ["pdflatex", "-shell-escape", "-halt-on-error", report_name_noext],
         cwd=working_path,
+        # A missing file makes pdflatex prompt for another name, which no one would answer
+        stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         preexec_fn=os.setsid,
@@ -129,6 +131,32 @@ def _run_pdflatex(working_path: Path, report_name_noext: str):
         return _CP(proc.returncode, stdout, stderr)
     finally:
         _ReportProcRegistry.discard(proc)
+
+
+# The first pass writes the table of contents and the second sets it, which moves the pages it
+# lists: when the contents span several pages, as they do with a page per test, a third pass
+# numbers them right
+_PDFLATEX_PASSES = 3
+
+
+def compile_pdf(working_path: Path):
+    """Compiles the main report in the working path, as many times as its table of contents
+    needs.
+
+    Parameters
+    ----------
+    working_path: Path
+        Directory where the report is compiled
+
+    Returns
+    -------
+    object
+        The outcome of the last pdflatex run, with its return code and its standard error
+    """
+    report_name = REPORT_NAME.replace(".tex", "")
+    for _ in range(_PDFLATEX_PASSES):
+        proc = run_pdflatex(working_path, report_name)
+    return proc
 
 
 def _get_verification_type(sim_type: int) -> str:
@@ -200,30 +228,40 @@ def _get_reports(
     return reports
 
 
-def _copy_pcs_latex_files(
-    pcs_results: dict,
-    parameters: ValidationParameters,
+def copy_pcs_latex_files(
     path_latex_files: Path,
+    sim_type_str: str,
+    pcs_name: str,
+    producer_name: str,
     working_path: Path,
-):
-    pcs = pcs_results["pcs"]
-    latex_template_path = (
-        path_latex_files / parameters.get_producer().get_sim_type_str() / pcs.get_name()
-    )
+) -> None:
+    """Copies the LaTeX templates of a PCS to the working path: the tool's, then those of the
+    revision of the DTR, then the user's, so each one replaces a template of the same name.
+
+    Parameters
+    ----------
+    path_latex_files: Path
+        Path to the LaTeX templates, relative to the tool and to the configuration directory
+    sim_type_str: str
+        Directory of the kind of verification and producer, e.g. 'model/BESS'
+    pcs_name: str
+        Name of the PCS
+    producer_name: str
+        Name of the producer, which prefixes the copied templates
+    working_path: Path
+        Directory where the report is compiled
+    """
+    latex_template_path = path_latex_files / sim_type_str / pcs_name
 
     latex_user_path = config.get_config_dir() / latex_template_path
-    dycov_logging.get_logger("Report").debug(
-        f"{pcs.get_name()}: User LaTeX path:{latex_user_path}"
-    )
+    dycov_logging.get_logger("Report").debug(f"{pcs_name}: User LaTeX path:{latex_user_path}")
     latex_tool_path = Path(__file__).resolve().parent.parent / latex_template_path
-    dycov_logging.get_logger("Report").debug(
-        f"{pcs.get_name()}: Tool LaTeX path:{latex_tool_path}"
-    )
+    dycov_logging.get_logger("Report").debug(f"{pcs_name}: Tool LaTeX path:{latex_tool_path}")
 
     latex_delta_path = manage_files.dtr_delta_path(latex_tool_path)
     if latex_delta_path is not None:
         dycov_logging.get_logger("Report").debug(
-            f"{pcs.get_name()}: DTR delta LaTeX path:{latex_delta_path}"
+            f"{pcs_name}: DTR delta LaTeX path:{latex_delta_path}"
         )
 
     layers = [
@@ -232,13 +270,13 @@ def _copy_pcs_latex_files(
         if layer is not None and layer.exists()
     ]
     if not layers:
-        dycov_logging.get_logger("Report").error(f"{pcs.get_name()}: Latex Template do not exist")
+        dycov_logging.get_logger("Report").error(f"{pcs_name}: Latex Template do not exist")
         return
 
     manage_files.copy_latex_files(
         layers,
         working_path,
-        pcs_results["producer"].replace("_", ""),
+        producer_name.replace("_", ""),
         manage_files.user_shared_latex_files(latex_user_path.parent),
     )
 
@@ -378,7 +416,7 @@ def _pcs_replace(
                 ).replace("_", " "),
             }
 
-            oc_template = _get_template(working_path, f"{producer_name}.{oc_report}")
+            oc_template = get_template(working_path, f"{producer_name}.{oc_report}")
             oc_template.stream(oc_subst_dict2).dump(str(working_path / oc_report_name))
 
     subst_dict = subst_dict | {"subReports": subreports}
@@ -387,7 +425,7 @@ def _pcs_replace(
     # cannot use LaTeX's active characters to separate words in the Jinja placeholders. With
     # the following instruction we get the tool to use a character that separates words with
     # a valid (i.e. non-active LaTeX) character.
-    template = _get_template(working_path, report_name)
+    template = get_template(working_path, report_name)
     subst_dict2 = {k.replace("_", ""): v for k, v in subst_dict.items()}
     template.stream(subst_dict2).dump(str(working_path / report_name))
     return len(subreports)
@@ -410,7 +448,7 @@ def _stability_label(stabilized: bool | str) -> str:
     return "stable" if stabilized else r"\textcolor{red}{unstable}"
 
 
-def _get_template(path, template_file):
+def get_template(path, template_file):
     latex_jinja_env = Environment(
         block_start_string="\\BLOCK{",
         block_end_string="}",
@@ -449,13 +487,13 @@ def _render_zone1_circuits(
     has_group_xfmr = group_xfmrs is None or len(group_xfmrs) > 0
     for tikz_name in ("circuit_z1_fault.tikz", "circuit_z1_setpoint.tikz"):
         if (working_path / tikz_name).exists():
-            tikz_template = _get_template(working_path, tikz_name)
+            tikz_template = get_template(working_path, tikz_name)
             tikz_template.stream(hasgroupxfmr=has_group_xfmr).dump(
                 str(working_path / f"{prefix}.{tikz_name}")
             )
     switched_line = working_path / "circuit_z1_switched_line.tikz"
     if switched_line.exists():
-        tikz_template = _get_template(working_path, switched_line.name)
+        tikz_template = get_template(working_path, switched_line.name)
         for action, closes in (("closes", True), ("opens", False)):
             tikz_template.stream(hasgroupxfmr=has_group_xfmr, closes=closes).dump(
                 str(working_path / f"{prefix}.circuit_z1_switched_line_{action}.tikz")
@@ -776,7 +814,8 @@ def _summary_log(summary_list: list, run: _RunDescription) -> None:
     dycov_logging.get_logger("Report").info(f"{header_txt + body_txt}")
 
 
-def _clean(working_path: Path):
+def clean_latex_outputs(working_path: Path) -> None:
+    """Deletes the auxiliary files of the LaTeX compilation, and its log once the PDF exists."""
     extensions_to_clean = [
         "*.toc",
         "*.aux",
@@ -820,10 +859,11 @@ def prepare_pcs_report(
     output_path = parameters.get_working_dir() / "Reports"
     working_path = parameters.get_working_dir() / "Latex"
 
-    _copy_pcs_latex_files(
-        pcs_results,
-        parameters,
+    copy_pcs_latex_files(
         path_latex_files,
+        parameters.get_producer().get_sim_type_str(),
+        pcs_results["pcs"].get_name(),
+        pcs_results["producer"],
         working_path,
     )
 
@@ -860,7 +900,8 @@ def _warn_of_differing_user_shared_files(user_templates: Path) -> None:
 
 def _common_input(working_path: Path, zone: int, zones: set) -> str:
     """The input of the file the pages of a zone share, when a PCS of the zone prepared its
-    pages: a PCS whose execution was aborted during its tests leaves none, nor any page."""
+    pages: a PCS whose execution was aborted during its tests leaves none, nor any page, and the
+    Grid Forming PCS of zone 1 bring none."""
     if zone not in zones or not (working_path / f"commonz{zone}.tex").exists():
         return ""
     return f"\\input{{{{commonz{zone}}}}}"
@@ -918,7 +959,7 @@ def create_pdf(
     commonz1_include = _common_input(working_path, 1, zones)
     commonz3_include = _common_input(working_path, 3, zones)
 
-    oc_template = _get_template(working_path, REPORT_NAME)
+    oc_template = get_template(working_path, REPORT_NAME)
     oc_template.stream(
         {
             "commonz1": commonz1_include,
@@ -935,12 +976,10 @@ def create_pdf(
         dycov_logging.get_logger("Report").info("Dry run enabled - skipping PDF generation.")
         return
 
-    report_name_ = REPORT_NAME.replace(".tex", "")
-    proc = _run_pdflatex(working_path, report_name_)
-    proc = _run_pdflatex(working_path, report_name_)
+    proc = compile_pdf(working_path)
 
     if dycov_logging.get_logger("Report").getEffectiveLevel() != logging.DEBUG:
-        _clean(working_path)
+        clean_latex_outputs(working_path)
 
     dycov_logging.get_logger("Report").debug(proc.stderr.decode("utf-8"))
     report_moved = manage_files.move_report(working_path, output_path, REPORT_NAME)

@@ -122,7 +122,19 @@ GFM Producer Input (.ini file)
 The ``dycov generate_gfm_envelopes`` command takes a dedicated ``.ini`` file that
 describes the Grid-Forming unit. It must contain a ``[DEFAULT]`` section for
 nominal and operational parameters, and a ``[GFM Parameters]`` section for
-the core GFM control constants.
+the core GFM control constants. The INI file of a producer of a performance
+verification can be that file: given the same ``[GFM Parameters]``, the
+performance verification of a storage generates the envelopes of the producer
+from it (see :ref:`Grid Forming tests in the performance verification
+<gfm_performance>`). Its maximum consumption, ``p_max_consumption``, then gives
+the lowest active power of the unit, which the INI file of an envelope
+generation declares as a negative ``p_min_injection``.
+
+The ``generator_type`` of the ``[DEFAULT]`` section, ``BESS`` or ``PPM``, says
+what the unit is, and with it which tests it is given: a storage unit gets
+the matrix of the DTR Fiche I18, a power park module the tests agreed with RTE
+before the fiche (see :ref:`Tests by kind of unit <gfm_tests_by_unit>`). The
+command stops when it is missing.
 
 A typical file looks like this:
 
@@ -130,12 +142,15 @@ A typical file looks like this:
    :caption: Example GFM Producer INI file
 
    [DEFAULT]
+   # Kind of unit: BESS or PPM
+   generator_type = BESS
    # Nominal voltage at the PDR bus (in kV)
    # Allowed values: 400, 225, 150, 90, 63 (land) and 132, 66 (offshore)
    u_nom = 225
-   # Active power limits (in MW)
+   # Active power limits (in MW), the consumption of a storage unit as a
+   # negative minimum injection
    p_max_injection = 100.0
-   p_min_injection = 0.0
+   p_min_injection = -100.0
    # Reactive power limits (in MVar)
    q_max = 50.0
    q_min = -50.0
@@ -146,10 +161,34 @@ A typical file looks like this:
    Dmin = 80.0
    # Inertia constant (in seconds)
    H = 5.0
-   # Effective reactance from the inverter to the PDR (in pu)
+   # Effective reactance from the inverter to the PGU terminals (in pu of Pnom)
    Xeff = 0.15
-   # Nominal apparent power (in MVA)
-   Snom = 110.0
+   # Rated active power of the PGU (in MW), the Pn of the DTR Fiche I18: the
+   # base of every value in pu, of which the operating points are fractions
+   Pnom = 110.0
+   # Optional: the limits of the PGU, when [DEFAULT] describes the whole
+   # installation, as in a performance verification (in MW and MVAr)
+   p_max_injection = 100.0
+   q_max = 50.0
+   q_min = -50.0
+   # Optional: short-duration maximum current (in pu of Pnom), which the
+   # DTR Fiche I18 asks the manufacturer to define and bounds every envelope by
+   Imax = 1.2
+   # Optional: the curves of the unit come from EMT simulations, so its
+   # envelopes are for them (false when absent)
+   emt = false
+
+The DTR Fiche I18 fixes the effective reactance, 0.27 pu, and the inertia,
+TR = 10 s (an ``H`` of 5 s), of the ideal converter its envelopes are drawn
+from, which RTE may change in the convention d'exploitation: its PCS declares
+them, so the events and the envelopes of the fiche use them whatever the file
+says, and the ``Xeff`` of the file serves only the PCS that fix none, those of a
+power park module. A description of the user
+for ``PCS_RTE-I18z1`` holds the values RTE sets otherwise: ``Xeff`` and the
+inertia ``H``, the two keys the PCS declares. Since the fiche fixes the
+inertia, a storage unit gives its damping as ``Dmax`` and ``Dmin``, or as the
+single ``D`` of earlier releases: the tests of the fiche stop for a file that
+gives the set of each regime of earlier releases instead.
 
 The envelopes of both dampings are merged into the widest band, and
 ``save_all_envelopes = True`` keeps the envelopes of each in the CSV output
@@ -158,9 +197,9 @@ alongside the merged ones. The keys of earlier releases (``D`` with ``H``, or
 still read for this release, with a warning, when the file gives neither
 ``Dmax`` nor ``Dmin``; rename them to ``Dmax``, ``Dmin`` and ``H``.
 
-The command checks these constants before generating anything: every ``H``
-and ``Xeff`` must be a finite number above zero, every ``D`` a finite number
-not below zero, and ``Dmax`` not below ``Dmin``; and the file must give
+The command checks these constants before generating anything: every ``H``,
+``Xeff`` and ``Pnom`` must be a finite number above zero, every ``D`` a finite
+number not below zero, and ``Dmax`` not below ``Dmin``; and the file must give
 ``Dmax``, ``Dmin`` and ``H`` together, or else the former keys of a complete
 set. Otherwise it stops and names each value that fails.
 
@@ -394,6 +433,14 @@ In an electric performance verification each producer is an installation of
 its own, so the connection voltage and the maximum power at injection of its
 INI give it its category, which decides whether PCS I5 applies to a storage
 installation (see :ref:`pcs-i5`).
+
+For a storage, the directory of a producer may also hold the curves of its
+Grid Forming tests (``PCS_RTE-I18z1.<scenario>.<OC>``), the currents and the
+voltage at the PGU terminals that are checked against envelopes; the
+``[DEFAULT]`` section of its ``Producer.ini`` still describes the installation,
+which decides whether those tests apply, and its ``[GFM Parameters]`` section
+describes the PGU (see :ref:`Grid Forming tests in the performance
+verification <gfm_performance>`).
 
 
 .. _topologies:

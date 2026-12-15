@@ -77,8 +77,11 @@ PCS Configuration
 ------------------
 
 Each PCS has its own ``PCSDescription.ini`` file, located under
-``src/dycov/templates/PCS/<workflow>/<technology>/<PCSName>/`` (the ``gfm``
-workflow has no technology level: ``templates/PCS/gfm/<PCSName>/``). This file
+``src/dycov/templates/PCS/<workflow>/<technology>/<PCSName>/``. The ``gfm``
+workflow has a ``BESS`` and a ``PPM`` technology too, because the DTR Fiche I18
+applies to storage alone: the ``generator_type`` of the GFM producer picks the
+tree, and the performance verification of a storage given its curves runs the
+PCS of ``gfm/BESS`` along with those of ``performance/BESS``. This file
 defines the complete structure of the PCS — its benchmarks, operating
 conditions, validation tests, and report curves.
 
@@ -539,8 +542,31 @@ Grid connection parameters by generator type (HTB1, HTB2, HTB3):
 GFM section
 ^^^^^^^^^^^^
 
-* ``SCRmin`` — minimum Short-Circuit Ratio for GFM envelope generation.
-* ``SCRmax`` — maximum Short-Circuit Ratio for GFM envelope generation.
+* ``SCRmin``, ``SCRmed``, ``SCRmax`` — the short-circuit ratios of the DTR
+  Fiche I18 (2, 10 and 20), which the GFM PCS name in their ``SCR`` keys.
+
+The checks the performance verification of a storage applies to the curves of
+its Grid Forming tests (``PCS_RTE-I18z1``):
+
+* ``steady_state_duration`` — time (s) the unit must stay inside the final
+  band of the envelope at the end of curves that stop before the end of the
+  envelope, after the event, for them to show its steady state (1 s). The
+  curves are checked unfiltered: the Fiche I18 sets no filter.
+* ``envelope_tolerance`` — tolerance (pu) with which a curve is still inside
+  its envelope; it also absorbs the narrowing of the envelopes in their first
+  20 ms.
+* ``thr_damping_ratio`` — minimum damping ratio of the oscillations of the
+  active and reactive currents (0.40).
+* ``damping_f_min``, ``damping_f_max`` — band (Hz) of the oscillations whose
+  damping is checked.
+* ``damping_event_delay``, ``damping_time_step`` — the Matrix Pencil estimate:
+  the unfiltered curve is read from 5 ms after the event and sampled every
+  5 ms.
+* ``damping_rank_tolerance``, ``damping_rank_gap`` — the poles of the fit: those
+  of the largest singular values of the pencil, down to the last one above
+  1e-4 times the largest that is 10 times the next one, and past it while the
+  next drop is steeper, so that noise, the rounding of the values or the kink
+  of a curve that ramps up to a limit give none.
 
 
 CurvesVariables section
