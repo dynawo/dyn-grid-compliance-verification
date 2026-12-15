@@ -103,8 +103,7 @@ norm.
 
 The INI file of a Grid Forming unit declares what it is, `generator_type = BESS` or `PPM`, and
 `dycov generate_gfm_envelopes` stops without it: a storage unit gets the Fiche I18, a power park
-module the four tests agreed with RTE before it, whose envelopes do not change unless the unit
-declares an `Imax`. The command now writes a PDF report of the envelopes, the INI dump of every
+module the four tests agreed with RTE before it. The command now writes a PDF report of the envelopes, the INI dump of every
 test and a `results.json` describing its envelopes, which the performance verification reads back
 with `-g`, and stops when the file gives nothing to generate them from. Since it builds a report, it
 checks for LaTeX before it starts, as the verification does. Run for every PCS of the unit, it
@@ -118,9 +117,9 @@ short-duration maximum current the fiche asks the manufacturer to define, which 
 envelope, and `emt = true` when the curves of the unit come from EMT simulations. The Fiche I18
 fixes the effective reactance, 0.27 pu, and the inertia, H = 5 s, of its events and envelopes,
 whatever the producer declares, and the values RTE sets otherwise go in a description of the
-user (`Xeff` and `H`). Since the fiche fixes the inertia, a storage unit gives its damping as
-`Dmax` and `Dmin`, or as the single `D` of earlier releases: its tests stop for a file that gives
-the set of each regime instead. The fiche takes Pn,
+user (`Xeff` and `H`). A storage unit still gives `Dmax`, `Dmin` and `H` as every Grid Forming
+unit does (or the single `D` and `H` of earlier releases), though the H the fiche fixes prevails:
+its tests stop for a file that gives the set of each regime instead. The fiche takes Pn,
 the rated active power of the PGU, as the base of all of it, which `[GFM Parameters]` declares as
 `Pnom` in place of the former `Snom`: rename it, since `Snom` is read as `Pnom`, with a warning,
 until the next release only. The values in pu of every Grid Forming test are in pu of `Pnom`, and

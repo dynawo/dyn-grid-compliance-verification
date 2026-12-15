@@ -148,7 +148,7 @@ class GridForming:
             envelopes = self._obtain_envelopes(working_path, parameters, pcs_name, title)
             compliance = Compliance.WithoutEnvelopes
         except (ValueError, configparser.Error) as e:
-            LOGGER.error(f"The envelopes of {title} cannot be obtained. {e}")
+            LOGGER.error(f"The envelopes of {title} cannot be obtained: {e}")
             envelopes = None
             compliance = Compliance.InvalidTest
         if envelopes is None:
