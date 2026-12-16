@@ -208,6 +208,22 @@ Basic configuration
 Advanced configuration
 """"""""""""""""""""""
 
+* ``retry_step_divisor``, ``retry_accuracy_multiplier``,
+  ``retry_add_parameters_small_network``, ``retry_solver_flip``
+
+  A simulation that fails is retried, up to ``max_simulation_retries`` times
+  (see `Debug options`_). Each retry makes one more change to the solver in
+  use, keeping those made before it, except that the switch starts the other
+  solver from its configured settings: it divides its minimum time step and its
+  minimal acceptable step by ``retry_step_divisor`` (default 10), multiplies
+  its tolerances (``absAccuracy`` and ``relAccuracy`` of IDA, ``fnormtol`` of
+  SIM) by ``retry_accuracy_multiplier`` (default 10), adds the solver
+  parameters for small networks unless ``retry_add_parameters_small_network``
+  is ``false``, and switches to the other solver, IDA or SIM, unless
+  ``retry_solver_flip`` is ``false``. The steps of the fault searches do not
+  switch when ``fault_search_solver_lib`` differs from ``solver_lib``, as the
+  solver of the test then simulates again a step that fails.
+
 * ``simulation_start``
 
   Simulation start time, in seconds.
