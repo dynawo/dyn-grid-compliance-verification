@@ -777,17 +777,6 @@ class GFMParameters:
         """
         return self.__get_float_value("Frequency0", 0.0) / self.get_nominal_frequency()
 
-    def get_t_expo_decrease(self) -> float:
-        """
-        Retrieves the time constant for exponential decrease.
-
-        Returns
-        -------
-        float
-            The exponential decrease time constant in seconds.
-        """
-        return self.__get_float_value("TimeExponentialDecrease", 0.0)
-
     def get_pll_time_constant(self) -> float:
         """
         Retrieves the PLL time constant (Tpll).

@@ -31,8 +31,6 @@ class DynawoSimulator:
         output_dir: Path | None,
         working_oc_dir: Path,
         jobs_output_dir: Path,
-        bm_name: str,
-        oc_name: str,
         max_sim_time: float | None = None,
     ) -> DynawoResult:
         """
@@ -50,10 +48,6 @@ class DynawoSimulator:
         jobs_output_dir : Path
             Subdirectory under output_dir where the simulation outputs (logs, curves)
             will be stored.
-        bm_name : str
-            Benchmark name for logging purposes.
-        oc_name : str
-            Operational Condition name for logging purposes.
         max_sim_time : float | None, optional
             Maximum time (in seconds) allowed for the simulation to run. If None, it will be
             read from configuration. Defaults to None.
@@ -72,9 +66,6 @@ class DynawoSimulator:
             max_sim_time = config.get_float("Dynawo", "simulation_limit", 30.0)
 
         result = DynawoSimulator().run_base_dynawo(
-            run.pcs_name,
-            bm_name,
-            oc_name,
             run.launcher_dwo,
             "TSOModel",
             working_oc_dir,
@@ -101,9 +92,6 @@ class DynawoSimulator:
 
     @staticmethod
     def run_simple(
-        pcs_name: str,
-        bm_name: str,
-        oc_name: str,
         launcher_dwo: str,
         working_oc_dir: Path,
         jobs_output_dir: Path,
@@ -114,12 +102,6 @@ class DynawoSimulator:
 
         Parameters
         ----------
-        pcs_name : str
-            Power System Case name for logging.
-        bm_name : str
-            Benchmark name for logging.
-        oc_name : str
-            Operational Condition name for logging.
         launcher_dwo : str
             Path to the Dynamic launcher executable.
         working_oc_dir : Path
@@ -140,9 +122,6 @@ class DynawoSimulator:
             - float: The actual time taken for the simulation.
         """
         return DynawoSimulator().run_base_dynawo(
-            pcs_name,
-            bm_name,
-            oc_name,
             launcher_dwo,
             "TSOModel",
             working_oc_dir,
@@ -159,9 +138,6 @@ class DynawoSimulator:
 
     def run_base_dynawo(
         self,
-        pcs_name: str,
-        bm_name: str,
-        oc_name: str,
         launcher_dwo: Path,
         jobs_filename: str,
         inputs_path: Path,
@@ -173,12 +149,6 @@ class DynawoSimulator:
 
         Parameters
         ----------
-        pcs_name : str
-            Power System Case name for logging.
-        bm_name : str
-            Benchmark name for logging.
-        oc_name : str
-            Operational Condition name for logging.
         launcher_dwo : Path
             Path to the Dynamic launcher executable.
         jobs_filename : str

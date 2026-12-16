@@ -842,9 +842,7 @@ class TestGetTimeCct:
         result = curves.get_time_cct(Path("/work"), Path("/jobs"), 0.15, "BM1", "OC1")
 
         assert result == pytest.approx(0.17)
-        curves._bisection.find_cct.assert_called_once_with(
-            Path("/work"), Path("/jobs"), 0.15, "BM1", "OC1"
-        )
+        curves._bisection.find_cct.assert_called_once_with(Path("/work"), Path("/jobs"), 0.15)
 
     def test_sim_time_synced_before_delegation(self):
         from dycov.curves.dynawo.orchestrator.curves import DynawoCurves
@@ -991,9 +989,7 @@ class TestSimulateOutcomeAssembly:
         ):
             mc.get_float.side_effect = _cfg_get_float
             strat_cls.return_value.run.return_value = attempt
-            outcome = curves._DynawoCurves__simulate(
-                Path("/out"), working_dir, Path("outputs"), "BM1", "OC1"
-            )
+            outcome = curves._DynawoCurves__simulate(Path("/out"), working_dir, Path("outputs"))
         return outcome
 
     @pytest.mark.parametrize(
@@ -1014,7 +1010,7 @@ class TestSimulateOutcomeAssembly:
             settings_cls.from_config.return_value = settings
             strat_cls.return_value.run.return_value = _attempt()
             curves._DynawoCurves__simulate(
-                None, Path("/work"), Path("outputs"), "BM1", "OC1", solver_flip=solver_flip
+                None, Path("/work"), Path("outputs"), solver_flip=solver_flip
             )
 
         assert strat_cls.call_args.args[0].enable_solver_flip is expected
@@ -1030,7 +1026,7 @@ class TestSimulateOutcomeAssembly:
                 mc.get_float.side_effect = _cfg_get_float
                 strat_cls.return_value.run.return_value = _attempt(False, log="KINSOL fails")
                 curves._DynawoCurves__simulate(
-                    None, Path("/work"), Path("outputs"), "BM1", "OC1", disable_retry_logs=True
+                    None, Path("/work"), Path("outputs"), disable_retry_logs=True
                 )
 
         assert [r.levelno for r in caplog.records if "KINSOL fails" in r.getMessage()] == [
@@ -1084,9 +1080,7 @@ class TestSimulateOutcomeAssembly:
             mc.get_int.side_effect = _cfg_get_int
             strat_cls.return_value.run.side_effect = run
 
-            curves._DynawoCurves__simulate(
-                Path("/out"), Path("/work"), Path("outputs"), "BM1", "OC1"
-            )
+            curves._DynawoCurves__simulate(Path("/out"), Path("/work"), Path("outputs"))
             reported = curves.get_solver()
 
         assert reported["minStep"].actual == pytest.approx(1e-9)
@@ -1253,8 +1247,6 @@ class TestFaultSearchStep:
                 None,
                 working_dir,
                 Path("outputs"),
-                "BM",
-                "OC",
                 disable_retry_logs=True,
                 stop_time=stop_time,
             )

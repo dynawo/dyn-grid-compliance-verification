@@ -41,8 +41,6 @@ def simulated(monkeypatch):
             output_dir=Path("/results/PCS/BM/OC"),
             working_oc_dir=Path("/work"),
             jobs_output_dir=Path("outputs"),
-            bm_name="BM",
-            oc_name="OC",
             max_sim_time=MAX_SIM_TIME,
         )
 
@@ -75,8 +73,6 @@ def test_a_failure_of_a_run_whose_outputs_do_not_last_names_no_log(monkeypatch):
         output_dir=None,
         working_oc_dir=Path("/work/fault_time_execution_1"),
         jobs_output_dir=Path("outputs"),
-        bm_name="BM",
-        oc_name="OC",
         max_sim_time=MAX_SIM_TIME,
     )
 
@@ -108,7 +104,7 @@ def _run_writing(monkeypatch, tmp_path, completed=True, writes_curves=True):
 
     monkeypatch.setattr(dynawo_simulator, "run_dynawo_process", run_dynawo_process)
     return DynawoSimulator().run_base_dynawo(
-        "PCS", "BM", "OC", Path("dynawo.sh"), "TSOModel", tmp_path, Path("outputs")
+        Path("dynawo.sh"), "TSOModel", tmp_path, Path("outputs")
     )
 
 

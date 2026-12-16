@@ -85,7 +85,7 @@ def test_connect_generator_to_ramp():
     g = _make_generator()
 
     with patch.object(type(dynawo_translator), "get_dynawo_variable", return_value=(None, "var")):
-        _connect_generator_to_ramp(root, ns, g, grp=0)
+        _connect_generator_to_ramp(root, ns, g)
 
     assert len(root) == 1
 
@@ -96,7 +96,7 @@ def test_a_model_without_frequency_reference_is_connected_to_no_omega_model():
     g.lib = "GridFormingEpri"
 
     _connect_generator_to_infinitebus(root, ns, g)
-    _connect_generator_to_ramp(root, ns, g, grp=0)
+    _connect_generator_to_ramp(root, ns, g)
     _connect_generator_to_setpoint(root, ns, g)
 
     assert len(root) == 0

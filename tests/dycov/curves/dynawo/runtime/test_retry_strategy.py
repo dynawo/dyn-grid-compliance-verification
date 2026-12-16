@@ -102,8 +102,6 @@ def _run(strategy, solver, run=None):
         output_dir=Path("output"),
         working_oc_dir=Path("working"),
         jobs_output_dir=Path("jobs"),
-        bm_name="BM",
-        oc_name="OC",
         max_sim_time=MAX_SIM_TIME,
     )
 
@@ -522,8 +520,6 @@ def _run_in(strategy, solver, working_oc_dir):
         output_dir=Path("output"),
         working_oc_dir=working_oc_dir,
         jobs_output_dir=Path("jobs"),
-        bm_name="BM",
-        oc_name="OC",
         max_sim_time=MAX_SIM_TIME,
     )
 

@@ -270,21 +270,13 @@ def _add_ini_argument(
     )
 
 
-def _add_emt_argument(
-    parser: argparse.ArgumentParser,
-    explain: str = "",
-    is_required: bool = False,
-) -> None:
+def _add_emt_argument(parser: argparse.ArgumentParser) -> None:
     """Adds the '--emt' argument to the given parser.
 
     Parameters
     ----------
     parser: argparse.ArgumentParser
         The parser to which the argument will be added.
-    explain: str
-        Additional explanation for the help message.
-    is_required: bool
-        Whether the argument is required.
     """
     _add_argument(
         parser,
@@ -560,41 +552,6 @@ def _add_functional_testing_argument(parser: argparse.ArgumentParser) -> None:
             "to compare against the output."
         ),
         completion=shtab.DIRECTORY,
-    )
-
-
-def _add_dynamic_model_argument(parser: argparse.ArgumentParser) -> None:
-    """Adds the '--dynamic-model' argument to the given parser.
-
-    Parameters
-    ----------
-    parser: argparse.ArgumentParser
-        The parser to which the argument will be added.
-    """
-    _add_argument(
-        parser,
-        "-dm",
-        "--dynamic-model",
-        arg_type=str,
-        help_msg="Name of the dynamic model to compile (e.g., 'MyModel.xml')."
-        " If not provided, all models will be compiled.",
-    )
-
-
-def _add_force_argument(parser: argparse.ArgumentParser) -> None:
-    """Adds the '--force' argument to the given parser.
-
-    Parameters
-    ----------
-    parser: argparse.ArgumentParser
-        The parser to which the argument will be added.
-    """
-    _add_argument(
-        parser,
-        "-f",
-        "--force",
-        action="store_true",
-        help_msg="Force recompilation of models, removing existing ones.",
     )
 
 

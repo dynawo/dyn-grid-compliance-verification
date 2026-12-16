@@ -496,7 +496,7 @@ class DycovInitializer:
         tool's default or advanced configuration.
         """
         backup = self._backup_config_file(user_config_file)
-        self._write_updated_config(user_config_file, user_config)
+        self._write_updated_config(user_config)
         dycov_logging.get_logger("Initialization").warning(
             f"{user_config_file} was rewritten for the configuration version "
             f"{self._DYCOV_TOOL_VERSION}, keeping its settings; the previous one is {backup}"
@@ -515,9 +515,7 @@ class DycovInitializer:
         user_config_file.rename(backup)
         return backup
 
-    def _write_updated_config(
-        self, user_config_file: Path, user_config: configparser.ConfigParser
-    ):
+    def _write_updated_config(self, user_config: configparser.ConfigParser):
         """
         Writes the updated configuration to the main config.ini file, from the profile the user
         configuration declares, basic or advanced, with every setting of the user: in place of

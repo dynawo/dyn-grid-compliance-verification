@@ -2,7 +2,7 @@ from typing import List, Tuple
 
 import numpy as np
 import numpy.typing as npt
-from scipy.signal import bessel, bilinear, butter, cheby1, filtfilt, lfilter, tf2zpk
+from scipy.signal import bessel, bilinear, butter, cheby1, filtfilt, tf2zpk
 
 
 def apply_filtfilt(
@@ -50,24 +50,6 @@ def apply_filtfilt(
         output_signal = filtfilt(b, a, input_signal, method="pad", padtype=None)
     else:
         raise ValueError("Invalid method specified for use in filtfilt()")
-    return output_signal
-
-
-def apply_lfilter(b: List[float], a: List[float], input_signal: npt.ArrayLike) -> npt.ArrayLike:
-    """
-    Applies a filter using a single forward (lfilter). Not used since it introduces delays.
-
-    Parameters:
-    b, a: List[float], List[float]
-        Numerator and denominator of the digital filter transfer function.
-    input_signal: npt.ArrayLike
-        Input signal, a 1-d array is expected.
-
-    Returns:
-    output_signal: npt.ArrayLike
-        The filtered signal.
-    """
-    output_signal = lfilter(b, a, input_signal)
     return output_signal
 
 

@@ -36,12 +36,10 @@ def _connect_generator_by_lib(
         _connect_generator_to_setpoint(dyd_root, ns, generator)
     elif "Ramp" == omega_lib:
         dycov_logging.get_logger("Omega File").debug(f"Connect gen={generator.id} to Ramp")
-        _connect_generator_to_ramp(dyd_root, ns, generator, grp)
+        _connect_generator_to_ramp(dyd_root, ns, generator)
 
 
-def _connect_generator_to_ramp(
-    dyd_root: etree.Element, ns: str, generator: GenParams, grp: str
-) -> None:
+def _connect_generator_to_ramp(dyd_root: etree.Element, ns: str, generator: GenParams) -> None:
     _, variable = dynawo_translator.get_dynawo_variable(generator.lib, "NetworkFrequencyReference")
     if variable:
         _connect_generator(dyd_root, ns, generator.id, variable, "OmegaRef", "ramp_y")
