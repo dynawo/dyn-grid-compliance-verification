@@ -11,7 +11,6 @@
 import logging
 import os
 import shutil
-import signal
 import subprocess
 import time
 from dataclasses import dataclass, replace
@@ -23,6 +22,7 @@ from jinja2 import Environment, FileSystemLoader
 
 from dycov._build_info import commit_id, version
 from dycov.configuration.cfg import config
+from dycov.core.child_processes import ProcessRegistry, stop_processes
 from dycov.core.global_variables import (
     CASE_SEPARATOR,
     ELECTRIC_PERFORMANCE_BESS,
@@ -58,53 +58,15 @@ from dycov.validate.parameters import ValidationParameters
 from dycov.validate.producer import ModelProducer
 from dycov.validation import compared_curves
 
-
-# --- Process registry for LaTeX compilation ---
-class _ReportProcRegistry:
-    """Tracks LaTeX (pdflatex) subprocesses to allow graceful termination."""
-
-    procs: list[subprocess.Popen] = []
-
-    @classmethod
-    def add(cls, p: subprocess.Popen) -> None:
-        cls.procs.append(p)
-
-    @classmethod
-    def discard(cls, p: subprocess.Popen) -> None:
-        try:
-            cls.procs.remove(p)
-        except ValueError:
-            pass
+_latex_processes = ProcessRegistry()
 
 
 def terminate_all_children(timeout: float = 5.0) -> None:
     """Terminate any running pdflatex processes (best-effort, idempotent)."""
-    procs = [p for p in list(_ReportProcRegistry.procs) if p and p.poll() is None]
+    procs = _latex_processes.active()
     if not procs:
         return
-    for p in procs:
-        try:
-            os.killpg(os.getpgid(p.pid), signal.SIGTERM)
-        except Exception:
-            try:
-                p.terminate()
-            except Exception:
-                pass
-    deadline = time.time() + max(0.0, timeout)
-    for p in procs:
-        rem = deadline - time.time()
-        if rem <= 0:
-            break
-        try:
-            p.wait(timeout=rem)
-        except Exception:
-            pass
-    for p in procs:
-        if p.poll() is None:
-            try:
-                os.killpg(os.getpgid(p.pid), signal.SIGKILL)
-            except Exception:
-                pass
+    stop_processes(procs, timeout)
 
 
 def run_pdflatex(working_path: Path, report_name_noext: str):
@@ -118,7 +80,7 @@ def run_pdflatex(working_path: Path, report_name_noext: str):
         stderr=subprocess.PIPE,
         preexec_fn=os.setsid,
     )
-    _ReportProcRegistry.add(proc)
+    _latex_processes.add(proc)
     try:
         stdout, stderr = proc.communicate()
 
@@ -130,7 +92,7 @@ def run_pdflatex(working_path: Path, report_name_noext: str):
 
         return _CP(proc.returncode, stdout, stderr)
     finally:
-        _ReportProcRegistry.discard(proc)
+        _latex_processes.discard(proc)
 
 
 # The first pass writes the table of contents and the second sets it, which moves the pages it
