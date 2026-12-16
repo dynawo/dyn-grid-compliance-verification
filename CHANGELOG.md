@@ -578,6 +578,9 @@ supplied without a model do not state it, and their captions stay without it (#9
 - The RoCoF tests of `PCS_RTE-IGFM4` run the four frequency profiles at a short-circuit ratio of
   2 first, `S_Rocof1`–`4`, and of 10 next, `S_Rocof5`–`8`, as Fiche I18 and the reference
   envelopes of RTE do: they ran them the other way round (#906).
+- The retry warnings and the failure message quote the whole of the first error Dynawo logged,
+  where they quoted its first line alone: of an assertion of a model that is violated, which the
+  newer Dynawo builds write on two lines, they said that it was violated and not which one (#913).
 
 ## 1.3.0 — 2026-10-29
 
