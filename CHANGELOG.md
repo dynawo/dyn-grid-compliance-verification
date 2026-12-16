@@ -7,6 +7,35 @@ the issue each one points at holds the explanation.
 
 ## Unreleased
 
+### Built on a newer nightly of Dynawo 2.0.0
+
+This release ships the nightly of Dynawo's master of 10 December 2026, which `dynawo.sh version`
+prints as `2.0.0 (rev:master-3e41394)`, where 1.3.0 shipped that of 19 October. Its IEC models give
+the active and reactive power and the voltage at Node2, which the tool now reads where it computed
+them from the voltage and the current there: the curves are the same, to the precision Dynawo
+writes them with (#910). A producer model that ran on 1.3.0 runs unchanged.
+
+A Dynawo of your own has to be this nightly or a later one: no stable release of Dynawo has those
+variables of the IEC models yet. On an older build, every test of an IEC model warns in the log
+that Dynawo did not provide the curves at Node2, and the checks that need them fail, so the report
+shows Non-compliant or Invalid tests that are not. A configuration that lists its own
+`[CurvesVariables]` no longer needs `CurrentNode2Re` and `CurrentNode2Im`.
+
+The verdicts of the examples do not change, and their curves move by less than 1 %, most by less
+than 0.01 %. The newer OpenModelica and solvers of this Dynawo settle a few simulations
+differently. The deep voltage dips of the WECC models are retried more often. Of the faults of
+`Photovoltaics/WECCVoltageSource4`, the high-impedance one cleared in 500 ms now ends on the SIM
+solver, after IDA trips an assertion of the current limiter of the model, and the permanent bolted
+one, which ended on SIM after running out of time on IDA, now ends on IDA.
+
+The Grid Forming examples, which have no curves yet, change more. The EPRI converter of
+`BESS/GridFormingEpri` runs on IDA its RoCoF tests and two faults it needed SIM for, and the droop
+converter of `BESS/GridFormingDroop` ends one fault on SIM, which changes their curves during those
+faults. The fault `S_Fault4` of the EPRI converter at OC3 with a short-circuit ratio of 2 ends on
+SIM too, and leaves the converter at 1.5 pu after the fault, as `S_Fault5` and `S_Fault6` do at
+that point on IDA with either build; the IDA of the previous build brought it back to where it
+started.
+
 ### Storage installations of types C and D are validated against the Fiche I16.2
 
 The revision of the DTR of 20260723 gives a storage installation of type C or D its own version of

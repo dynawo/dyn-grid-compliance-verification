@@ -51,12 +51,16 @@ All extend `FileVariables` (`io/file_variables.py`); fill template placeholders 
 Templates live in `src/dycov/model_lib/`; DyCoV **copies templates and fills placeholders** — it does NOT
 build network structure dynamically.
 
-**Dynawo version coupling** (DyCoV targets 2.0.0): DyCoV writes model names Dynawo owns in three
+**Dynawo version coupling** (DyCoV targets the 2.0.0 nightly of Dynawo's master at `3e41394`, the
+build the release ships, which `installers/RELEASING.md` names and `prepare_release.sh` checks:
+its version, `DYNAWO_BUILD`, and its names, with the tests below): DyCoV writes model names Dynawo owns in three
 places — the dictionaries (`curves/dynawo/dictionary/*.ini`, every parameter and variable DyCoV
 reads or writes; `tests/dycov/curves/dynawo/dictionary` checks that each names a variable or a
 parameter that is not read-only, which Dynawo ignores in a PAR, in the model descriptors of the
 installation `DYNAWOPATH` or the `dynawo.sh` on the PATH points to, and is skipped without one; a
-tap changer's starting ratio is derived from its starting tap, as Dynawo does), the TSO and Omega
+tap changer's starting ratio is derived from its starting tap, as Dynawo does; the IEC models
+give the powers and the voltage at Node2 on terminal 1 of their `elecSystem`, the one their
+generator system feeds, dynawo/dynawo#4282, which no stable Dynawo has), the TSO and Omega
 templates (`model_lib/`, whose parameter sets the same tests check against the descriptor of the
 model each set is for) and `files/omega_file.py` (the `DYNModelOmegaRef` connectors, `omega_grp_<n>_` /
 `omegaRef_grp_<n>_` / `running_grp_<n>_`: 2.0.0 drops the `_value` suffix and keeps the `_` that
