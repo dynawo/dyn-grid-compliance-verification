@@ -327,6 +327,8 @@ supplied without a model do not state it, and their captions stay without it (#9
 - The reaction, rise and settling times and the overshoot of a model validation pass when their
   error relative to the reference, the one the report shows, is within the threshold: a slower
   or larger value passed up to 11.1 % with a threshold of 10 % (#693).
+- The reaction and rise times of a curve that starts at the instant of its event are measured from
+  its first value, where they started from its last one and came out as zero (#924).
 - The tracking errors and step-response indicators of a model validation are relative to the step
   itself when it is a step of voltage or frequency, those of the voltage setpoint and of the grid
   voltage among them, where the step was scaled by the power base of the unit, as only the steps of
