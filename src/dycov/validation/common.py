@@ -856,6 +856,13 @@ def get_settling_time(
     return ret_val, pos, mean_val_min, mean_val_max, curve[pos]
 
 
+def _peak_change(response: list, pre_event: float) -> float:
+    """The change from the value before the event to the point of the response farthest from
+    it, with its sign."""
+    changes = np.asarray(response, dtype=float) - pre_event
+    return float(changes[np.argmax(np.abs(changes))])
+
+
 def get_reached_time(
     percentage: float, time: list, curve: list, sim_t_event_start: float
 ) -> tuple[float, float]:
@@ -864,7 +871,8 @@ def get_reached_time(
     Parameters
     ----------
     percentage: float
-        Percentage of the final value that the curve must reach
+        Percentage of the change of the curve that it must reach: from its value before the
+        event to its final value or, for a response that ends where it started, to its peak
     time: list
         List of time instants that make up the curve
     curve: list
@@ -888,9 +896,10 @@ def get_reached_time(
 
     difference_val = curve[-1] - stable_value
     if abs(difference_val) < ATOL:
-        objective_value = stable_value + percentage
-    else:
-        objective_value = stable_value + percentage * difference_val
+        difference_val = _peak_change(curve[pos_t_event:], stable_value)
+        if abs(difference_val) < ATOL:
+            return 0.0, stable_value
+    objective_value = stable_value + percentage * difference_val
 
     # Cut list values
     time = time[pos_t_event:]

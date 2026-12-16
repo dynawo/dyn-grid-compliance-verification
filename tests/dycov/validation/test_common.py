@@ -985,15 +985,38 @@ def test_get_reached_time_of_a_falling_curve():
     assert objective_value == pytest.approx(0.5)
 
 
-def test_get_reached_time_of_a_flat_curve_offsets_the_target():
+def test_get_reached_time_of_a_flat_curve_has_reached_its_target():
     time = [0, 1, 2]
     curve = [1.0, 1.0, 1.0]
 
     ret_val, objective_value = common.get_reached_time(0.5, time, curve, sim_t_event_start=1)
 
-    # Without a variation the percentage is applied as an absolute offset.
     assert ret_val == pytest.approx(0.0)
-    assert objective_value == pytest.approx(1.5)
+    assert objective_value == pytest.approx(1.0)
+
+
+@pytest.mark.parametrize("residue", [1e-7, -1e-7])
+def test_get_reached_time_of_a_response_back_to_its_start_aims_at_its_peak(residue):
+    time = [0.0, 0.1, 0.2, 0.3, 0.4, 0.5]
+    curve = [1.0, 1.0, 1.1, 1.3, 1.1, 1.0 + residue]
+
+    reaction_time, reaction_target = common.get_reached_time(0.1, time, curve, 0.1)
+    rise_time, rise_target = common.get_rise_time(time, curve, 0.1)
+
+    assert reaction_time == pytest.approx(0.1)
+    assert reaction_target == pytest.approx(1.03)
+    assert rise_time == pytest.approx(0.1)
+    assert rise_target == pytest.approx(1.27)
+
+
+def test_get_reached_time_of_a_response_back_to_its_start_follows_a_downward_peak():
+    time = [0.0, 0.1, 0.2, 0.3, 0.4, 0.5]
+    curve = [1.0, 1.0, 0.9, 0.7, 0.9, 1.0]
+
+    ret_val, objective_value = common.get_reached_time(0.5, time, curve, 0.1)
+
+    assert ret_val == pytest.approx(0.2)
+    assert objective_value == pytest.approx(0.85)
 
 
 def test_get_reached_time_of_an_unreachable_target_returns_the_last_instant():
