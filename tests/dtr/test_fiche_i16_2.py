@@ -32,11 +32,7 @@ from dycov.validation import compared_curves
 REVISION = "20260723"
 TEMPLATES = Path(dycov.__file__).resolve().parent / "templates"
 _DELTA = TEMPLATES / "revisions" / REVISION
-_SETPOINT_STEPS = [
-    f"{magnitude}{mode}"
-    for mode in ("Injection", "Consumption")
-    for magnitude in ("Active", "Reactive", "Voltage")
-]
+_SETPOINT_STEPS = ["Active", "Reactive", "Voltage"]
 _I18_TESTS = (
     [f"S_VolAngStep{n}" for n in range(1, 13)]
     + [f"S_VolAmpStep{n}" for n in range(1, 7)]
@@ -87,6 +83,8 @@ def test_zone1_of_types_c_and_d_runs_the_setpoint_steps_on_a_weak_grid(version, 
     assert benchmarks[0] == "SetPointStep"
     assert "ThreePhaseFault" not in benchmarks
     assert "GridVoltageStep" not in benchmarks
+    steps = config.get_list("PCS-OperatingConditions", "PCS_RTE-I16z1.SetPointStep")
+    assert steps == _SETPOINT_STEPS
     for oc in _SETPOINT_STEPS:
         assert config.get_float(f"PCS_RTE-I16z1.SetPointStep.{oc}.Model", "SCR", 0) == 2
     assert config.get_value("PCS_RTE-I16z1", "report_name") == "report.RTE-I16z1.TypeCD.tex"

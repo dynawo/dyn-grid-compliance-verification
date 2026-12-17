@@ -67,6 +67,17 @@ precompiled **Dynawo nightly distribution**, which is the reference version
 used for ongoing development and the one most likely to be compatible with the
 current codebase.
 
+The tool is developed and tested with the build its release ships, a nightly of
+Dynawo's master: no stable release of Dynawo will do yet, since the tool reads
+variables of the IEC models that Dynawo's master added on 26 October 2026
+(dynawo/dynawo#4282). Another build can stand in for it only if its models have
+every name the tool uses, which the tests under ``tests/dycov/curves/dynawo/dictionary``
+check against the installation ``DYNAWOPATH`` points to:
+
+.. code-block:: console
+
+   DYNAWOPATH=/path/to/dynawo dycov_venv/bin/python -m pytest tests/dycov/curves/dynawo/dictionary
+
 If you prefer, you can also build Dynawo from source — refer to the
 `Dynawo documentation <https://dynawo.github.io/>`_ for instructions on
 either approach.

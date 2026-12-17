@@ -190,8 +190,11 @@ def boolean_values() -> tuple[set, set]:
     )
 
 
-def test_suffixes() -> tuple:
-    """The suffixes a storage plant's operating conditions carry, verbatim: they name files."""
+def test_suffixes(zone: str) -> tuple:
+    """The suffixes the operating conditions of a storage plant carry in *zone*, verbatim: they
+    name files. A zone whose cases run once gives the empty suffix alone."""
+    if zone not in (value.strip() for value in _option("Storage", "zones").split(",")):
+        return ("",)
     return tuple(value.strip() for value in _option("Storage", "test_suffixes").split(","))
 
 

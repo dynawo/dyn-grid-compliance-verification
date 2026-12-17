@@ -88,6 +88,9 @@ class ModelProducer(Producer):
     zone1_required: bool
         Whether the model validation needs the Zone 1 model: it does when a PCS of zone 1
         is going to be validated
+    reference_curves_required: bool
+        Whether the tests are compared with the reference curves: a run that only keeps the
+        curves of its simulations simulates without them
     """
 
     def __init__(
@@ -97,6 +100,7 @@ class ModelProducer(Producer):
         reference_curves_path: Path,
         verification_type: int,
         zone1_required: bool = True,
+        reference_curves_required: bool = True,
     ):
         self._s_nref = config.get_float("Dynawo", "s_nref", 100.0)
         self._producer_model_path = producer_model_path
@@ -104,6 +108,7 @@ class ModelProducer(Producer):
         self._reference_curves_path = reference_curves_path
         self._zone = 0
         self._zone1_required = zone1_required
+        self._reference_curves_required = reference_curves_required
 
         self._is_dynawo_model = self._producer_model_path is not None
         self._is_user_curves = self._producer_curves_path is not None
@@ -383,6 +388,7 @@ class ModelProducer(Producer):
             self.get_filenames(zone=3),
             self.get_filenames(zone=1),
             self._zone1_required,
+            self._reference_curves_required,
         )
         return sm_models, ppm_models, bess_models
 
@@ -667,7 +673,7 @@ class ModelProducer(Producer):
         if self.is_dynawo_model():
             file_checks.validate_xml_syntax(self.get_producer_dyd())
             file_checks.validate_xml_syntax(self.get_producer_par())
-            if self.get_sim_type() > MODEL_VALIDATION:
+            if self.get_sim_type() > MODEL_VALIDATION and self._reference_curves_required:
                 file_checks.check_curves_files(
                     self._producer_model_path,
                     self._reference_curves_path / filename,
