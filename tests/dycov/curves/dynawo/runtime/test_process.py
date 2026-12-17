@@ -47,3 +47,36 @@ def test_an_error_logged_without_the_usual_prefix_comes_back_whole(tmp_path: Pat
     log.write_text("  ERROR: solver failed to converge  \n")
 
     assert find_timeline_error(log) == "ERROR: solver failed to converge"
+
+
+LOG_WITH_AN_ASSERTION = (
+    "2026-12-14 19:15:13 | ERROR | "
+    "PV_Array : The following assertion has been violated %sat time %f\n"
+    '(%s) --> "%s"  30.1813 (photovoltaics.wecc_reec.ipMaxPu >= 0.0) '
+    "Input signals are not consistent: limit1 < limit2\n"
+)
+
+
+def test_an_error_logged_on_several_lines_comes_back_whole(tmp_path: Path):
+    log = tmp_path / "dynawo.log"
+    log.write_text(LOG_WITH_AN_ASSERTION)
+
+    assert find_timeline_error(log) == (
+        "PV_Array : The following assertion has been violated %sat time %f "
+        '(%s) --> "%s"  30.1813 (photovoltaics.wecc_reec.ipMaxPu >= 0.0) '
+        "Input signals are not consistent: limit1 < limit2"
+    )
+
+
+def test_an_error_ends_where_the_next_entry_of_the_log_starts(tmp_path: Path):
+    log = tmp_path / "dynawo.log"
+    log.write_text(
+        "2026-09-23 10:02:17 | ERROR | network is not connected\n"
+        "  at t = 0.5\n"
+        "\n"
+        "  on bus B2\n"
+        "2026-09-23 10:02:17 | WARN  | the simulation stops\n"
+        "  before its end\n"
+    )
+
+    assert find_timeline_error(log) == "network is not connected at t = 0.5 on bus B2"

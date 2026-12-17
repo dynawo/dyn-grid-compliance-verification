@@ -7,6 +7,35 @@ the issue each one points at holds the explanation.
 
 ## Unreleased
 
+### Built on a newer nightly of Dynawo 2.0.0
+
+This release ships the nightly of Dynawo's master of 10 December 2026, which `dynawo.sh version`
+prints as `2.0.0 (rev:master-3e41394)`, where 1.3.0 shipped that of 19 October. Its IEC models give
+the active and reactive power and the voltage at Node2, which the tool now reads where it computed
+them from the voltage and the current there: the curves are the same, to the precision Dynawo
+writes them with (#910). A producer model that ran on 1.3.0 runs unchanged.
+
+A Dynawo of your own has to be this nightly or a later one: no stable release of Dynawo has those
+variables of the IEC models yet. On an older build, every test of an IEC model warns in the log
+that Dynawo did not provide the curves at Node2, and the checks that need them fail, so the report
+shows Non-compliant or Invalid tests that are not. A configuration that lists its own
+`[CurvesVariables]` no longer needs `CurrentNode2Re` and `CurrentNode2Im`.
+
+The verdicts of the examples do not change, and their curves move by less than 1 %, most by less
+than 0.01 %. The newer OpenModelica and solvers of this Dynawo settle a few simulations
+differently. The deep voltage dips of the WECC models are retried more often. Of the faults of
+`Photovoltaics/WECCVoltageSource4`, the high-impedance one cleared in 500 ms now ends on the SIM
+solver, after IDA trips an assertion of the current limiter of the model, and the permanent bolted
+one, which ended on SIM after running out of time on IDA, now ends on IDA.
+
+The Grid Forming examples, which have no curves yet, change more. The EPRI converter of
+`BESS/GridFormingEpri` runs on IDA its RoCoF tests and two faults it needed SIM for, and the droop
+converter of `BESS/GridFormingDroop` ends one fault on SIM, which changes their curves during those
+faults. The fault `S_Fault4` of the EPRI converter at OC3 with a short-circuit ratio of 2 ends on
+SIM too, and leaves the converter at 1.5 pu after the fault, as `S_Fault5` and `S_Fault6` do at
+that point on IDA with either build; the IDA of the previous build brought it back to where it
+started.
+
 ### Storage installations of types C and D are validated against the Fiche I16.2
 
 The revision of the DTR of 20260723 gives a storage installation of type C or D its own version of
@@ -85,8 +114,11 @@ implementation fits six poles whatever the curve holds, the fit takes only the p
 modes present, which `damping_rank_tolerance` and `damping_rank_gap` of the `[GFM]` section set:
 it finds a small, poorly damped oscillation on top of the transient of a test, which six poles
 miss, and the kink of a current limit gives it no false one, though it can hide an oscillation
-riding on it. A run on a model leaves those tests out, as does a run on an
-earlier revision or for an installation of another type. The curves of a test hold the active and
+riding on it. A run on the Dynawo model of the installation (`-m`) simulates those tests on the
+model of the PGU, which the `Zone1` subdirectory of the model holds as in a model validation, as
+the Zone 1 of the Fiche I16.2 simulates their events, at the operating points of the fiche in pu
+of `Pnom` (#897); without that directory it leaves them out, as does a run on an earlier revision
+or for an installation of another type. The curves of a test hold the active and
 reactive currents and the voltage at the terminals of the converter (the PGU), unfiltered, since
 the fiche sets no filter for them (which one it should take is pending RTE). They cover the whole
 envelope, or stop once they show the steady state of the unit, inside the final band of the
@@ -169,6 +201,24 @@ maximum power at consumption from `p_max_consumption`, in the `[DEFAULT]` sectio
 `Producer.ini`, and now stops, as a model validation already did, when the file does not give it:
 on a model, its tests in consumption ran at zero power and still got a verdict. Add it to the INI
 of a storage installation that lacks it (#680).
+
+### Zone 1 of a storage unit runs each case of the Fiche I16 once
+
+Zone 1 of the Fiche I16 of a storage unit ran every case of its Table 1 twice, once at the maximum
+power at injection and once at the maximum power at consumption: 24 tests where the table has 12,
+some at points the table does not ask for, such as case 6, which gives Pn, run consuming. It now
+runs each case once, as the table writes it: Pn is the maximum power at injection where the unit
+injects, and the maximum power at consumption where it takes power (cases 7, 10, 15 and 18). The
+tests are named as those of a PPM, without the `Injection` and `Consumption` suffixes, which Zone 3
+and the performance verification keep, and `dycov excel2inputs` writes one file for each case of
+the Zone 1 sheet. The Fiche I16.2 runs its setpoint steps once too: three tests where it ran six.
+
+Zone 1 reference curves of a storage unit made for an earlier release are not found under the new
+names, and their tests end as missing their reference curves. Name each case without the suffix in
+`CurvesFiles.ini`, pointing it to its `…Injection` record, or rename the files. Where the case
+takes power (cases 7, 10, 15 and 18), that record took `p_max_injection`: it still holds if
+`p_max_consumption` is the same, and otherwise the case is to be recorded again at
+`p_max_consumption`. The `…Consumption` records are no longer read (#903).
 
 ### Workbooks name the version of their template
 
@@ -327,6 +377,8 @@ supplied without a model do not state it, and their captions stay without it (#9
 - The reaction, rise and settling times and the overshoot of a model validation pass when their
   error relative to the reference, the one the report shows, is within the threshold: a slower
   or larger value passed up to 11.1 % with a threshold of 10 % (#693).
+- The reaction and rise times of a curve that starts at the instant of its event are measured from
+  its first value, where they started from its last one and came out as zero (#924).
 - The tracking errors and step-response indicators of a model validation are relative to the step
   itself when it is a step of voltage or frequency, those of the voltage setpoint and of the grid
   voltage among them, where the step was scaled by the power base of the unit, as only the steps of
@@ -578,6 +630,23 @@ supplied without a model do not state it, and their captions stay without it (#9
 - The RoCoF tests of `PCS_RTE-IGFM4` run the four frequency profiles at a short-circuit ratio of
   2 first, `S_Rocof1`–`4`, and of 10 next, `S_Rocof5`–`8`, as Fiche I18 and the reference
   envelopes of RTE do: they ran them the other way round (#906).
+- The retry warnings and the failure message quote the whole of the first error Dynawo logged,
+  where they quoted its first line alone: of an assertion of a model that is violated, which the
+  newer Dynawo builds write on two lines, they said that it was violated and not which one (#913).
+- A Grid Forming PCS of your own that leaves out `PminMOISTunnel` takes the opposite of its
+  `PmaxMOISTunnel` (−0.95 when it sets neither), as the PCS of the tool that set them do, where it
+  took 0.95: the envelopes of its SCR jumps, RoCoF tests and phase jumps of `calculator =
+  PhaseJump` no longer stay at 0.95 pu where the power is below it (#774).
+- The currents at Node2 of a unit are zero where its voltage is within 2e-4 pu of zero, the
+  tolerance of a dip, as those at the connection point are. A bolted fault takes there the
+  terminal of a unit that has no transformer, or that blocks its current and so leaves its
+  transformer no drop, and the six decimals of the curves Dynawo writes leave its powers and
+  voltage no digits to divide: the currents of the Grid Forming example `BESS/GridFormingEpri`
+  swung between −20 and +40 pu, and it failed its own validation (#916).
+- A `--curves-only` run simulates a model whose reference curves are missing, with the definitions
+  of the tool, where it stopped asking for them: the curves of an example that has none, as the
+  Grid Forming ones, are regenerated on their own, and the regeneration no longer writes the index
+  of the curves for its run to start (#912).
 
 ## 1.3.0 — 2026-10-29
 

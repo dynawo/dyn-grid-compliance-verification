@@ -18,6 +18,7 @@ from dycov.core.parameters import Parameters
 from dycov.files import value_registry
 from dycov.gfm import constants
 from dycov.gfm.producer import GFMProducer
+from dycov.gfm.verification.model_curves import Zone1Simulation
 from dycov.logging import dycov_logging
 
 _POWER_TOLERANCE = 1e-9
@@ -61,6 +62,7 @@ class GFMParameters:
         emt: bool = False,
         producer_curves: Optional[Path] = None,
         envelopes: Optional[Path] = None,
+        model: Optional[Path] = None,
     ) -> None:
         """
         Initializes the parameters of the tests of a unit.
@@ -82,12 +84,18 @@ class GFMParameters:
         envelopes : Optional[Path], optional
             Directory the envelopes of the unit are read from, as 'dycov generate_gfm_envelopes'
             writes them, instead of being generated. Defaults to None.
+        model : Optional[Path], optional
+            Directory of the Dynawo model of the installation, whose Zone1 subdirectory holds the
+            model of the PGU the tests are simulated on when no producer curves are given.
+            Defaults to None.
         """
         self._run = run
         self._producer = producer
         self._emt = emt
         self._producer_curves = producer_curves
         self._envelopes = envelopes
+        self._model = model
+        self._simulations: dict[str, Zone1Simulation] = {}
         # What the producer declares holds for every test, and is reported once
         self._reported_declarations = set()
 
@@ -283,6 +291,41 @@ class GFMParameters:
             The directory of the envelopes, or None when they are generated.
         """
         return self._envelopes
+
+    def is_curves_only(self) -> bool:
+        """
+        Returns whether the run stops each test once its curves are obtained, without checking
+        them.
+
+        Returns
+        -------
+        bool
+            True if the run only obtains the curves.
+        """
+        return self._run.is_curves_only()
+
+    def get_model_simulation(self, producer_name: str) -> Optional[Zone1Simulation]:
+        """
+        Retrieves what simulates the tests of a producer on the model of its PGU, when the
+        tests are checked on a Dynawo model instead of on producer curves.
+
+        Parameters
+        ----------
+        producer_name : str
+            The name of the producer, that of the model of the installation.
+
+        Returns
+        -------
+        Optional[Zone1Simulation]
+            The simulation of the tests on the model of the PGU, or None without a model.
+        """
+        if self._model is None:
+            return None
+        if producer_name not in self._simulations:
+            self._simulations[producer_name] = Zone1Simulation(
+                self._run, self._model, producer_name
+            )
+        return self._simulations[producer_name]
 
     def get_producer_curves_path(self) -> Optional[Path]:
         """
@@ -621,14 +664,15 @@ class GFMParameters:
     def get_pmin_mois_tunnel(self) -> float:
         """
         Retrieves the minimum power limit for the MOIS tunnel, which the PCS may give as a
-        fraction of Pnom, as it gives its operating points.
+        fraction of Pnom, as it gives its operating points; without it, the opposite of the
+        maximum one, as the PCS of the tool that set them do.
 
         Returns
         -------
         float
             The minimum power limit in pu.
         """
-        return self.__power_limit("PminMOISTunnel", 0.95)
+        return self.__power_limit("PminMOISTunnel", -self.get_pmax_mois_tunnel())
 
     def __power_limit(self, option: str, default_value: float) -> float:
         definition = self.__get_value(option)

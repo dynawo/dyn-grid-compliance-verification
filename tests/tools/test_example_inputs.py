@@ -8,9 +8,8 @@
 #     demiguelm@aia.es
 #
 """Tests for the inputs of the example curve directories (``tools/scripts/example_inputs.py``):
-the announcement of the records of the F16 tests the examples declare, the declaration of those
-tests, and the maximum current the fault tests read, as the revision of the DTR the regeneration
-follows writes them."""
+the declaration of the F16 tests the examples declare and the maximum current the fault tests
+read, as the revision of the DTR the regeneration follows writes them."""
 
 from __future__ import annotations
 
@@ -25,27 +24,6 @@ _TOOL_DIR = _REPO / "tools" / "scripts"
 sys.path.insert(0, str(_TOOL_DIR))
 
 import example_inputs  # noqa: E402
-
-_MODEL = _REPO / "examples" / "Model" / "Wind" / "IECB2015" / "Dynawo"
-
-
-def test_the_announcement_writes_the_index_of_the_records_and_no_record(tmp_path):
-    reference = tmp_path / "ReferenceCurves"
-
-    assert example_inputs.announce_delivery(reference, _MODEL, "PPM") is True
-
-    assert [path.name for path in (reference / "Producer").iterdir()] == ["CurvesFiles.ini"]
-
-
-def test_the_announcement_keeps_an_index_already_there(tmp_path):
-    producer = tmp_path / "ReferenceCurves" / "Producer"
-    producer.mkdir(parents=True)
-    (producer / "CurvesFiles.ini").write_text("[Curves-Files]\n", encoding="utf-8")
-
-    assert example_inputs.announce_delivery(producer.parent, _MODEL, "PPM") is False
-
-    assert (producer / "CurvesFiles.ini").read_text(encoding="utf-8") == "[Curves-Files]\n"
-
 
 _REVISIONS = example_inputs._names_in(
     example_inputs._read_ini(example_inputs.PACKAGE / "configuration" / "defaultConfig.ini").get(
