@@ -47,7 +47,7 @@ FinalAllowedTunnelPn=0.02
 p_max_injection=1.2
 p_min_injection=-1.2
 [GFM Parameters]
-Snom=1.0
+Pnom=1.0
 """
 
 gfm_overdamped_params = """
@@ -67,7 +67,7 @@ FinalAllowedTunnelPn=0.02
 p_max_injection=1.2
 p_min_injection=-1.2
 [GFM Parameters]
-Snom=1.0
+Pnom=1.0
 """
 
 s_scrup1_oc1_params = """
@@ -88,7 +88,7 @@ FinalAllowedTunnelPn=0.02
 p_max_injection=1.2
 p_min_injection=-1.2
 [GFM Parameters]
-Snom=1.0
+Pnom=1.0
 """
 
 
@@ -102,9 +102,7 @@ class ProducerHelper(GFMProducer):
 
 class ParametersHelper(GFMParameters):
     def __init__(self, config_str: str):
-        Parameters.__init__(self, None, "", None, False)
-        self._emt = True
-        self._producer = ProducerHelper(config_str)
+        super().__init__(None, ProducerHelper(config_str), emt=True)
         self._pcs_section = "DEFAULT"
         self._bm_section = "DEFAULT"
         self._oc_section = "DEFAULT"
@@ -255,6 +253,7 @@ def test_scr_jump_s_scrup1_oc1():
 
 _PRODUCER_LIMITS = """
 [DEFAULT]
+generator_type = PPM
 p_max_injection = 110
 p_min_injection = -110
 u_nom = 225
@@ -266,9 +265,21 @@ _SINGLE_SET_PRODUCER = (
     _PRODUCER_LIMITS
     + """
 [GFM Parameters]
-Snom = 90.0
+Pnom = 90.0
 D = 152.0
 H = 2.0
+Xeff = 0.27
+"""
+)
+
+_DAMPING_RANGE_PRODUCER = (
+    _PRODUCER_LIMITS
+    + """
+[GFM Parameters]
+Snom = 90.0
+Dmax = 250
+Dmin = 80
+H = 5
 Xeff = 0.27
 """
 )
@@ -277,7 +288,7 @@ _HYBRID_PRODUCER = (
     _PRODUCER_LIMITS
     + """
 [GFM Parameters]
-Snom = 90.0
+Pnom = 90.0
 D_Overdamped = 152
 D_Underdamped = 95
 H_Overdamped = 2
@@ -294,46 +305,68 @@ def scr_jump_pcs():
     layer_defaults = config._pcs_default_config.defaults()
     leftover_defaults = dict(layer_defaults)
     layer_defaults.clear()
-    pcs_path = Path(dycov.__file__).parent / "templates/PCS/gfm/PCS_RTE-IGFM3/PCSDescription.ini"
+    pcs_path = (
+        Path(dycov.__file__).parent / "templates/PCS/gfm/PPM/PCS_RTE-IGFM3/PCSDescription.ini"
+    )
     config.load_pcs_config(pcs_path)
     yield
     config.load_pcs_config(None)
     layer_defaults.update(leftover_defaults)
 
 
-def _figure_parameters(tmp_path, monkeypatch, producer: str) -> list[str]:
+def _figure(tmp_path, monkeypatch, producer: str) -> dict:
     producer_ini = tmp_path / "Producer.ini"
     producer_ini.write_text(producer)
-    parameters = GFMParameters(
-        producer_ini=producer_ini,
-        selected_pcs="PCS_RTE-IGFM3",
-        output_dir=tmp_path / "Results",
-        only_dtr=True,
-        emt=False,
-    )
+    run = Parameters(None, "PCS_RTE-IGFM3", tmp_path / "Results", True)
+    parameters = GFMParameters(run, GFMProducer(producer_ini))
     figures = []
     monkeypatch.setattr(gfm, "plot_results", lambda **kwargs: figures.append(kwargs))
     try:
-        GridForming().generate(tmp_path, parameters, "PCS_RTE-IGFM3", "S_SCRdown1", "OC1")
+        GridForming().generate(
+            tmp_path, parameters, "PCS_RTE-IGFM3", "S_SCRdown1", "OC1", "Producer"
+        )
     finally:
-        parameters.cleanup_working_dir(preserve_on_debug=False)
+        run.cleanup_working_dir(preserve_on_debug=False)
     (figure,) = figures
-    return figure["params_list"]
+    return figure
 
 
 def test_figures_show_the_damping_ratio_of_the_producer(scr_jump_pcs, tmp_path, monkeypatch):
-    figure = _figure_parameters(tmp_path, monkeypatch, _SINGLE_SET_PRODUCER)
+    figure = _figure(tmp_path, monkeypatch, _SINGLE_SET_PRODUCER)
 
-    assert "D = 152.000" in figure
-    assert "H = 2.000 s" in figure
-    assert "Epsilon = 1.882" in figure
+    assert "D = 152.000" in figure["params_list"]
+    assert "H = 2.000 s" in figure["params_list"]
+    assert "Epsilon = 1.882" in figure["params_list"]
+    assert figure["response_name"] is None and not figure["extra_envelopes"]
 
 
-def test_hybrid_figures_show_no_value_of_a_single_set(scr_jump_pcs, tmp_path, monkeypatch):
-    figure = _figure_parameters(tmp_path, monkeypatch, _HYBRID_PRODUCER)
+def test_figures_of_the_former_sets_of_each_regime_show_both(scr_jump_pcs, tmp_path, monkeypatch):
+    figure = _figure(tmp_path, monkeypatch, _HYBRID_PRODUCER)
 
-    assert "Xeff = 0.270 pu" in figure
-    assert not [line for line in figure if line.startswith(("D =", "H =", "Epsilon ="))]
+    assert "Xeff = 0.270 pu" in figure["params_list"]
+    assert [line for line in figure["params_list"] if line.startswith(("D ", "H "))] == [
+        "D overdamped = 152.000",
+        "D underdamped = 95.000",
+        "H overdamped = 2.000 s",
+        "H underdamped = 5.000 s",
+    ]
+    assert not [line for line in figure["params_list"] if line.startswith("Epsilon")]
+    assert figure["response_name"] == "overdamped"
+    assert list(figure["extra_envelopes"]) == ["response_underdamped"]
+
+
+def test_figures_draw_the_response_of_the_highest_and_the_lowest_damping(
+    scr_jump_pcs, tmp_path, monkeypatch
+):
+    figure = _figure(tmp_path, monkeypatch, _DAMPING_RANGE_PRODUCER)
+
+    assert [line for line in figure["params_list"] if line.startswith(("D", "H"))] == [
+        "Dmax = 250.000",
+        "Dmin = 80.000",
+        "H = 5.000 s",
+    ]
+    assert figure["response_name"] == "Dmax"
+    assert list(figure["extra_envelopes"]) == ["response_Dmin"]
 
 
 _MIXED_REGIMES_PARAMS = """
@@ -354,7 +387,7 @@ FinalAllowedTunnelPn=0.02
 p_max_injection=1.2
 p_min_injection=-1.2
 [GFM Parameters]
-Snom=1.0
+Pnom=1.0
 """
 
 

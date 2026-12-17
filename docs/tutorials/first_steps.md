@@ -88,11 +88,11 @@ and does not distinguish between Zone 1 and Zone 3.
 ### 3.3 Grid‑Forming (GFM) analysis
 
 **Objective:**  
-Compute analytical envelopes defining admissible dynamic responses
-for GFM units.
+Compute, from the parameters of the unit, envelopes defining admissible
+dynamic responses for GFM units.
 
 **Mandatory inputs:**
-- Analytical configuration parameters only.
+- The parameters of the unit only, no Dynawo model.
 
 **CLI entry point:** `dycov generate_gfm_envelopes`
 
@@ -102,7 +102,8 @@ for GFM units.
 *   PNG plots showing envelopes and associated signals.
 *   HTML file providing an interactive visualization of the same content.
 
-This workflow does not generate PDF reports at this stage.
+*   A PDF report with a page for each test, and the parameters of each test
+    in `results.json`.
 
 ---
 

@@ -316,7 +316,8 @@ def test_a_storage_model_gets_the_index_of_a_storage_unit(tmp_path):
 
     index = _index(references / "Producer" / "CurvesFiles.ini")
     assert "PCS_RTE-I16z3.PSetPointStep.Inc40Injection" in index["Curves-Files"]
-    assert "PCS_RTE-I16z1.SetPointStep.ActiveConsumption" in index["Curves-Files"]
+    assert "PCS_RTE-I16z1.SetPointStep.Active" in index["Curves-Files"]
+    assert "PCS_RTE-I16z1.SetPointStep.ActiveConsumption" not in index["Curves-Files"]
 
 
 _FILLED_INDEX = "[Curves-Files]\nPCS_RTE-I16z1.SetPointStep.Active = Active\n"
@@ -601,6 +602,33 @@ def test_check_validation_model_ignores_loose_files_in_the_reference_path(tmp_pa
     )
 
     assert sanity_logs.records == []
+
+
+def test_check_validation_model_accepts_a_missing_reference_path_it_does_not_need(tmp_path):
+    model_path = _write_validation_model(tmp_path / "Dynawo")
+
+    assert (
+        file_checks.check_validation_model(
+            model_path,
+            tmp_path / "ReferenceCurves",
+            1,
+            ["Producer"],
+            ["Producer_G1"],
+            reference_curves_required=False,
+        )
+        is None
+    )
+
+
+def test_check_validation_model_rejects_a_missing_reference_path_it_needs(tmp_path):
+    model_path = _write_validation_model(tmp_path / "Dynawo")
+
+    with pytest.raises(FileNotFoundError, match="ReferenceCurves"):
+        file_checks.check_validation_model(
+            model_path, tmp_path / "ReferenceCurves", 1, ["Producer"], ["Producer_G1"]
+        )
+
+    assert not (tmp_path / "ReferenceCurves").exists()
 
 
 # ---------------------------------------------------------------------------

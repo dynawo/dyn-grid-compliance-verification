@@ -236,22 +236,26 @@ def test_a_test_whose_file_is_not_given_is_left_out():
     assert [t.curves_file for t in parsed.tests] == ["scr10.csv"]
 
 
-def test_a_storage_case_describes_one_test_per_direction():
-    # A storage plant runs every case injecting and consuming, so the workbook carries the base
-    # name of the .csv files and each suffix names one test and one file.
+def test_a_storage_case_of_zone_3_describes_one_test_per_direction():
+    # A storage plant runs every case of Zone 3 injecting and consuming, so the workbook carries
+    # the base name of the .csv files and each suffix names one test and one file.
+    parsed = sig.parse_zone_signals(
+        _workbook(zone3=(ZONE3_ROWS, [("I2", "u_step_a.csv")])), "Zone3", "Bess", storage=True
+    )
+
+    assert [(test.name, test.curves_file) for test in parsed.tests] == [
+        ("PCS_RTE-I16z3.USetPointStep.AReactanceInjection", "u_step_aInjection.csv"),
+        ("PCS_RTE-I16z3.USetPointStep.AReactanceConsumption", "u_step_aConsumption.csv"),
+    ]
+
+
+def test_a_storage_case_of_zone_1_describes_one_test():
     parsed = sig.parse_zone_signals(
         _workbook(zone1=(ZONE1_ROWS, [("6", "bolted_scr3.csv")])), "Zone1", "Bess", storage=True
     )
 
     assert [(test.name, test.curves_file) for test in parsed.tests] == [
-        (
-            "PCS_RTE-I16z1.ThreePhaseFault.TransientBoltedSCR3Injection",
-            "bolted_scr3Injection.csv",
-        ),
-        (
-            "PCS_RTE-I16z1.ThreePhaseFault.TransientBoltedSCR3Consumption",
-            "bolted_scr3Consumption.csv",
-        ),
+        ("PCS_RTE-I16z1.ThreePhaseFault.TransientBoltedSCR3", "bolted_scr3.csv")
     ]
 
 
@@ -265,12 +269,12 @@ def test_a_plant_that_is_not_storage_describes_one_test_per_case():
     ]
 
 
-def test_storage_writes_the_two_files_of_every_case(tmp_path):
+def test_storage_writes_the_two_files_of_every_case_of_zone_3(tmp_path):
     folder = tmp_path / "curves"
     folder.mkdir()
-    (folder / "scr3Injection.csv").write_text("time\n0\n", encoding="utf-8")
+    (folder / "u_step_aInjection.csv").write_text("time\n0\n", encoding="utf-8")
     book = _workbook(
-        zone1=(ZONE1_ROWS, [("6", "scr3.csv")]), zone3=(ZONE3_ROWS, []), folder=str(folder)
+        zone1=(ZONE1_ROWS, []), zone3=(ZONE3_ROWS, [("I2", "u_step_a.csv")]), folder=str(folder)
     )
 
     written = rc.write_reference_curves(
@@ -279,9 +283,9 @@ def test_storage_writes_the_two_files_of_every_case(tmp_path):
 
     target = tmp_path / "out" / "ReferenceCurves" / "Producer"
     assert written["tests"] == 2
-    assert (written["copied"], written["missing"]) == (1, ["scr3Consumption.csv"])
-    for suffix in names.test_suffixes():
-        name = "PCS_RTE-I16z1.ThreePhaseFault.TransientBoltedSCR3%s.dict" % suffix
+    assert (written["copied"], written["missing"]) == (1, ["u_step_aConsumption.csv"])
+    for suffix in names.test_suffixes("Zone3"):
+        name = "PCS_RTE-I16z3.USetPointStep.AReactance%s.dict" % suffix
         assert (target / name).is_file()
 
 
@@ -330,8 +334,8 @@ def test_a_cell_that_does_not_mean_true_reads_as_false():
 
 def test_both_directions_of_a_storage_case_share_its_metadata():
     parsed = sig.parse_zone_signals(
-        _workbook(zone1=(ZONE1_ROWS, [("6", "scr3.csv", {"sim_t_event_start": "20.0"})])),
-        "Zone1",
+        _workbook(zone3=(ZONE3_ROWS, [("I2", "u_step_a.csv", {"sim_t_event_start": "20.0"})])),
+        "Zone3",
         "Bess",
         storage=True,
     )

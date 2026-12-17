@@ -37,8 +37,12 @@ to the DTR's PCS structure. The following tests are currently implemented:
 * **Electrical performance (Power Park Modules)**: PCSs I2, I5, I6, I7, and I10.
 
 * **Electrical performance (Battery Energy Storage Systems)**: PCSs I2, I5, I6,
-  I7, and I10. From the revision of the DTR of 20260723, PCS I5 applies to a
-  storage installation of type B alone (see :ref:`pcs-i5`).
+  I7, and I10, and PCS I18 (Grid Forming), whose curves, delivered by the
+  producer or simulated on the model of its PGU, are checked against envelopes:
+  phase jump, amplitude step of the grid voltage, short-circuit ratio jump and
+  frequency variation. From the revision
+  of the DTR of 20260723, PCS I5 applies to a storage installation of type B
+  alone (see :ref:`pcs-i5`).
 
 * **Electrical performance (Synchronous Machines)**: PCSs I2, I3, I4, I6, I7,
   I8, and I10.
@@ -368,9 +372,11 @@ installation comes in two versions, by the category of the installation, which
 the tool computes as the DTR does from the connection voltage and the maximum
 power at injection of the INI file of Zone 3. The tables above are those of the
 base revision as the fiche of a PPM gives them; that of a storage unit runs
-three of the Zone 1 tests absorbing :math:`P_{max}` (the fault at SCR 10, the
-impedant fault of 500 ms and the step of the voltage setpoint) and the drop of
-the grid voltage absorbing :math:`0.5\,P_{max}`. Under the revision 20260723 a
+the same tests, each once, three of them absorbing its maximum power at
+consumption (the fault at SCR 10, the impedant fault of 500 ms and the step of
+the voltage setpoint) and the drop of the grid voltage absorbing half of it,
+while the others inject its maximum power at injection, or half of it for the
+rise of the grid voltage. Under the revision 20260723 a
 storage installation of type B takes the Fiche I16.1, which is those tables
 with the changes the delta of that revision writes. The version for types C and
 D (Fiche I16.2), for the storage units the Fiche I18 asks to be Grid Forming,
@@ -651,6 +657,31 @@ condenser unit provides inertia and frequency reference for the island.
    :width: 70%
    :alt: network setup for PCS I10 (PPMs)
    :align: center
+
+
+Electrical performance verification  (Battery Energy Storage Systems)
+---------------------------------------------------------------------
+
+A storage unit is given the PCS I2, I5, I6, I7 and I10 of a Power Park Module,
+each operating condition both injecting and consuming. Under the revision of
+the DTR of 20260723, an installation of type C or D is given PCS I18 too, and
+no longer PCS I5, which that revision keeps for type B.
+
+PCS I18
+^^^^^^^
+
+PCS I18 checks the Grid Forming capability of a storage unit of type C or D
+at its PGU terminals, the Node 1 of the Zone 1, from the revision of the DTR
+of 20260723, which adds the fiche: a run on an earlier revision, or for an
+installation of another type, leaves it out. The producer delivers the curves
+of each test (``dycov performance -c``), or DyCoV simulates them on the model of
+the PGU, which a verification run on a model (``-m``) finds in the ``Zone1``
+subdirectory of the model, laid out as in a model validation; a model without
+it leaves the tests out. DyCoV checks the curves against the envelopes of the
+test and the damping criterion of the fiche. The envelopes are the output of ``dycov generate_gfm_envelopes`` given
+with ``-g``, or are generated from the ``[GFM Parameters]`` of the INI file of
+the producer. The tests, their envelopes and their criteria are described in
+:ref:`Grid Forming tests in the performance verification <gfm_performance>`.
 
 
 Electrical performance verification  (Synchronous Machines)

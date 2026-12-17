@@ -15,12 +15,13 @@ import shutil
 from pathlib import Path
 
 import pytest
-from tests.dycov.utils import listed_in_order
+from tests.dycov.utils import MODEL, listed_in_order
 
 from dycov.configuration.cfg import Config
 from dycov.core.global_variables import (
     ELECTRIC_PERFORMANCE_BESS,
     ELECTRIC_PERFORMANCE_PPM,
+    MODEL_VALIDATION,
     MODEL_VALIDATION_BESS,
     MODEL_VALIDATION_PPM,
 )
@@ -519,6 +520,16 @@ def test_a_unit_that_declares_no_effective_reactance_has_none(monkeypatch):
     assert producer.x_eff is None
 
 
+def test_the_ini_of_a_producer_is_the_one_named_after_it(tmp_path):
+    curves_path = _curves_tree(tmp_path)
+    (curves_path / "BigProducer.ini").write_text("")
+    producer = _producer_with_curves(curves_path)
+
+    assert producer.get_producer_ini(0, "Producer") is None
+    (curves_path / "Producer.ini").write_text("")
+    assert producer.get_producer_ini(0, "Producer") == (curves_path / "Producer.ini").resolve()
+
+
 def test_get_filenames_skips_a_folder_of_the_curves_that_no_ini_describes(tmp_path, caplog):
     """#687: the Results a run leaves next to the INI is no producer, and stops nothing."""
     (tmp_path / "Producer").mkdir()
@@ -627,3 +638,37 @@ def test_a_nominal_power_left_empty_is_the_base_of_the_system(monkeypatch):
     producer = _producer_reading(monkeypatch, _PRODUCER_INI + "s_nom =\n")
 
     assert producer.s_nom == 100.0
+
+
+_IEC_MODEL = MODEL / "Wind" / "IECB2015" / "Dynawo"
+
+
+def test_a_run_that_only_keeps_its_curves_simulates_a_unit_without_reference_curves(tmp_path):
+    references = tmp_path / "ReferenceCurves"
+    producer = ModelProducer(
+        _IEC_MODEL, None, references, MODEL_VALIDATION, reference_curves_required=False
+    )
+
+    producer.set_zone(3, "Producer")
+
+    assert not references.exists()
+
+
+def test_a_validation_stops_at_a_unit_without_reference_curves(tmp_path):
+    references = tmp_path / "ReferenceCurves"
+    references.mkdir()
+    producer = ModelProducer(_IEC_MODEL, None, references, MODEL_VALIDATION)
+
+    with pytest.raises(FileNotFoundError):
+        producer.set_zone(3, "Producer")
+
+    assert (references / "Producer" / "CurvesFiles.ini").exists()
+
+
+def test_a_validation_stops_at_reference_curves_that_do_not_exist(tmp_path):
+    references = tmp_path / "ReferenceCurves"
+
+    with pytest.raises(FileNotFoundError, match="ReferenceCurves"):
+        ModelProducer(_IEC_MODEL, None, references, MODEL_VALIDATION).set_zone(3, "Producer")
+
+    assert not references.exists()

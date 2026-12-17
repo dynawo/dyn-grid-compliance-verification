@@ -46,7 +46,7 @@ definition*: a number in per unit, the name of a base magnitude, or
 .. code-block:: ini
 
    pdr_P = Pmax
-   pdr_P = -0.5*PmaxConsumption
+   pdr_P = 0.5*PmaxConsumption
    pdr_U = 1.02*Unom
    setpoint_step_value = 0.02*Udim
 
@@ -58,7 +58,8 @@ and ``p_min_consumption``), ``Qmax`` and
 and nominal voltages at the PDR). Powers are in pu of the 100 MVA base of
 the simulation, voltages in pu of the nominal voltage. Writing
 ``PmaxConsumption`` in ``pdr_P`` marks a storage operating condition as a
-consumption one. A definition that names an unknown magnitude ends the test
+consumption one, whose ``Pmax`` is then the maximum power at consumption, as a
+power taken: ``0.5*PmaxConsumption`` takes half of it. A definition that names an unknown magnitude ends the test
 that reads it as *Invalid test*, naming the file and line it was read from;
 the other tests run.
 

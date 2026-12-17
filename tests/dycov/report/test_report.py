@@ -16,7 +16,11 @@ from types import SimpleNamespace
 import pandas as pd
 import pytest
 
-from dycov.core.global_variables import MODEL_VALIDATION_PPM
+from dycov.core.global_variables import (
+    ELECTRIC_PERFORMANCE_BESS,
+    MODEL_VALIDATION_PPM,
+    REPORT_NAME,
+)
 from dycov.files import manage_files
 from dycov.model.benchmark import Summary
 from dycov.model.compliance import Compliance
@@ -419,6 +423,73 @@ def test_an_unstable_test_is_labelled_with_a_latex_command_in_red():
     assert "\t" not in label
 
 
+def test_main_template_of_a_verification_keeps_dynawo_and_the_step_response_appendix():
+    templates = Path(report.__file__).resolve().parent.parent / "templates" / "reports"
+
+    rendered = report.get_template(templates, REPORT_NAME).render(
+        {"summaryReport": [], "reports": []}
+    )
+
+    assert r"using \Dynawo~\cite{Dynawo}" in rendered
+    assert "step_response_characteristics" in rendered
+
+
+def test_a_report_whose_tests_have_no_page_brings_the_logo_it_includes(tmp_path, monkeypatch):
+    monkeypatch.setattr(type(report.config), "get_config_dir", lambda self: tmp_path / "config")
+
+    class Producer:
+        def is_dynawo_model(self):
+            return False
+
+        def get_producer_path(self):
+            return tmp_path / "ProducerCurves"
+
+        def has_reference_curves_path(self):
+            return False
+
+        def get_sim_type(self):
+            return ELECTRIC_PERFORMANCE_BESS
+
+        def get_sim_type_str(self):
+            return "performance/BESS"
+
+    class Parameters:
+        def get_working_dir(self):
+            return tmp_path
+
+        def get_producer(self):
+            return Producer()
+
+        def get_sim_type(self):
+            return ELECTRIC_PERFORMANCE_BESS
+
+        def get_producer_workbook(self):
+            return None
+
+    (tmp_path / "Latex").mkdir()
+    test_without_envelopes = Summary(
+        producer_name="Producer",
+        id=18,
+        zone=1,
+        pcs="PCS_RTE-I18z1",
+        benchmark="S_VolAngStep1",
+        operating_condition="OC2",
+        compliance=Compliance.WithoutEnvelopes,
+        report_name="report.RTE-I18z1.tex",
+    )
+    pcs_results = {"producer": "Producer", "report_name": "report.RTE-I18z1.tex"}
+
+    report.create_pdf(
+        [test_without_envelopes],
+        {"Producer_PCS_RTE-I18z1": pcs_results},
+        Parameters(),
+        Path("templates/reports"),
+        dry_run=True,
+    )
+
+    assert (tmp_path / "Latex" / "TSO_logo.pdf").is_file()
+
+
 class _SummaryProducer:
     def is_dynawo_model(self):
         return True
@@ -538,24 +609,6 @@ def test_no_report_of_a_pcs_defines_a_macro_its_copy_for_another_unit_would_defi
         assert "\\newcommand" not in path.read_text(encoding="utf-8"), path
 
 
-class _LatexPcs:
-    def __init__(self, name: str = "PCS_RTE-I16z3"):
-        self._name = name
-
-    def get_name(self):
-        return self._name
-
-
-class _LatexProducer:
-    def get_sim_type_str(self):
-        return "model/PPM"
-
-
-class _LatexParameters:
-    def get_producer(self):
-        return _LatexProducer()
-
-
 _PACKAGED_REPORTS = Path(report.__file__).resolve().parent.parent / "templates"
 _PCS_REPORTS = Path("reports/model/PPM/PCS_RTE-I16z3")
 
@@ -569,11 +622,8 @@ def _copy_the_templates(tmp_path: Path, monkeypatch, user_templates: dict) -> Pa
     monkeypatch.setattr(type(report.config), "get_config_dir", lambda self: config_dir)
     latex_dir = tmp_path / "Latex"
     latex_dir.mkdir()
-    report._copy_pcs_latex_files(
-        {"pcs": _LatexPcs(), "producer": "Producer"},
-        _LatexParameters(),
-        Path("templates/reports"),
-        latex_dir,
+    report.copy_pcs_latex_files(
+        Path("templates/reports"), "model/PPM", "PCS_RTE-I16z3", "Producer", latex_dir
     )
     return latex_dir
 
@@ -626,10 +676,11 @@ def test_a_file_of_the_user_that_several_pcs_share_is_the_one_every_pcs_copies(
     latex_dir.mkdir()
 
     for name in order:
-        report._copy_pcs_latex_files(
-            {"pcs": _LatexPcs(name), "producer": "Producer"},
-            _LatexParameters(),
+        report.copy_pcs_latex_files(
             Path("templates/reports"),
+            "model/PPM",
+            name,
+            "Producer",
             latex_dir,
         )
 
@@ -673,10 +724,11 @@ def test_a_shared_file_of_the_user_replaces_the_one_of_the_revision_of_the_dtr(
     monkeypatch.setattr(report.manage_files, "dtr_delta_path", lambda path: delta)
     latex_dir = _user_shared_commonz3(tmp_path, monkeypatch, {"PCS_RTE-F16z3": "USER COMMON"})
 
-    report._copy_pcs_latex_files(
-        {"pcs": _LatexPcs(), "producer": "Producer"},
-        _LatexParameters(),
+    report.copy_pcs_latex_files(
         Path("templates/reports"),
+        "model/PPM",
+        "PCS_RTE-I16z3",
+        "Producer",
         latex_dir,
     )
 
@@ -691,10 +743,11 @@ def test_a_pcs_copies_the_shared_file_of_the_first_pcs_by_name_over_its_own(
         tmp_path, monkeypatch, {"PCS_RTE-F16z3": "FIRST", "PCS_RTE-I16z3": "ITS OWN"}
     )
 
-    report._copy_pcs_latex_files(
-        {"pcs": _LatexPcs("PCS_RTE-I16z3"), "producer": "Producer"},
-        _LatexParameters(),
+    report.copy_pcs_latex_files(
         Path("templates/reports"),
+        "model/PPM",
+        "PCS_RTE-I16z3",
+        "Producer",
         latex_dir,
     )
 
@@ -712,7 +765,7 @@ def test_the_pdf_of_the_report_warns_of_a_shared_file_the_user_holds_in_differen
     monkeypatch.setattr(report, "_describe_run", lambda parameters: SimpleNamespace(lines=list))
     parameters = SimpleNamespace(
         get_working_dir=lambda: tmp_path,
-        get_producer=_LatexProducer,
+        get_producer=lambda: SimpleNamespace(get_sim_type_str=lambda: "model/PPM"),
         get_sim_type=lambda: MODEL_VALIDATION_PPM,
     )
 
@@ -760,10 +813,11 @@ def test_the_report_templates_of_a_pcs_only_the_revision_of_the_dtr_has_are_copi
     latex_dir = tmp_path / "Latex"
     latex_dir.mkdir()
 
-    report._copy_pcs_latex_files(
-        {"pcs": _LatexPcs("PCS_RTE-OnlyInTheRevision"), "producer": "Producer"},
-        _LatexParameters(),
+    report.copy_pcs_latex_files(
         Path("templates/reports"),
+        "model/PPM",
+        "PCS_RTE-OnlyInTheRevision",
+        "Producer",
         latex_dir,
     )
 
@@ -783,14 +837,24 @@ class _CircuitPcs:
 
 
 class _CircuitProducer:
-    def __init__(self, group_xfmrs: list):
+    def __init__(
+        self, group_xfmrs: list, dynawo_model: bool = True, controls_internal_node2: bool = True
+    ):
         self.group_xfmrs = group_xfmrs
+        self._dynawo_model = dynawo_model
+        self._controls_internal_node2 = controls_internal_node2
 
     def get_category(self):
         return "B"
 
     def is_field_measurements(self):
         return False
+
+    def is_dynawo_model(self):
+        return self._dynawo_model
+
+    def controls_internal_node2(self):
+        return self._controls_internal_node2
 
 
 _ZONE1_SCHEMATIC = "circuit_z1_setpoint.tikz"
@@ -807,9 +871,16 @@ def _latex_dir_with_the_zone1_schematic(tmp_path: Path) -> Path:
     return tmp_path
 
 
-def _prepare(latex_dir: Path, zone: int, group_xfmrs: list, producer: str = "Producer") -> None:
+def _prepare(
+    latex_dir: Path,
+    zone: int,
+    group_xfmrs: list,
+    producer: str = "Producer",
+    model: _CircuitProducer | None = None,
+) -> None:
     pcs_results = {"producer": producer, "pcs": _CircuitPcs(zone)}
-    report._pcs_replace(latex_dir, pcs_results, "report.tex", _CircuitProducer(group_xfmrs))
+    model = model or _CircuitProducer(group_xfmrs)
+    report._pcs_replace(latex_dir, pcs_results, "report.tex", model)
 
 
 def _schematic_of(latex_dir: Path, unit: str = "Producer") -> str:
@@ -868,6 +939,51 @@ def test_the_report_of_a_unit_names_the_files_of_the_unit(tmp_path):
     _prepare(latex_dir, zone=1, group_xfmrs=[], producer="Unit_B")
 
     assert "\\renewcommand{\\ProducerFiles}{UnitB}" in (latex_dir / "report.tex").read_text()
+
+
+@pytest.mark.parametrize(
+    "controls_internal_node2, note",
+    [(True, "~(InternalNode2)"), (False, "~(InternalNode1)")],
+)
+def test_the_captions_of_the_powers_of_a_zone1_model_name_the_node_it_controls(
+    tmp_path, controls_internal_node2, note
+):
+    latex_dir = _latex_dir_with_the_zone1_schematic(tmp_path)
+    (latex_dir / "report.tex").write_text("{{ producercommand }}")
+    model = _CircuitProducer([], controls_internal_node2=controls_internal_node2)
+
+    _prepare(latex_dir, zone=1, group_xfmrs=[], model=model)
+
+    assert (
+        f"\\renewcommand{{\\ControlledNodeNote}}{{{note}}}"
+        in (latex_dir / "report.tex").read_text()
+    )
+
+
+@pytest.mark.parametrize(
+    "zone, dynawo_model", [(1, False), (3, True)], ids=["curves without a model", "zone 3"]
+)
+def test_the_captions_name_no_node_the_tool_does_not_know_or_that_zone_3_has_not(
+    tmp_path, zone, dynawo_model
+):
+    latex_dir = _latex_dir_with_the_zone1_schematic(tmp_path)
+    (latex_dir / "report.tex").write_text("{{ producercommand }}")
+
+    _prepare(latex_dir, zone=zone, group_xfmrs=[], model=_CircuitProducer([], dynawo_model))
+
+    assert "\\renewcommand{\\ControlledNodeNote}{}" in (latex_dir / "report.tex").read_text()
+
+
+@pytest.mark.parametrize("installation", ["PPM", "BESS"])
+def test_every_caption_of_the_controlled_powers_of_zone1_names_the_node(installation):
+    templates = Path(report.__file__).resolve().parent.parent / "templates/reports"
+    common = (templates / f"model/{installation}/PCS_RTE-I16z1/commonz1.tex").read_text()
+
+    for figure in ("fig_P", "fig_Q"):
+        for macro in ("GridCurveDescriptionZone", "GridCurveZone"):
+            entry = common.split(f"\\{macro}{{{figure}}}", 1)[1].split("\\GridCurve", 1)[0]
+            assert "\\ControlledNodeNote." in entry, (macro, figure)
+    assert "\\newcommand{\\ControlledNodeNote}{}" in (templates / "report.tex").read_text()
 
 
 def _test_of(pcs: str, operating_condition: str = "OC", zone: int = 3) -> Summary:

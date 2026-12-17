@@ -83,7 +83,7 @@ DyCoV automates two independent and mandatory studies required
 for grid connection validation:
 
 - **RMS model validation** — verifies that a dynamic model reproduces a reference
-  behaviour within defined tolerances (PCS‑I16, Zones 1 and 3)
+  behaviour within defined tolerances (PCS‑I16, Zones 1 and 3, and PCS‑F16, Zone 3)
 
 - **Electrical performance verification** — evaluates the installation response
   under grid disturbances and checks compliance with grid‑code requirements
@@ -96,8 +96,10 @@ validating a generation unit prior to grid connection.
 
 Additionally:
 
-- **Grid‑Forming (GFM) envelope calculation** — computes analytical bounds
-  for GFM unit responses (optional workflow)
+- **Grid‑Forming (GFM) envelope calculation** — computes bounds for GFM unit
+  responses from their parameters, without a Dynawo model (optional workflow),
+  which the performance verification of a storage checks its curves against
+  (DTR Fiche I18)
 
 The following terms are used throughout the documentation:
 
@@ -105,8 +107,8 @@ The following terms are used throughout the documentation:
 
 - **PCS**: Performance Checking Sheet — set of validation tests defined in the RTE grid code (DTR)
 - **PPM**: Power Park Module — wind, solar or aggregated generation installation
-- **RMS model validation** — model validation workflow (PCS I16)
-- **Electrical performance verification** — compliance assessment workflow (PCS I2–I10)
+- **RMS model validation** — model validation workflow (PCS I16 and F16)
+- **Electrical performance verification** — compliance assessment workflow (PCS I2–I8 and I10)
 - **GFM**: Grid‑Forming — control mode for inverter-based resources (optional workflow)
 
 ### Acronyms
@@ -327,6 +329,11 @@ This will:
 - CSV files with envelope data
 - Static PNG plots
 - Interactive HTML plots for detailed inspection
+- A PDF report with a page per test
+
+The performance verification of a storage given its curves (`dycov performance
+-c`) checks them against these envelopes, given with `-g`, or else generated
+from the `[GFM Parameters]` of its INI file.
 
 ---
 
@@ -426,7 +433,7 @@ The following roadmap outlines the main development directions currently guiding
 * Ongoing bug fixes and robustness improvements
 * ~~Complete support for WECC and IEC models (PV, wind, BESS)~~ — *available since v1.1.0*
 * Support for multi-generator topologies
-* On-site measurement support for RMS model validation
+* ~~On-site measurement support for RMS model validation~~ — *available since v1.3.0 (fiche F16)*
 
 ### Axis 2 — Ease of use and long-term maintenance
 

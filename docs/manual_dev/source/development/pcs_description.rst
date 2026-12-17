@@ -63,7 +63,7 @@ sum of magnitudes, as the DTR Fiche I18 writes its events:
 .. code-block:: ini
 
    pdr_P = Pmax
-   pdr_P = -0.5*PmaxConsumption
+   pdr_P = 0.5*PmaxConsumption
    pdr_U = 1.05*Unom
    setpoint_step_value = 0.02*Udim
    line_XPu = 3*b
@@ -143,12 +143,13 @@ The PCS section
   The condition under which the DTR asks for the operating conditions that name
   an ``optional_operating_point``, in the few words the log quotes when it
   leaves one of them out: ``current limitation`` for the version Type C/D of the
-  Fiche I16.
+  Fiche I16 and for the Fiche I18.
 
 ``run_<point>``
   ``true`` to run the operating conditions whose ``optional_operating_point`` is
   that point; without it they are left out. The version Type C/D of the Fiche
-  I16 declares ``run_OC1``, ``run_OC4``, ``run_OC5``, ``run_OC6`` and
+  I16 and the Fiche I18 (``PCS_RTE-I18z1``, whose operating points name it in
+  their aliases) declare ``run_OC1``, ``run_OC4``, ``run_OC5``, ``run_OC6`` and
   ``run_OC7`` empty, a value the DTR does not fix: the user sets to ``true`` the
   points at which the unit reaches current limitation, and the report does not
   count that as overriding the norm.

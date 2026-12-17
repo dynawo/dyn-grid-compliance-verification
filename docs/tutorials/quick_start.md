@@ -276,7 +276,7 @@ dycov generate_gfm_envelopes -i Producer.ini
 DyCoV will compute:
 
 - admissible upper and lower envelopes,
-- analytical time‑domain results.
+- the ideal time‑domain response they bound.
 
 ---
 
