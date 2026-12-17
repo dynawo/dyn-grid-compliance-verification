@@ -633,6 +633,10 @@ supplied without a model do not state it, and their captions stay without it (#9
 - The retry warnings and the failure message quote the whole of the first error Dynawo logged,
   where they quoted its first line alone: of an assertion of a model that is violated, which the
   newer Dynawo builds write on two lines, they said that it was violated and not which one (#913).
+- A Grid Forming PCS of your own that leaves out `PminMOISTunnel` takes the opposite of its
+  `PmaxMOISTunnel` (−0.95 when it sets neither), as the PCS of the tool that set them do, where it
+  took 0.95: the envelopes of its SCR jumps, RoCoF tests and phase jumps of `calculator =
+  PhaseJump` no longer stay at 0.95 pu where the power is below it (#774).
 
 ## 1.3.0 — 2026-10-29
 
