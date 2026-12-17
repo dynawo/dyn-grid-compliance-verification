@@ -384,9 +384,11 @@ supplied without a model do not state it, and their captions stay without it (#9
   voltage among them, where the step was scaled by the power base of the unit, as only the steps of
   power must be: their criteria were up to 400 times more lenient for units of a few MVA or less,
   and stricter above 100 MVA (#677).
-- The reaction and rise times of a response that ends where it started are measured towards its
-  peak, and are zero for a curve that does not move, where they aimed at a fixed 0.1 or 0.9 pu
-  above its start and the rounding of its last value decided the result (#925).
+- The reaction and rise times of a test whose response returns to its start, as its
+  `transient_response` declares, are measured towards the peak of the response, as its overshoot
+  is, and are zero for a curve that does not move, where they aimed at a fixed 0.1 or 0.9 pu above
+  its start when it ended within 1e-6 of it, so the rounding of its last value decided the result
+  (#925).
 - A simulation that Dynawo ends as a success after the voltages, powers or currents of the PDR or
   of the units diverged, beyond `divergence_voltage_limit` and `divergence_power_limit` of
   `[Dynawo]`, or reached a value that is not finite, is retried, and fails if it diverges still;
