@@ -7,21 +7,21 @@
     \renewcommand{\DTRPcs}{SetPointStep} % DTR pcs definition
     \renewcommand{\PCSname}{PCS_RTE-I16z1}
     \renewcommand{\DTRPcsLong}{SetPoint Step}
-    \renewcommand{\OCname}{ActiveInjection}
+    \renewcommand{\OCname}{Voltage}
 
 
-    \subsection{Step response to control changes in injection: P-setpoint drop}
+    \subsection{Step response to control changes: V-setpoint increase}
 
-    Checks for compliant behavior of the generating unit under a grid scenario where there
-    is a $5\%$ step decrease in the setpoint of the active flow control.
+    Checks for compliant behavior of the generating unit under a scenario where a $5\%$
+    step increase is applied to the voltage setpoint.
 
     \GridCircuitZoneSetPoint
 
     \begin{description}
         \item Initial conditions used at InternalNode1:
         \begin{itemize}
-            \item $P = P_\text{max\_injection\_unite}$
-            \item $Q = Q_\text{min}$
+            \item $P = -P_\text{max\_consumption\_unite}$
+            \item $Q = 0$
             \item $U = U_{n}$
             \item $SCR = 3$
         \end{itemize}
@@ -35,7 +35,7 @@
             \toprule
            \textbf{Parameter} & \textbf{Value (default)} \\
             \midrule
-            \BLOCK{for row in solverPCSI16z1SetPointStepActiveInjection}
+            \BLOCK{for row in solverPCSI16z1SetPointStepVoltage}
             {{row[0]}}         & {{row[1]}}                         \\
             \BLOCK{endfor}
             \bottomrule
@@ -64,23 +64,24 @@
     }
     \GridCurvesZone
     \\[2\baselineskip]
-    Go to  {{ linkPCSI16z1SetPointStepActiveInjection }}
+    Go to  {{ linkPCSI16z1SetPointStepVoltage }}
 
     \subsubsection{Analysis of results}
 
-    \noindent Dynamic behaviour: {{ stabilizedPCSI16z1SetPointStepActiveInjection }}
+    \noindent Dynamic behaviour: {{ stabilizedPCSI16z1SetPointStepVoltage }}
 
     \noindent Analysis of results for PCS \DTRPcs. Values extracted
     from the simulation:
+
     \begin{center}
         \scriptsize
-        \begin{tabular}{lccccccc}
+        \begin{tabular}{lcccccc}
             \toprule
-            & \multicolumn{3}{c}{Pre-event} & \multicolumn{3}{c}{Post-event} & \\
+            & \multicolumn{3}{c}{Pre-event} & \multicolumn{3}{c}{Post-event} \\
             \cmidrule(lr){2-4}\cmidrule(lr){5-7}
             & {MXE}      & {ME}       & {MAE}      & {MXE}      & {ME}       & {MAE}      \\
             \midrule
-            \BLOCK{for row in rmPCSI16z1SetPointStepActiveInjection}
+            \BLOCK{for row in rmPCSI16z1SetPointStepVoltage}
             {{row[0]}} & {{row[1]}} & {{row[2]}} & {{row[3]}} & {{row[4]}} & {{row[5]}} & {{row[6]}} \\
             \BLOCK{endfor}
             \bottomrule
@@ -100,7 +101,7 @@
             \cmidrule(lr){2-4}\cmidrule(lr){5-7}
             & {MXE}      & {ME}       & {MAE}      & {MXE}      & {ME}       & {MAE}      \\
             \midrule
-            \BLOCK{for row in thmPCSI16z1SetPointStepActiveInjection}
+            \BLOCK{for row in thmPCSI16z1SetPointStepVoltage}
             {{row[0]}} & {{row[1]}} & {{row[2]}} & {{row[3]}} & {{row[4]}} & {{row[5]}} & {{row[6]}} \\
             \BLOCK{endfor}
             \bottomrule
@@ -116,7 +117,7 @@
             \cmidrule(lr){2-4}\cmidrule(lr){5-7}
             & {MXE}      & {ME}       & {MAE}      & {MXE}      & {ME}       & {MAE}      & Compl.     \\
             \midrule
-            \BLOCK{for row in emPCSI16z1SetPointStepActiveInjection}
+            \BLOCK{for row in emPCSI16z1SetPointStepVoltage}
             {{row[0]}} & {{row[1]}} & {{row[2]}} & {{row[3]}} & {{row[4]}} & {{row[5]}} & {{row[6]}} & {{row[7]}} \\
             \BLOCK{endfor}
             \bottomrule
@@ -131,7 +132,7 @@
             \toprule
             Step-response indicator & Simulated  & Reference  & Rel. Err. (\%) & Threshold (\%) & Compl.     \\
             \midrule
-            \BLOCK{for row in temPCSI16z1SetPointStepActiveInjection}
+            \BLOCK{for row in temPCSI16z1SetPointStepVoltage}
             {{row[0]}}              & {{row[1]}} & {{row[2]}} & {{row[3]}} & {{row[4]}} & {{row[5]}} \\
             \BLOCK{endfor}
             \bottomrule
@@ -145,7 +146,7 @@
             \toprule
             Variable   & MAE        & Final Error & Compliance \\
             \midrule
-            \BLOCK{for row in ssemPCSI16z1SetPointStepActiveInjection}
+            \BLOCK{for row in ssemPCSI16z1SetPointStepVoltage}
             {{row[0]}} & {{row[1]}} & {{row[2]}}  & {{row[3]}} \\
             \BLOCK{endfor}
             \bottomrule

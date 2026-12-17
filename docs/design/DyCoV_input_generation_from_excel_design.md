@@ -370,11 +370,13 @@ the run reports which tests are in that state — DyCoV refuses to run them (`dy
 `is_field_measurements` is the one key DyCoV reads as a boolean: `[Metadata-Values]` lists the
 cell values that mean true, so the workbook can keep saying `Oui` / `Non`.
 
-**Storage runs every case twice.** A BESS is tested injecting and consuming, so DyCoV names two
-operating conditions per DTR case and expects one `.csv` for each. The tests table has one
-results-file cell per case, so the workbook carries the file's base name and the tool appends each
-suffix of `[Storage]` to both the test name and the file name (`…ActiveInjection.csv`,
-`…ActiveConsumption.csv`). The template needs no storage-specific row.
+**Storage runs every case of Zone 3 twice.** A BESS is tested injecting and consuming in Zone 3,
+so DyCoV names two operating conditions per DTR case there and expects one `.csv` for each. The
+tests table has one results-file cell per case, so the workbook carries the file's base name and
+the tool appends each suffix of `[Storage]` to both the test name and the file name
+(`…Dec40Injection.csv`, `…Dec40Consumption.csv`), in the zones its `zones` key lists. Zone 1 runs
+each case of the Fiche I16 once, in the direction its active power gives, so its tests and files
+keep the names of the row. The template needs no storage-specific row.
 
 A row with no curve of its own — the active power setpoint of zone 3, say — is informative: DyCoV
 reads no such curve. The two setpoint rows of zone 1 do name a curve, which no check compares: the

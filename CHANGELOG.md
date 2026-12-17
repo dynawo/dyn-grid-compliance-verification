@@ -199,6 +199,24 @@ maximum power at consumption from `p_max_consumption`, in the `[DEFAULT]` sectio
 on a model, its tests in consumption ran at zero power and still got a verdict. Add it to the INI
 of a storage installation that lacks it (#680).
 
+### Zone 1 of a storage unit runs each case of the Fiche I16 once
+
+Zone 1 of the Fiche I16 of a storage unit ran every case of its Table 1 twice, once at the maximum
+power at injection and once at the maximum power at consumption: 24 tests where the table has 12,
+some at points the table does not ask for, such as case 6, which gives Pn, run consuming. It now
+runs each case once, as the table writes it: Pn is the maximum power at injection where the unit
+injects, and the maximum power at consumption where it takes power (cases 7, 10, 15 and 18). The
+tests are named as those of a PPM, without the `Injection` and `Consumption` suffixes, which Zone 3
+and the performance verification keep, and `dycov excel2inputs` writes one file for each case of
+the Zone 1 sheet. The Fiche I16.2 runs its setpoint steps once too: three tests where it ran six.
+
+Zone 1 reference curves of a storage unit made for an earlier release are not found under the new
+names, and their tests end as missing their reference curves. Name each case without the suffix in
+`CurvesFiles.ini`, pointing it to its `…Injection` record, or rename the files. Where the case
+takes power (cases 7, 10, 15 and 18), that record took `p_max_injection`: it still holds if
+`p_max_consumption` is the same, and otherwise the case is to be recorded again at
+`p_max_consumption`. The `…Consumption` records are no longer read (#903).
+
 ### Workbooks name the version of their template
 
 `dycov excel2inputs`, and `validate` and `performance` with `--excel`, warn when a workbook names
