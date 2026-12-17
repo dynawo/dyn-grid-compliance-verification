@@ -104,6 +104,18 @@ Which tests a unit is given follows from what it is, declared with
   at the PGU terminals, the Node 1 of the Zone 1 of the DTR, and so the PCS is
   one of Zone 1.
 
+  The fiche links a set of example envelopes, which the repository keeps under
+  ``docs/GFM_envelopes_curves/Envelopes``. For the unit its README describes,
+  in EMT mode and with every optional operating point run, the PCS gives the
+  same responses in all its tests, and the same envelopes in the phase jumps
+  and the steps of the voltage, within the four significant digits of the
+  files; a test of the tool checks it. The envelopes of the SCR jumps and of
+  the RoCoF tests keep the settings of DyCoV, as agreed with RTE, which are not
+  those of the set: a ``MarginLow`` of 0.5 where the set takes 0.3, the limits
+  of the tunnel of the SCR jumps at ±0.95 Pn where it takes ±0.98, and the
+  variations of D and H of the RoCoF tests at 0.8 and 1.2 where it takes 0.85
+  and 1.15. Given those settings, the PCS gives the envelopes of the set too.
+
 * ``PPM`` — a power park module, which the fiche does not cover. It keeps the
   four PCS built on the envelope method agreed with RTE before the fiche
   existed (``templates/PCS/gfm/PPM``).
@@ -309,12 +321,32 @@ verification applies.
 Grid Forming tests in the performance verification
 --------------------------------------------------
 
-The performance verification of a storage unit given its curves (``dycov
-performance -c``) runs the tests of the DTR Fiche I18 along with those of the
-other fiches, under ``PCS_RTE-I18z1``; a power park module or a synchronous
-machine is not given them. They are not simulated, and a verification run on a
-Dynawo model (``-m``) leaves them out: the curves the producer delivers for
-them are checked against their envelopes, which are:
+The performance verification of a storage unit runs the tests of the DTR Fiche
+I18 along with those of the other fiches, under ``PCS_RTE-I18z1``; a power park
+module or a synchronous machine is not given them. Given the curves of the
+producer (``dycov performance -c``), it checks those the producer delivers for
+the tests. Given the Dynawo model of the installation (``-m``), it simulates the
+tests on the model of the PGU, which the ``Zone1`` subdirectory of the model
+holds, laid out as the Zone 1 of a model validation (its DYD, PAR and INI
+files), next to the files of the installation; a model without it leaves the
+tests out, and one with several PGU makes them invalid. Each test is simulated
+on the grid of the version Type C/D of the Fiche I16, whose Zone 1 runs the same
+events, with the values of the test the envelopes are drawn from: its operating
+point, its short-circuit ratio and its event, all in the base of ``Pnom``, as
+the PCS, or a description of the user of ``PCS_RTE-I18z1``, defines them, so
+the ``[GFM Parameters]`` section is needed even when the envelopes are given
+with ``-g``; a description of the user of that Zone 1 plays no part. The
+currents at the PGU terminals, in pu of ``Pnom`` too, are checked as delivered
+curves are, and the simulation lasts until the envelopes end, a minute at the
+least. A test that
+Dynawo cannot simulate is reported as a failed simulation, and the jumps of the
+short-circuit ratio are not applicable at OC1, which that Zone 1 does not run:
+at no power the jump moves no current. As in that Zone 1, the grid ramps to its
+initial frequency before a RoCoF test, so a unit with a frequency droop starts
+the test away from its operating point, outside its envelope, and fails it.
+With ``--curves-only`` the simulated tests are not checked. Otherwise the
+curves, delivered or simulated, are checked against the envelopes of the test,
+which are:
 
 * read from the directory given with ``-g``/``--gfm-envelopes``, the output of
   ``dycov generate_gfm_envelopes`` for the producer. It holds a subdirectory
@@ -388,8 +420,7 @@ A test is **compliant** when:
 * the current the envelope bounds (:math:`I_p` or :math:`I_q`) stays inside
   it, over the time both cover, within ``envelope_tolerance`` (0.005 pu, which
   also absorbs the narrowing of the envelopes in their first 20 ms). The
-  curves are checked unfiltered: the Fiche I18 sets no filter, and which one
-  it should take is pending RTE;
+  curves are checked unfiltered: the Fiche I18 sets no filter;
 * no oscillation of the active or reactive current between ``damping_f_min``
   and ``damping_f_max`` (0.1 Hz and 10 Hz) is damped less than
   ``thr_damping_ratio`` (40 %). The damping is estimated with the Matrix

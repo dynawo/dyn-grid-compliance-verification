@@ -15,6 +15,8 @@ from types import SimpleNamespace
 
 import pytest
 
+from dycov.core.parameters import Parameters
+from dycov.validate import parameters
 from dycov.validate.parameters import ValidationParameters, _requires_zone1
 
 
@@ -99,3 +101,20 @@ def test_without_model_nor_curves_is_not_valid():
 )
 def test_zone1_is_required_unless_the_run_is_limited_to_a_pcs_of_zone_3(selected_pcs, required):
     assert _requires_zone1(selected_pcs) is required
+
+
+@pytest.mark.parametrize("curves_only, required", [(False, True), (True, False)])
+def test_only_a_run_that_compares_its_curves_requires_reference_curves(
+    monkeypatch, curves_only, required
+):
+    producers = []
+    monkeypatch.setattr(Parameters, "__init__", lambda self, *args: None)
+    monkeypatch.setattr(
+        parameters, "ModelProducer", lambda *args, **kwargs: producers.append(kwargs)
+    )
+
+    ValidationParameters(
+        None, Path("Model"), None, Path("Refs"), "", None, False, 10, curves_only=curves_only
+    )
+
+    assert producers[0]["reference_curves_required"] is required

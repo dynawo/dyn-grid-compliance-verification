@@ -48,11 +48,12 @@ def matplotlib_cache(tmp_path_factory) -> Path:
     return tmp_path_factory.mktemp("matplotlib")
 
 
-@pytest.fixture
-def run_dycov(tmp_path, matplotlib_cache):
-    """Runs dycov with the given arguments, as a user would, under the given home."""
+@pytest.fixture(scope="session")
+def run_dycov_in(matplotlib_cache):
+    """Runs dycov with the given arguments, as a user would, from the given directory and under
+    the given home."""
 
-    def run(*args: str, home: Path) -> subprocess.CompletedProcess:
+    def run(cwd: Path, *args: str, home: Path) -> subprocess.CompletedProcess:
         return subprocess.run(
             [sys.executable, "-c", RUN_WITHOUT_FIGURES, *args],
             env={
@@ -62,10 +63,20 @@ def run_dycov(tmp_path, matplotlib_cache):
                 "MPLCONFIGDIR": str(matplotlib_cache),
                 "PYTHONPATH": str(Path(dycov.__file__).resolve().parents[1]),
             },
-            cwd=tmp_path,
+            cwd=cwd,
             capture_output=True,
             text=True,
             timeout=300,
         )
+
+    return run
+
+
+@pytest.fixture
+def run_dycov(tmp_path, run_dycov_in):
+    """Runs dycov with the given arguments, as a user would, under the given home."""
+
+    def run(*args: str, home: Path) -> subprocess.CompletedProcess:
+        return run_dycov_in(tmp_path, *args, home=home)
 
     return run

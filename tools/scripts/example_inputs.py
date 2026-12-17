@@ -239,20 +239,6 @@ def declared_tests(declaration: Path) -> list:
     return tests
 
 
-def announce_delivery(reference_path: Path, model_path: Path, kind: str) -> bool:
-    """Announces the delivery of the records about to be made: its index, which the tool writes
-    from the model. The run simulates every test the declaration names, recorded or not, and
-    the anonymized run then writes the records. Returns whether it wrote the index."""
-    from dycov.files.producer_curves import create_producer_curves
-
-    producer_path = reference_path / "Producer"
-    producer_path.mkdir(parents=True, exist_ok=True)
-    if (producer_path / "CurvesFiles.ini").is_file():
-        return False
-    create_producer_curves(model_path, reference_path, f"model_{kind}")
-    return True
-
-
 _IMAX_COMMENT = "# Maximum injected current of the generator, which the fault test checks"
 
 
@@ -338,13 +324,6 @@ def main() -> None:
     f16.add_argument("--output", type=Path, required=True)
     f16.add_argument("--dtr", default="", help="the revision of the DTR (default: release.ini's)")
 
-    announce = subparsers.add_parser(
-        "announce", help="announce the delivery of the records: write its index"
-    )
-    announce.add_argument("--reference", type=Path, required=True, help="where the records go")
-    announce.add_argument("--model", type=Path, required=True, help="the model that is recorded")
-    announce.add_argument("--type", required=True, choices=("PPM", "BESS"))
-
     measured = subparsers.add_parser(
         "field-measurements", help="say in the records of a declaration that they were measured"
     )
@@ -374,10 +353,6 @@ def main() -> None:
     if arguments.what == "imax":
         written = declare_imax(arguments.producer, arguments.type, dtr_revision(arguments.dtr))
         print(f"  {written} tests given a maximum current")
-        return
-    if arguments.what == "announce":
-        if announce_delivery(arguments.reference, arguments.model, arguments.type):
-            print(f"  index of the records written in {arguments.reference}")
         return
 
     arguments.output.parent.mkdir(parents=True, exist_ok=True)

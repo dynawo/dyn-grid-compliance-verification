@@ -63,7 +63,7 @@ sum of magnitudes, as the DTR Fiche I18 writes its events:
 .. code-block:: ini
 
    pdr_P = Pmax
-   pdr_P = -0.5*PmaxConsumption
+   pdr_P = 0.5*PmaxConsumption
    pdr_U = 1.05*Unom
    setpoint_step_value = 0.02*Udim
    line_XPu = 3*b

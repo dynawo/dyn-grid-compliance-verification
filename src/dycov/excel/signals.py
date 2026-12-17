@@ -243,8 +243,8 @@ def parse_zone_signals(
     generator_id: str
         Id of the generator block, which names its own curves.
     storage: bool
-        Whether the plant is a storage one, whose every case runs twice (injecting and consuming),
-        so one row of the tests table describes two tests and two ``.csv`` files.
+        Whether the plant is a storage one, whose every case of Zone 3 runs twice (injecting and
+        consuming), so one row of its tests table describes two tests and two ``.csv`` files.
 
     Returns
     -------
@@ -255,7 +255,7 @@ def parse_zone_signals(
     if sheet_name not in workbook:
         return ZoneSignals(zone=zone)
     grid = workbook[sheet_name]
-    tests, without_row = _parse_tests(grid, zone, names.test_suffixes() if storage else ("",))
+    tests, without_row = _parse_tests(grid, zone, names.test_suffixes(zone) if storage else ("",))
     if not tests:
         if _names_curve_files(grid):
             dycov_logging.get_logger("Excel").warning(

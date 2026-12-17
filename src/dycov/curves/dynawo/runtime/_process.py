@@ -11,9 +11,12 @@
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import time
 from collections import namedtuple
+from collections.abc import Iterator
+from itertools import takewhile
 from pathlib import Path
 
 from dycov.core.child_processes import ProcessRegistry, kill_process, stop_processes
@@ -22,6 +25,7 @@ from dycov.logging import dycov_logging
 ProcessOutcome = namedtuple("ProcessOutcome", "completed_successfully stderr elapsed_seconds")
 
 _ERROR_MARKER = "| ERROR |"
+_LOG_ENTRY = re.compile(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} \| ")
 
 
 _proc_registry = ProcessRegistry()
@@ -103,9 +107,10 @@ def find_timeline_error(log_path: Path) -> str | None:
     Returns
     -------
     str | None
-        The error Dynawo reported, without the timestamp and level it is logged with,
-        or None if it reported none. A run that reports nothing at the configured log
-        level leaves no log file at all, which is the ordinary case.
+        The error Dynawo reported, without the timestamp and level of its log entry and
+        with the lines the entry continues on joined to it, or None if it reported none. A
+        run that reports nothing at the configured log level leaves no log file at all,
+        which is the ordinary case.
     """
     if not log_path.is_file():
         dycov_logging.get_logger("DynawoSimulator").debug(f"Dynawo logged nothing at {log_path}")
@@ -114,8 +119,16 @@ def find_timeline_error(log_path: Path) -> str | None:
         for line in log:
             if "ERROR" in line:
                 _, marker, message = line.partition(_ERROR_MARKER)
-                return (message if marker else line).strip()
+                if not marker:
+                    return line.strip()
+                return " ".join([message.strip(), *_rest_of_entry(log)])
     return None
+
+
+def _rest_of_entry(lines: Iterator[str]) -> list[str]:
+    """The lines that follow the first one of a log entry, up to the next entry."""
+    rest = takewhile(lambda line: not _LOG_ENTRY.match(line), lines)
+    return [line.strip() for line in rest if line.strip()]
 
 
 def terminate_all_children(timeout: float = 5.0) -> None:

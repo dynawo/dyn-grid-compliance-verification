@@ -399,6 +399,21 @@ Solver selection:
 * ``fault_search_time_after_clearing`` — seconds those simulations run after the fault is
   cleared, or after it starts when it is permanent (default 2), within ``simulation_stop``.
 
+Retries of a failed simulation (``SolverRetryStrategy``, ``runtime/retry_strategy.py``), up to
+``max_simulation_retries`` of ``[Debug]``. Each retry applies one more remedy to the solver in
+use, keeping the ones before it, except that the switch starts the other solver from its
+configured settings (``_flip_solver``):
+
+* ``retry_step_divisor`` — divisor of the minimum time step and of the minimal acceptable step
+  (default 10).
+* ``retry_accuracy_multiplier`` — multiplier of the tolerances, ``absAccuracy`` and
+  ``relAccuracy`` of IDA or ``fnormtol`` of SIM (default 10).
+* ``retry_add_parameters_small_network`` — whether a retry adds the solver parameters for small
+  networks (default true).
+* ``retry_solver_flip`` — whether the last remedy switches to the other solver (default true). The
+  steps of the fault searches do not switch when ``fault_search_solver_lib`` differs from
+  ``solver_lib``, as the solver of the test then simulates again a step that fails.
+
 IDA solver parameters (used when ``solver_lib`` or ``fault_search_solver_lib`` is
 ``dynawo_SolverIDA``):
 

@@ -152,9 +152,10 @@ or how the `Model Map` key is formed). It reads:
   that describes no curve writes no file.
 - **Reference curves** — `CurvesFiles.ini`, one `.dict` per test with the
   metadata of its own row, and the `.csv` files copied from the folder the sheet
-  names. A storage plant runs every DTR case twice, so one results-file cell
-  yields two tests and two files, with the suffixes of `[Storage]`
-  (`…ActiveInjection.csv`, `…ActiveConsumption.csv`).
+  names. A storage plant runs every DTR case of Zone 3 twice, so one
+  results-file cell there yields two tests and two files, with the suffixes of
+  `[Storage]` (`…Dec40Injection.csv`, `…Dec40Consumption.csv`); Zone 1 runs each
+  case once.
 
 Transformer `lib` is **data-driven**: a fixed ratio (`r_TG`/`r_TA`, no tap data)
 → `TransformerFixedRatio`; tap data (`N_prises`/`r_min`/`r_max`, the main
