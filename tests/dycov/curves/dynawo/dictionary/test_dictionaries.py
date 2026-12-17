@@ -17,6 +17,7 @@ the installation DYNAWOPATH or the PATH points to, and are skipped without one.
 """
 
 import configparser
+import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -152,12 +153,28 @@ def _iec_models() -> list:
 @pytest.mark.parametrize("lib, entries", _iec_models())
 def test_an_iec_model_is_measured_at_node2_on_the_converter_side_of_its_transformer(lib, entries):
     """The low-voltage transformer of an IEC turbine may be inside its model, and the terminal
-    of the model is then Node1: Node2 is the terminal of its generator system, which gives the
-    voltage and the current, and the powers there are computed from them."""
+    of the model is then Node1: Node2 is terminal 1 of its electrical system, the one its
+    generator system feeds, where Dynawo gives the voltage and the powers."""
     node2 = {key: value for key, value in entries.items() if "Node2" in key}
 
-    assert set(node2) == {"VoltageNode2Re", "VoltageNode2Im", "CurrentNode2Re", "CurrentNode2Im"}
-    assert all("_wT4Injector_genSystem_terminal_" in value for value in node2.values())
+    assert {key: value.split("_wT4Injector_")[-1] for key, value in node2.items()} == {
+        "ActivePowerNode2": "elecSystem_P1PuSnRef",
+        "ReactivePowerNode2": "elecSystem_Q1PuSnRef",
+        "VoltageNode2": "elecSystem_U1Pu",
+    }
+
+
+def test_the_generator_system_of_an_iec_turbine_feeds_terminal_1_of_its_electrical_system(
+    descriptors,
+):
+    injector = descriptors / "Dynawo" / "Electrical" / "Sources" / "IEC" / "WT4Injector.mo"
+    assert injector.exists(), "Dynawo has no IEC type 4 injector"
+
+    connections = re.findall(r"connect\(\s*([\w.]+)\s*,\s*([\w.]+)\s*\)", injector.read_text())
+
+    assert {frozenset(pair) for pair in connections if "genSystem.terminal" in pair} == {
+        frozenset({"genSystem.terminal", "elecSystem.terminal1"})
+    }
 
 
 def test_the_droop_grid_forming_converter_is_measured_at_its_filter_capacitor():

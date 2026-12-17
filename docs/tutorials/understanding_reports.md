@@ -270,12 +270,14 @@ Additional quantities may be included:
 
 #### 9.2 Battery Energy Storage Systems (BESS)
 
-Tests are typically evaluated in two operating modes:
+The tests of Zone 3, and those of the performance verification, are evaluated in two operating
+modes:
 
 - injection,
 - consumption.
 
-These modes are reported separately within the same structure.
+These modes are reported separately within the same structure. Zone 1 runs each case of the
+Fiche I16 once, injecting or consuming as its table says.
 
 ---
 

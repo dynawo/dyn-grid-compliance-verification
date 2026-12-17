@@ -7,20 +7,20 @@
     \renewcommand{\DTRPcs}{ThreePhaseFault} % DTR pcs definition
     \renewcommand{\PCSname}{PCS_RTE-I16z1}
     \renewcommand{\DTRPcsLong}{Three Phase Fault}
-    \renewcommand{\OCname}{PermanentBoltedConsumption}
+    \renewcommand{\OCname}{PermanentBolted}
 
 
-    \subsection{Permanent fault in consumption: Full short-circuit ($SCR=10$)}
+    \subsection{Permanent fault: Full short-circuit ($SCR=10$)}
 
     Checks for compliant behavior of the generating unit under a grid scenario where there
-    is a three-phase permanent fault to earth.
+    is a three-phase permanent fault to ground.
 
     \GridCircuitZoneFault
 
     \begin{description}
         \item Initial conditions used at InternalNode1:
         \begin{itemize}
-            \item $P = P_\text{max\_consumption\_unite}$
+            \item $P = P_\text{max\_injection\_unite}$
             \item $Q = 0$
             \item $U = U_{n}$
             \item $SCR = 10$
@@ -35,7 +35,7 @@
             \toprule
            \textbf{Parameter} & \textbf{Value (default)} \\
             \midrule
-            \BLOCK{for row in solverPCSI16z1ThreePhaseFaultPermanentBoltedConsumption}
+            \BLOCK{for row in solverPCSI16z1ThreePhaseFaultPermanentBolted}
             {{row[0]}}         & {{row[1]}}                         \\
             \BLOCK{endfor}
             \bottomrule
@@ -64,11 +64,11 @@
     }
     \GridCurvesZone
     \\[2\baselineskip]
-    Go to  {{ linkPCSI16z1ThreePhaseFaultPermanentBoltedConsumption }}
+    Go to  {{ linkPCSI16z1ThreePhaseFaultPermanentBolted }}
 
     \subsubsection{Analysis of results}
 
-    \noindent Dynamic behaviour: {{ stabilizedPCSI16z1ThreePhaseFaultPermanentBoltedConsumption }}
+    \noindent Dynamic behaviour: {{ stabilizedPCSI16z1ThreePhaseFaultPermanentBolted }}
 
     \noindent Analysis of results for PCS \DTRPcs. Values extracted
     from the simulation:
@@ -80,7 +80,7 @@
             \cmidrule(lr){2-4}\cmidrule(lr){5-7}
             & {MXE}      & {ME}       & {MAE}      & {MXE}      & {ME}       & {MAE}      \\
             \midrule
-            \BLOCK{for row in rmPCSI16z1ThreePhaseFaultPermanentBoltedConsumption}
+            \BLOCK{for row in rmPCSI16z1ThreePhaseFaultPermanentBolted}
             {{row[0]}} & {{row[1]}} & {{row[2]}} & {{row[3]}} & {{row[4]}} & {{row[5]}} & {{row[6]}} \\
             \BLOCK{endfor}
             \bottomrule
@@ -100,7 +100,7 @@
             \cmidrule(lr){2-4}\cmidrule(lr){5-7}
             & {MXE}      & {ME}       & {MAE}      & {MXE}      & {ME}       & {MAE}      \\
             \midrule
-            \BLOCK{for row in thmPCSI16z1ThreePhaseFaultPermanentBoltedConsumption}
+            \BLOCK{for row in thmPCSI16z1ThreePhaseFaultPermanentBolted}
             {{row[0]}} & {{row[1]}} & {{row[2]}} & {{row[3]}} & {{row[4]}} & {{row[5]}} & {{row[6]}} \\
             \BLOCK{endfor}
             \bottomrule
@@ -116,7 +116,7 @@
             \cmidrule(lr){2-4}\cmidrule(lr){5-7}
             & {MXE}      & {ME}       & {MAE}      & {MXE}      & {ME}       & {MAE}      & Compl.     \\
             \midrule
-            \BLOCK{for row in emPCSI16z1ThreePhaseFaultPermanentBoltedConsumption}
+            \BLOCK{for row in emPCSI16z1ThreePhaseFaultPermanentBolted}
             {{row[0]}} & {{row[1]}} & {{row[2]}} & {{row[3]}} & {{row[4]}} & {{row[5]}} & {{row[6]}} & {{row[7]}} \\
             \BLOCK{endfor}
             \bottomrule
@@ -130,7 +130,7 @@
             \toprule
             Variable   & Error      & Threshold   & Check      \\
             \midrule
-            \BLOCK{for row in aprPCSI16z1ThreePhaseFaultPermanentBoltedConsumption}
+            \BLOCK{for row in aprPCSI16z1ThreePhaseFaultPermanentBolted}
             {{row[0]}} & {{row[1]}} & {{row[2]}}  & {{row[3]}} \\
             \BLOCK{endfor}
             \bottomrule
@@ -144,7 +144,7 @@
             \toprule
             Variable   & MAE        & Final Error & Compliance \\
             \midrule
-            \BLOCK{for row in ssemPCSI16z1ThreePhaseFaultPermanentBoltedConsumption}
+            \BLOCK{for row in ssemPCSI16z1ThreePhaseFaultPermanentBolted}
             {{row[0]}} & {{row[1]}} & {{row[2]}}  & {{row[3]}} \\
             \BLOCK{endfor}
             \bottomrule

@@ -1,29 +1,29 @@
     %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-    %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% Three Phase Fault %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+    %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% SetPoint %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
     %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
     {{ waterMarkText }}
 
-    \renewcommand{\DTRPcs}{ThreePhaseFault} % DTR pcs definition
+    \renewcommand{\DTRPcs}{SetPointStep} % DTR pcs definition
     \renewcommand{\PCSname}{PCS_RTE-I16z1}
-    \renewcommand{\DTRPcsLong}{Three Phase Fault}
-    \renewcommand{\OCname}{PermanentHiZInjection}
+    \renewcommand{\DTRPcsLong}{SetPoint Step}
+    \renewcommand{\OCname}{Active}
 
 
-    \subsection{Permanent fault in injection: High-impedance fault ($SCR=10, V=0.5Un$)}
+    \subsection{Step response to control changes: P-setpoint drop}
 
-    Checks for compliant behavior of the generating unit under a grid scenario where there
-    is an impedance-to-earth three-phase permanent fault with a voltage dip of 0.5 $U_{n}$.
+    Checks for compliant behavior of the generating unit under a scenario where a $5\%$
+    step decrease is applied to the active power setpoint.
 
-    \GridCircuitZoneFault
+    \GridCircuitZoneSetPoint
 
     \begin{description}
         \item Initial conditions used at InternalNode1:
         \begin{itemize}
             \item $P = P_\text{max\_injection\_unite}$
-            \item $Q = 0$
+            \item $Q = Q_\text{min}$
             \item $U = U_{n}$
-            \item $SCR = 10$
+            \item $SCR = 3$
         \end{itemize}
     \end{description}
 
@@ -35,7 +35,7 @@
             \toprule
            \textbf{Parameter} & \textbf{Value (default)} \\
             \midrule
-            \BLOCK{for row in solverPCSI16z1ThreePhaseFaultPermanentHiZInjection}
+            \BLOCK{for row in solverPCSI16z1SetPointStepActive}
             {{row[0]}}         & {{row[1]}}                         \\
             \BLOCK{endfor}
             \bottomrule
@@ -64,23 +64,23 @@
     }
     \GridCurvesZone
     \\[2\baselineskip]
-    Go to  {{ linkPCSI16z1ThreePhaseFaultPermanentHiZInjection }}
+    Go to  {{ linkPCSI16z1SetPointStepActive }}
 
     \subsubsection{Analysis of results}
 
-    \noindent Dynamic behaviour: {{ stabilizedPCSI16z1ThreePhaseFaultPermanentHiZInjection }}
+    \noindent Dynamic behaviour: {{ stabilizedPCSI16z1SetPointStepActive }}
 
     \noindent Analysis of results for PCS \DTRPcs. Values extracted
     from the simulation:
     \begin{center}
         \scriptsize
-        \begin{tabular}{lcccccc}
+        \begin{tabular}{lccccccc}
             \toprule
-            & \multicolumn{3}{c}{Pre-event} & \multicolumn{3}{c}{Post-event} \\
+            & \multicolumn{3}{c}{Pre-event} & \multicolumn{3}{c}{Post-event} & \\
             \cmidrule(lr){2-4}\cmidrule(lr){5-7}
             & {MXE}      & {ME}       & {MAE}      & {MXE}      & {ME}       & {MAE}      \\
             \midrule
-            \BLOCK{for row in rmPCSI16z1ThreePhaseFaultPermanentHiZInjection}
+            \BLOCK{for row in rmPCSI16z1SetPointStepActive}
             {{row[0]}} & {{row[1]}} & {{row[2]}} & {{row[3]}} & {{row[4]}} & {{row[5]}} & {{row[6]}} \\
             \BLOCK{endfor}
             \bottomrule
@@ -100,7 +100,7 @@
             \cmidrule(lr){2-4}\cmidrule(lr){5-7}
             & {MXE}      & {ME}       & {MAE}      & {MXE}      & {ME}       & {MAE}      \\
             \midrule
-            \BLOCK{for row in thmPCSI16z1ThreePhaseFaultPermanentHiZInjection}
+            \BLOCK{for row in thmPCSI16z1SetPointStepActive}
             {{row[0]}} & {{row[1]}} & {{row[2]}} & {{row[3]}} & {{row[4]}} & {{row[5]}} & {{row[6]}} \\
             \BLOCK{endfor}
             \bottomrule
@@ -116,26 +116,27 @@
             \cmidrule(lr){2-4}\cmidrule(lr){5-7}
             & {MXE}      & {ME}       & {MAE}      & {MXE}      & {ME}       & {MAE}      & Compl.     \\
             \midrule
-            \BLOCK{for row in emPCSI16z1ThreePhaseFaultPermanentHiZInjection}
+            \BLOCK{for row in emPCSI16z1SetPointStepActive}
             {{row[0]}} & {{row[1]}} & {{row[2]}} & {{row[3]}} & {{row[4]}} & {{row[5]}} & {{row[6]}} & {{row[7]}} \\
             \BLOCK{endfor}
             \bottomrule
         \end{tabular}
     \end{center}
 
-    \noindent Compliance checks on the Active Power Recovery:
-    \begin{center}
+    \noindent Compliance checks on the step-response characteristic: \\
+    \begin{minipage}{\linewidth} % because otherwise, the footnote does not show
+        \centering
         \scriptsize
-        \begin{tabular}{cllc}
+        \begin{tabular}{lccccc}
             \toprule
-            Variable   & Error      & Threshold   & Check      \\
+            Step-response indicator & Simulated  & Reference  & Rel. Err. (\%) & Threshold (\%) & Compl.     \\
             \midrule
-            \BLOCK{for row in aprPCSI16z1ThreePhaseFaultPermanentHiZInjection}
-            {{row[0]}} & {{row[1]}} & {{row[2]}}  & {{row[3]}} \\
+            \BLOCK{for row in temPCSI16z1SetPointStepActive}
+            {{row[0]}}              & {{row[1]}} & {{row[2]}} & {{row[3]}} & {{row[4]}} & {{row[5]}} \\
             \BLOCK{endfor}
             \bottomrule
         \end{tabular}
-    \end{center}
+    \end{minipage}
 
     \noindent In steady state after the event, the absolute average error must not exceed {{steadystatethreshold}}\% (configured value):
     \begin{center}
@@ -144,7 +145,7 @@
             \toprule
             Variable   & MAE        & Final Error & Compliance \\
             \midrule
-            \BLOCK{for row in ssemPCSI16z1ThreePhaseFaultPermanentHiZInjection}
+            \BLOCK{for row in ssemPCSI16z1SetPointStepActive}
             {{row[0]}} & {{row[1]}} & {{row[2]}}  & {{row[3]}} \\
             \BLOCK{endfor}
             \bottomrule
