@@ -1,21 +1,21 @@
     %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-    %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% Three Phase Fault %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+    %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% SetPoint %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
     %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
     {{ waterMarkText }}
 
-    \renewcommand{\DTRPcs}{ThreePhaseFault} % DTR pcs definition
+    \renewcommand{\DTRPcs}{SetPointStep} % DTR pcs definition
     \renewcommand{\PCSname}{PCS_RTE-I16z1}
-    \renewcommand{\DTRPcsLong}{Three Phase Fault}
-    \renewcommand{\OCname}{TransientHiZTc800Injection}
+    \renewcommand{\DTRPcsLong}{SetPoint Step}
+    \renewcommand{\OCname}{Reactive}
 
 
-    \subsection{Transient fault in injection:High-impedance fault ($V=0.5Un, 800ms$)}
+    \subsection{Step response to control changes: Q-setpoint drop}
 
-    Checks for compliant behavior of the generating unit under a grid scenario where there
-    is a transient three-phase impedant fault with a voltage dip of 0.5 $U_{n}$.
+    Checks for compliant behavior of the generating unit under a scenario where a $5\%$
+    step decrease is applied to the reactive power setpoint.
 
-    \GridCircuitZoneFault
+    \GridCircuitZoneSetPoint
 
     \begin{description}
         \item Initial conditions used at InternalNode1:
@@ -24,7 +24,6 @@
             \item $Q = 0$
             \item $U = U_{n}$
             \item $SCR = 3$
-            \item $T_\text{clear} = 800ms$
         \end{itemize}
     \end{description}
 
@@ -36,7 +35,7 @@
             \toprule
            \textbf{Parameter} & \textbf{Value (default)} \\
             \midrule
-            \BLOCK{for row in solverPCSI16z1ThreePhaseFaultTransientHiZTc800Injection}
+            \BLOCK{for row in solverPCSI16z1SetPointStepReactive}
             {{row[0]}}         & {{row[1]}}                         \\
             \BLOCK{endfor}
             \bottomrule
@@ -65,24 +64,25 @@
     }
     \GridCurvesZone
     \\[2\baselineskip]
-    Go to  {{ linkPCSI16z1ThreePhaseFaultTransientHiZTc800Injection }}
+    Go to  {{ linkPCSI16z1SetPointStepReactive }}
 
     \subsubsection{Analysis of results}
 
-    \noindent Dynamic behaviour: {{ stabilizedPCSI16z1ThreePhaseFaultTransientHiZTc800Injection }}
+    \noindent Dynamic behaviour: {{ stabilizedPCSI16z1SetPointStepReactive }}
 
     \noindent Analysis of results for PCS \DTRPcs. Values extracted
     from the simulation:
+
     \begin{center}
         \scriptsize
-        \begin{tabular}{@{}lccccccccc@{}}
+        \begin{tabular}{lccccccc}
             \toprule
-            & \multicolumn{3}{c}{Pre-event} & \multicolumn{3}{c}{Event} & \multicolumn{3}{c}{Post-event} \\
-            \cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(lr){8-10}
-            & {MXE}      & {ME}       & {MAE}      & {MXE}      & {ME}       & {MAE}      & {MXE}      & {ME}       & {MAE}      \\
+            & \multicolumn{3}{c}{Pre-event} & \multicolumn{3}{c}{Post-event} & \\
+            \cmidrule(lr){2-4}\cmidrule(lr){5-7}
+            & {MXE}      & {ME}       & {MAE}      & {MXE}      & {ME}       & {MAE}      \\
             \midrule
-            \BLOCK{for row in rmPCSI16z1ThreePhaseFaultTransientHiZTc800Injection}
-            {{row[0]}} & {{row[1]}} & {{row[2]}} & {{row[3]}} & {{row[4]}} & {{row[5]}} & {{row[6]}} & {{row[7]}} & {{row[8]}} & {{row[9]}} \\
+            \BLOCK{for row in rmPCSI16z1SetPointStepReactive}
+            {{row[0]}} & {{row[1]}} & {{row[2]}} & {{row[3]}} & {{row[4]}} & {{row[5]}} & {{row[6]}} \\
             \BLOCK{endfor}
             \bottomrule
         \end{tabular}
@@ -95,14 +95,14 @@
     \noindent Compliance thresholds on the curves:
     \begin{center}
         \scriptsize
-        \begin{tabular}{@{}lccccccccc@{}}
+        \begin{tabular}{lcccccc}
             \toprule
-            & \multicolumn{3}{c}{Pre-event} & \multicolumn{3}{c}{Event} & \multicolumn{3}{c}{Post-event} \\
-            \cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(lr){8-10}
-            & {MXE}      & {ME}       & {MAE}      & {MXE}      & {ME}       & {MAE}      & {MXE}      & {ME}       & {MAE}      \\
+            & \multicolumn{3}{c}{Pre-event} & \multicolumn{3}{c}{Post-event} \\
+            \cmidrule(lr){2-4}\cmidrule(lr){5-7}
+            & {MXE}      & {ME}       & {MAE}      & {MXE}      & {ME}       & {MAE}      \\
             \midrule
-            \BLOCK{for row in thmPCSI16z1ThreePhaseFaultTransientHiZTc800Injection}
-            {{row[0]}} & {{row[1]}} & {{row[2]}} & {{row[3]}} & {{row[4]}} & {{row[5]}} & {{row[6]}} & {{row[7]}} & {{row[8]}} & {{row[9]}} \\
+            \BLOCK{for row in thmPCSI16z1SetPointStepReactive}
+            {{row[0]}} & {{row[1]}} & {{row[2]}} & {{row[3]}} & {{row[4]}} & {{row[5]}} & {{row[6]}} \\
             \BLOCK{endfor}
             \bottomrule
         \end{tabular}
@@ -111,32 +111,33 @@
     \noindent Compliance checks on the curves:
     \begin{center}
         \scriptsize
-        \begin{tabular}{@{}lcccccccccc@{}}
+        \begin{tabular}{lccccccc}
             \toprule
-            & \multicolumn{3}{c}{Pre-event} & \multicolumn{3}{c}{Event} & \multicolumn{3}{c}{Post-event} & \\
-            \cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(lr){8-10}
-            & {MXE}      & {ME}       & {MAE}      & {MXE}      & {ME}       & {MAE}      & {MXE}      & {ME}       & {MAE}      & Compl.      \\
+            & \multicolumn{3}{c}{Pre-event} & \multicolumn{3}{c}{Post-event} & \\
+            \cmidrule(lr){2-4}\cmidrule(lr){5-7}
+            & {MXE}      & {ME}       & {MAE}      & {MXE}      & {ME}       & {MAE}      & Compl.     \\
             \midrule
-            \BLOCK{for row in emPCSI16z1ThreePhaseFaultTransientHiZTc800Injection}
-            {{row[0]}} & {{row[1]}} & {{row[2]}} & {{row[3]}} & {{row[4]}} & {{row[5]}} & {{row[6]}} & {{row[7]}} & {{row[8]}} & {{row[9]}} & {{row[10]}} \\
+            \BLOCK{for row in emPCSI16z1SetPointStepReactive}
+            {{row[0]}} & {{row[1]}} & {{row[2]}} & {{row[3]}} & {{row[4]}} & {{row[5]}} & {{row[6]}} & {{row[7]}} \\
             \BLOCK{endfor}
             \bottomrule
         \end{tabular}
     \end{center}
 
-    \noindent Compliance checks on the Active Power Recovery:
-    \begin{center}
+    \noindent Compliance checks on the step-response characteristic: \\
+    \begin{minipage}{\linewidth} % because otherwise, the footnote does not show
+        \centering
         \scriptsize
-        \begin{tabular}{cllc}
+        \begin{tabular}{lccccc}
             \toprule
-            Variable   & Error      & Threshold   & Check      \\
+            Step-response indicator & Simulated  & Reference  & Rel. Err. (\%) & Threshold (\%) & Compl.     \\
             \midrule
-            \BLOCK{for row in aprPCSI16z1ThreePhaseFaultTransientHiZTc800Injection}
-            {{row[0]}} & {{row[1]}} & {{row[2]}}  & {{row[3]}} \\
+            \BLOCK{for row in temPCSI16z1SetPointStepReactive}
+            {{row[0]}}              & {{row[1]}} & {{row[2]}} & {{row[3]}} & {{row[4]}} & {{row[5]}} \\
             \BLOCK{endfor}
             \bottomrule
         \end{tabular}
-    \end{center}
+    \end{minipage}
 
     \noindent In steady state after the event, the absolute average error must not exceed {{steadystatethreshold}}\% (configured value):
     \begin{center}
@@ -145,7 +146,7 @@
             \toprule
             Variable   & MAE        & Final Error & Compliance \\
             \midrule
-            \BLOCK{for row in ssemPCSI16z1ThreePhaseFaultTransientHiZTc800Injection}
+            \BLOCK{for row in ssemPCSI16z1SetPointStepReactive}
             {{row[0]}} & {{row[1]}} & {{row[2]}}  & {{row[3]}} \\
             \BLOCK{endfor}
             \bottomrule

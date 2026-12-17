@@ -33,6 +33,10 @@ set -o nounset -o errexit -o pipefail
 # Fixed Dynawo zip name — update here when Dynawo version changes
 DYNAWO_ZIP_NAME="Dynawo_omc_v2.0.0.zip"
 
+# The Dynawo build DyCoV is developed and tested with, as its `dynawo.sh version` prints it, which
+# installers/RELEASING.md names — update both when DyCoV moves to another build
+DYNAWO_BUILD="2.0.0 (rev:master-3e41394)"
+
 # The examples, with the curves this release ships. They are not versioned: this is how they
 # reach the user, and linux_install.sh downloads it as it downloads the Dynawo build.
 EXAMPLES_ZIP_NAME="dycov_examples.zip"
@@ -147,6 +151,23 @@ for f in "$LINUX_INSTALL" "$BUILD_SH" "$EXPORT_SH" "$IMPORT_SH" "$RUN_SH" \
           "$IMPORT_WSL_BAT" "$IMPORT_WSL_PS1" "$RUN_WSL_PS1"; do
     [[ -f "$f" ]] || error "Expected file not found: $f"
 done
+
+###############################################################################
+# The Dynawo build the release ships
+###############################################################################
+# Dynawo drops a curve or a parameter its models do not have without failing, so a build that
+# lacks a name the tool uses would ship and lose those curves silently.
+step "Checking the Dynawo build in $DYNAWO_DIR and the names DyCoV uses..."
+
+[[ -f "$DYNAWO_DIR/dynawo.sh" && -d "$DYNAWO_DIR/ddb" ]] \
+    || error "DYNAWO_DIR must hold dynawo.sh and the ddb of its models: $DYNAWO_DIR"
+dynawo_build=$("$DYNAWO_DIR/dynawo.sh" version 2>/dev/null | tail -1)
+[[ "$dynawo_build" == "$DYNAWO_BUILD" ]] \
+    || error "DYNAWO_DIR is Dynawo '$dynawo_build': the release ships '$DYNAWO_BUILD'."
+DYNAWOPATH="$DYNAWO_DIR" "$REPO_ROOT/dycov_venv/bin/python" -m pytest -q -p no:cacheprovider \
+    "$REPO_ROOT/tests/dycov/curves/dynawo/dictionary" \
+    || error "The models of $DYNAWO_DIR lack names DyCoV uses (see above)."
+info "Dynawo build OK: $dynawo_build"
 
 # Output directory
 OUTPUT_DIR="$REPO_ROOT/release_${VERSION}"

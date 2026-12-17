@@ -59,3 +59,48 @@ def test_a_storage_unit_runs_every_test_in_injection_and_in_consumption(descript
 
     sides = [case for case in cases if case.endswith(("Injection", "Consumption"))]
     assert bool(sides) is (technology == "BESS")
+
+
+_ZONE1_BENCHMARKS = [
+    "PCS_RTE-I16z1.ThreePhaseFault",
+    "PCS_RTE-I16z1.SetPointStep",
+    "PCS_RTE-I16z1.GridVoltageStep",
+]
+
+
+def _zone1_cases() -> dict:
+    return {bm: config.get_list("PCS-OperatingConditions", bm) for bm in _ZONE1_BENCHMARKS}
+
+
+def test_zone1_of_a_storage_unit_runs_each_case_of_the_table_once(description):
+    description("model", "PPM", "PCS_RTE-I16z1")
+    cases = _zone1_cases()
+
+    description("model", "BESS", "PCS_RTE-I16z1")
+
+    assert _zone1_cases() == cases
+
+
+@pytest.mark.parametrize(
+    "condition, power",
+    [
+        pytest.param("ThreePhaseFault.TransientBoltedSCR3", "PmaxInjection", id="case 6, Pn"),
+        pytest.param("ThreePhaseFault.TransientBoltedSCR10", "PmaxConsumption", id="case 7, -Pn"),
+        pytest.param("ThreePhaseFault.TransientBoltedSCR3Qmin", "PmaxInjection", id="case 8, Pn"),
+        pytest.param("ThreePhaseFault.TransientHiZTc800", "PmaxInjection", id="case 9, Pn"),
+        pytest.param("ThreePhaseFault.TransientHiZTc500", "PmaxConsumption", id="case 10, -Pn"),
+        pytest.param("SetPointStep.Active", "PmaxInjection", id="case 13, Pn"),
+        pytest.param("SetPointStep.Voltage", "PmaxConsumption", id="case 15, -Pn"),
+        pytest.param("SetPointStep.Reactive", "PmaxInjection", id="case 16, Pn"),
+        pytest.param("GridVoltageStep.Rise", "0.5*PmaxInjection", id="case 17, 0.5 Pn"),
+        pytest.param("GridVoltageStep.Drop", "0.5*PmaxConsumption", id="case 18, -0.5 Pn"),
+        pytest.param("ThreePhaseFault.PermanentHiZ", "PmaxInjection", id="case 23, Pn"),
+        pytest.param("ThreePhaseFault.PermanentBolted", "PmaxInjection", id="case 24, Pn"),
+    ],
+)
+def test_pn_of_a_storage_unit_is_its_maximum_in_the_direction_of_the_case(
+    description, condition, power
+):
+    description("model", "BESS", "PCS_RTE-I16z1")
+
+    assert config.get_value(f"PCS_RTE-I16z1.{condition}.Model", "pdr_P") == power
