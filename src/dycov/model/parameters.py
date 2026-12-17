@@ -71,14 +71,6 @@ class Equipment:
 
 
 @dataclass
-class BusParams(Equipment):
-    """Parameters of an electrical bus."""
-
-    v_min: float
-    v_max: float
-
-
-@dataclass
 class LineParams(Equipment):
     """Parameters of a transmission line."""
 
@@ -144,14 +136,6 @@ class GenParams(Equipment):
 # ---------------------------------------------------------------------------
 # Simulation / validation result dataclasses
 # ---------------------------------------------------------------------------
-
-
-@dataclass(frozen=True)
-class PdrEquipments:
-    """PDR equipment identifier and associated variable."""
-
-    id: str
-    var: str
 
 
 @dataclass

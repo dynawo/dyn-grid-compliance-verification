@@ -356,7 +356,6 @@ def draw_response_characteristics(
 
 
 def _build_mxe_text(
-    curve_name: str,
     measurement_type: str,
     results: dict,
     renderer: FigureRenderer,
@@ -447,7 +446,7 @@ def draw_mxe(
     if measurement_type is None:
         return
 
-    text = _build_mxe_text(curve_name, measurement_type, results, renderer)
+    text = _build_mxe_text(measurement_type, results, renderer)
     if text:
         renderer.add_annotation(
             text="MXE:\n" + text,

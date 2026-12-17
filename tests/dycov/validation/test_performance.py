@@ -1233,18 +1233,6 @@ def test_check_composed_times_power_floor_after_the_fault_clearing():
     assert results["time_10Pfloor_clear_check"] is True
 
 
-def test_check_composed_times_85u_before_10p():
-    validator = _make_validator(validations=["time_85U_10P"])
-    results = {"compliance": True}
-
-    validator._PerformanceValidator__check_composed_times(
-        results, 1.0, 2.0, {"time_10p": 3.0, "time_85u": 1.0}
-    )
-
-    assert results["time_85U_10P"] == pytest.approx(2.0)
-    assert results["time_85U_10P_check"] is True
-
-
 def test_check_times_covers_the_simple_and_the_composed_checks():
     validator = _make_validator(validations=["time_5U", "time_5P_85U"])
     results = {"compliance": True}

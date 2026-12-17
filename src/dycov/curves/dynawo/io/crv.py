@@ -220,38 +220,6 @@ def _add_measurements_curves(curves_root: etree.Element, curves_dict: dict) -> N
     )
 
 
-def _add_pdr_curves(curves_root: etree.Element, connected_to_pdr: list, curves_dict: dict) -> None:
-    """Adds PDR-related curves to the XML root and curves dictionary.
-
-    Parameters
-    ----------
-    curves_root : etree.Element
-        The root XML element for curves.
-    connected_to_pdr : list
-        List of equipment connected to the PDR bus.
-    curves_dict : dict
-        The dictionary to which curve entries will be added.
-    """
-    terminal_variables_map = {
-        "VoltageRe": "V_re",
-        "VoltageIm": "V_im",
-        "CurrentRe": "i_re",
-        "CurrentIm": "i_im",
-    }
-    for equipment in connected_to_pdr:
-        for variable, terminal_variable in terminal_variables_map.items():
-            dynawo_variable = equipment.var + "_" + terminal_variable
-            etree.SubElement(
-                curves_root,
-                "curve",
-                model=f"{equipment.id}",
-                variable=f"{dynawo_variable}",
-            )
-            key = f"{equipment.id}_{dynawo_variable}"
-            curves_dict[key] = [f"BusPDR_TE_{equipment.id}_{variable}"]
-            curves_dict[f"BusPDR_TE_{equipment.id}_{variable}"] = 1
-
-
 def _add_tso_loads_curves(curves_root: etree.Element, tso_loads: list, curves_dict: dict) -> None:
     """Adds TSO load-related curves to the XML root and curves dictionary.
 

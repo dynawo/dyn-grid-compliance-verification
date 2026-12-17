@@ -109,13 +109,9 @@ class SolverRetryStrategy:
         output_dir: Path | None,
         working_oc_dir: Path,
         jobs_output_dir: Path,
-        bm_name: str,
-        oc_name: str,
         max_sim_time: float | None,
     ) -> SimulationAttempt:
-        attempt = self._attempt(
-            run, output_dir, working_oc_dir, jobs_output_dir, bm_name, oc_name, max_sim_time
-        )
+        attempt = self._attempt(run, output_dir, working_oc_dir, jobs_output_dir, max_sim_time)
         for remedy in self._remedies():
             if attempt.usable or self._retries_exhausted():
                 return attempt
@@ -128,9 +124,7 @@ class SolverRetryStrategy:
                 f"{remedy(solver, working_oc_dir)} "
                 f"(previous attempt: {self._why_it_failed(attempt, max_sim_time)})"
             )
-            attempt = self._attempt(
-                run, output_dir, working_oc_dir, jobs_output_dir, bm_name, oc_name, max_sim_time
-            )
+            attempt = self._attempt(run, output_dir, working_oc_dir, jobs_output_dir, max_sim_time)
 
         if attempt.dynawo.sim_time > (max_sim_time or float("inf")):
             self._warn(f"Simulation time exceeds the maximum allowed ({max_sim_time})")
@@ -168,13 +162,11 @@ class SolverRetryStrategy:
         output_dir: Path | None,
         working_oc_dir: Path,
         jobs_output_dir: Path,
-        bm_name: str,
-        oc_name: str,
         max_sim_time: float | None,
     ) -> SimulationAttempt:
         self.settings.attempt_count += 1
         result = DynawoSimulator.run_base(
-            run, output_dir, working_oc_dir, jobs_output_dir, bm_name, oc_name, max_sim_time
+            run, output_dir, working_oc_dir, jobs_output_dir, max_sim_time
         )
         attempt = self._read_curves(run, result)
         dycov_logging.get_logger("SolverRetryStrategy").debug(

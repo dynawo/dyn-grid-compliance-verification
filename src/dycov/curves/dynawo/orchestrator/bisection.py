@@ -141,8 +141,6 @@ class BisectionEngine:
         max_val: float,
         min_val: float,
         rel_tol: float,
-        bm_name: str,
-        oc_name: str,
     ) -> bool:
         """
         Returns True when the bisection interval is narrower than rel_tol.
@@ -155,10 +153,6 @@ class BisectionEngine:
             Lower bound of the bisection interval.
         rel_tol : float
             Relative tolerance threshold.
-        bm_name : str
-            Benchmark name (for debug logging).
-        oc_name : str
-            Operating Condition name (for debug logging).
         """
         complete = math.isclose(max_val, min_val, rel_tol=rel_tol)
         dycov_logging.get_logger("Bisection").debug(
@@ -206,7 +200,7 @@ class BisectionEngine:
         oc_name : str
             Operating Condition name.
         simulate_fn : callable
-            Callable (output_dir, working_oc_dir, jobs_output_dir, bm_name, oc_name)
+            Callable (output_dir, working_oc_dir, jobs_output_dir)
             → SimulateOutcome, provided by DynawoCurves to avoid circular dependency. Each
             step runs in a copy removed once it ends, or in debug kept as the last success or
             failure, which the next step replaces; so it gets no output directory and its
@@ -251,8 +245,6 @@ class BisectionEngine:
                     None,
                     working_oc_dir_fault,
                     jobs_output_dir,
-                    bm_name,
-                    oc_name,
                     disable_retry_logs=True,
                 )
                 reset_solver_fn()
@@ -296,7 +288,7 @@ class BisectionEngine:
                 else:
                     dycov_logging.get_logger("Bisection").debug("Simulation fails")
                     failures_in_a_row += 1
-                if self._is_bisection_complete(max_val, min_val, hiz_rel_tol, bm_name, oc_name):
+                if self._is_bisection_complete(max_val, min_val, hiz_rel_tol):
                     break
 
         if not bisection_success:
@@ -394,7 +386,7 @@ class BisectionEngine:
         oc_name : str
             Operating Condition name.
         simulate_fn : callable
-            Callable (output_dir, working_oc_dir, jobs_output_dir, bm_name, oc_name)
+            Callable (output_dir, working_oc_dir, jobs_output_dir)
             → SimulateOutcome, provided by DynawoCurves to avoid circular dependency. Each
             step runs in a copy removed once it ends, or in debug kept as the last success or
             failure, which the next step replaces; so it gets no output directory and its
@@ -440,8 +432,6 @@ class BisectionEngine:
                     None,
                     working_oc_dir_fault,
                     jobs_output_dir,
-                    bm_name,
-                    oc_name,
                     disable_retry_logs=True,
                 )
                 reset_solver_fn()
@@ -482,7 +472,7 @@ class BisectionEngine:
                 else:
                     dycov_logging.get_logger("Bisection").debug("Simulation fails")
                     min_val = fault_xpu
-                if self._is_bisection_complete(max_val, min_val, rel_tol, bm_name, oc_name):
+                if self._is_bisection_complete(max_val, min_val, rel_tol):
                     break
             fault_xpu = round(((max_val + min_val) / 2), BISECTION_ROUND)
 
@@ -527,8 +517,6 @@ class BisectionEngine:
         working_oc_dir_attempt: Path,
         jobs_output_dir: Path,
         fault_duration: float,
-        bm_name: str,
-        oc_name: str,
     ) -> bool:
         """
         Runs a single Dynawo simulation for the given fault duration and returns
@@ -542,10 +530,6 @@ class BisectionEngine:
             Output directory specified in the job file.
         fault_duration : float
             Fault duration to test.
-        bm_name : str
-            Benchmark name.
-        oc_name : str
-            Operating Condition name.
 
         Returns
         -------
@@ -557,9 +541,6 @@ class BisectionEngine:
             fault_duration,
         )
         cct_result = DynawoSimulator.run_simple(
-            self._pcs_name,
-            bm_name,
-            oc_name,
             self._launcher_dwo,
             working_oc_dir_attempt,
             jobs_output_dir,
@@ -589,8 +570,6 @@ class BisectionEngine:
         working_oc_dir_attempt: Path,
         jobs_output_dir: Path,
         fault_duration: float,
-        bm_name: str,
-        oc_name: str,
     ) -> tuple[float, float]:
         """
         Expands the bisection upper bound until an unstable simulation is found.
@@ -603,10 +582,6 @@ class BisectionEngine:
             Output directory specified in the job file.
         fault_duration : float
             Initial fault duration to start from.
-        bm_name : str
-            Benchmark name.
-        oc_name : str
-            Operating Condition name.
 
         Returns
         -------
@@ -620,8 +595,6 @@ class BisectionEngine:
             working_oc_dir_attempt,
             jobs_output_dir,
             max_val,
-            bm_name,
-            oc_name,
         ):
             min_val = max_val
             max_val *= 1.5
@@ -633,8 +606,6 @@ class BisectionEngine:
         working_oc_dir: Path,
         jobs_output_dir: Path,
         fault_duration: float,
-        bm_name: str,
-        oc_name: str,
     ) -> float:
         """
         Finds the Critical Clearing Time (CCT) using bisection.
@@ -647,10 +618,6 @@ class BisectionEngine:
             Simulation output directory.
         fault_duration : float
             Initial fault duration in seconds.
-        bm_name : str
-            Benchmark name.
-        oc_name : str
-            Operating Condition name.
 
         Returns
         -------
@@ -664,8 +631,6 @@ class BisectionEngine:
             working_oc_dir_fault_max,
             jobs_output_dir,
             fault_duration,
-            bm_name,
-            oc_name,
         )
         manage_files.remove_dir(working_oc_dir_fault_max)
         dycov_logging.get_logger("Bisection").debug(
@@ -687,8 +652,6 @@ class BisectionEngine:
                     working_oc_dir_fault,
                     jobs_output_dir,
                     time,
-                    bm_name,
-                    oc_name,
                 )
                 if steady_state:
                     min_val = time
@@ -702,7 +665,7 @@ class BisectionEngine:
                         working_oc_dir_fault, working_oc_dir / target_dir_name
                     )
             time = round(((max_val + min_val) / 2), BISECTION_ROUND)
-            if self._is_bisection_complete(max_val, min_val, CCT_REL_TOL, bm_name, oc_name):
+            if self._is_bisection_complete(max_val, min_val, CCT_REL_TOL):
                 break
             counter += 1
         return time

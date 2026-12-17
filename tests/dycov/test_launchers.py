@@ -216,7 +216,7 @@ def test_the_run_keeps_the_revision_of_the_configuration(mocker):
 
     from dycov.launchers import DycovCLI
 
-    DycovCLI()._select_dtr_revision(parser, _fake_args("performance"))
+    DycovCLI()._select_dtr_revision(parser)
 
     parser.error.assert_not_called()
     config.load_dtr_delta_config.assert_called_once_with("20240215")
@@ -232,7 +232,7 @@ def test_a_configuration_without_a_revision_stops_the_run_naming_those_to_choose
     from dycov.launchers import DycovCLI
 
     with pytest.raises(SystemExit):
-        DycovCLI()._select_dtr_revision(parser, _fake_args("performance"))
+        DycovCLI()._select_dtr_revision(parser)
 
     message = parser.error.call_args[0][0]
     assert "No revision of the DTR" in message
@@ -249,7 +249,7 @@ def test_a_revision_the_tool_does_not_implement_stops_the_run(mocker):
     from dycov.launchers import DycovCLI
 
     with pytest.raises(SystemExit):
-        DycovCLI()._select_dtr_revision(parser, _fake_args("performance"))
+        DycovCLI()._select_dtr_revision(parser)
 
     message = parser.error.call_args[0][0]
     assert "19991231" in message

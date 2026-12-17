@@ -315,7 +315,6 @@ class GFMCalculator(ABC):
         self,
         lower_envelope_unlimited: np.ndarray,
         upper_envelope_unlimited: np.ndarray,
-        tunnel_value: float,
         initial_power: float,
         max_power: float,
         min_power: float,
@@ -336,8 +335,6 @@ class GFMCalculator(ABC):
             The theoretical lower envelope.
         upper_envelope_unlimited : np.ndarray
             The theoretical upper envelope.
-        tunnel_value : float
-            The static tolerance margin limit.
         initial_power : float
             The pre-event steady-state power.
         max_power : float
