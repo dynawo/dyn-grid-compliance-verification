@@ -304,9 +304,12 @@ each back as it draws it (`take_curves_back`), and `_validate_pcs` discards the 
 `has_required_curves` has written its curves: `Benchmark` gives it the outcome of the simulation
 (`Compliance.Simulated` or a failure) without running the checks, and `Validation` logs the summary
 (`report.log_summary`) without the figures or the PDF. The tree is the same minus `results.json` and the
-report, which is all the anonymizer needs; the curve regeneration of the examples runs this way. The
-Grid Forming tests of I18 simulated on a model stop at `Simulated` too, and keep the `results.json`
-and the figures of their envelopes.
+report, which is all the anonymizer needs; the curve regeneration of the examples runs this way.
+It needs no reference curves (`ModelProducer` gets `reference_curves_required=False` from
+`ValidationParameters`, and neither checks their index nor demands their directory): a unit without
+them is simulated with the tool's own definitions, which is how an example that has none gets its
+first ones. The Grid Forming tests of I18 simulated on a model stop at `Simulated` too, and keep
+the `results.json` and the figures of their envelopes.
 
 Output naming (`curves/naming.py`): internals use `BusPDR_BUS_*` everywhere, but Zone 1
 outputs (saved CSVs, report/figure labels) rename the bus to `InternalNode1` — PDR is

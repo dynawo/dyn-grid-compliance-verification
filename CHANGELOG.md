@@ -643,6 +643,10 @@ supplied without a model do not state it, and their captions stay without it (#9
   transformer no drop, and the six decimals of the curves Dynawo writes leave its powers and
   voltage no digits to divide: the currents of the Grid Forming example `BESS/GridFormingEpri`
   swung between −20 and +40 pu, and it failed its own validation (#916).
+- A `--curves-only` run simulates a model whose reference curves are missing, with the definitions
+  of the tool, where it stopped asking for them: the curves of an example that has none, as the
+  Grid Forming ones, are regenerated on their own, and the regeneration no longer writes the index
+  of the curves for its run to start (#912).
 
 ## 1.3.0 — 2026-10-29
 

@@ -310,9 +310,8 @@ examples had that declaration by hand; now every Model example gets it, written 
 regeneration follows writes it.
 
 It has to be first: a test of Fiche F16 is run because the declaration names it, recorded or
-not, so the declaration goes in before the run. An example without reference curves gets their
-index too (`CurvesFiles.ini`, which the tool writes from the model), without which the run does not
-start; the run then simulates the declared tests, and the anonymized result writes their records,
+not, so the declaration goes in before the run. The run needs no reference curves, being a
+curves-only one; it simulates the declared tests, and the anonymized result writes their records,
 with an index that names them. Measured on one example: the six declared tests run and leave their
 six `curves_calculated.csv`.
 
