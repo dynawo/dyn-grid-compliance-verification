@@ -388,8 +388,7 @@ A test is **compliant** when:
 * the current the envelope bounds (:math:`I_p` or :math:`I_q`) stays inside
   it, over the time both cover, within ``envelope_tolerance`` (0.005 pu, which
   also absorbs the narrowing of the envelopes in their first 20 ms). The
-  curves are checked unfiltered: the Fiche I18 sets no filter, and which one
-  it should take is pending RTE;
+  curves are checked unfiltered: the Fiche I18 sets no filter;
 * no oscillation of the active or reactive current between ``damping_f_min``
   and ``damping_f_max`` (0.1 Hz and 10 Hz) is damped less than
   ``thr_damping_ratio`` (40 %). The damping is estimated with the Matrix
