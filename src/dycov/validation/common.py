@@ -884,7 +884,7 @@ def get_reached_time(
 
     pos_t_event = _position_at(time, sim_t_event_start)
 
-    stable_value = curve[pos_t_event - 1]
+    stable_value = curve[max(pos_t_event - 1, 0)]
 
     difference_val = curve[-1] - stable_value
     if abs(difference_val) < ATOL:
