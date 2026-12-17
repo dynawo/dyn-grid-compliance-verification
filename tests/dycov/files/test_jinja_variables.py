@@ -72,3 +72,21 @@ def test_txt_file():
         )
         == 6
     )
+
+
+def test_variables_come_in_the_order_the_template_first_uses_them(tmp_path):
+    names = [f"stage_{i:02d}" for i in (7, 3, 11, 0, 5, 9, 1, 12, 4, 8, 2, 10, 6)]
+    lines = [f"{{{{ {name} }}}} {{{{ {names[0]} }}}}" for name in names]
+    (tmp_path / "Table.txt").write_text("\n".join(lines) + "\n")
+
+    assert list(get_all_variables(tmp_path, "Table.txt")) == names
+
+
+def test_voltage_stages_of_a_dip_follow_its_table():
+    template_dir = (
+        Path(__file__).resolve().parents[3]
+        / "src/dycov/templates/PCS/model/PPM/PCS_RTE-I16z3/GridVoltageDip"
+    )
+    variables = get_all_variables(template_dir, "TableInfiniteBus.txt")
+
+    assert [name for name in variables if name.startswith("u_")] == ["u_fault", "u_rec2"]
