@@ -234,9 +234,14 @@ def _rebase(values, from_base: float, to_base: float) -> np.ndarray:
     return np.multiply(np.asarray(values, dtype=float), from_base / to_base)
 
 
-def _current(power: np.ndarray, voltage: np.ndarray, valid: np.ndarray) -> list:
-    """The current a power gives at a voltage, both in pu, and zero where the voltage is not
-    valid.
+def _current(power: np.ndarray, voltage: np.ndarray) -> list:
+    """The current a power gives at a voltage, both in pu, and zero where the voltage is too
+    close to zero to divide it.
+
+    Dynawo writes its curves with six decimals, so a voltage and a power closer to zero than the
+    tolerance of a dip keep too few digits for their quotient to be a current. A bolted fault
+    takes the connection point that close, and with it the terminal of a unit that has no
+    transformer or that blocks its current, which leaves its transformer no drop.
 
     Parameters
     ----------
@@ -244,15 +249,14 @@ def _current(power: np.ndarray, voltage: np.ndarray, valid: np.ndarray) -> list:
         The active or reactive power.
     voltage : np.ndarray
         The voltage magnitude at the same node.
-    valid : np.ndarray
-        Where the voltage can divide the power.
 
     Returns
     -------
     list
         The active or reactive current.
     """
-    return np.divide(power, voltage, out=np.zeros_like(power), where=valid).tolist()
+    divides = np.abs(voltage) > ABS_TOLERANCE_FACTOR * VOLTAGE_DIP_THRESHOLD
+    return np.divide(power, voltage, out=np.zeros_like(power), where=divides).tolist()
 
 
 def _unit_power_base(generator, snref: float) -> float:
@@ -274,12 +278,6 @@ def _get_node2_curves(
     Dynawo gives a power at Node2, the converter terminal, so the current is a curve the tool
     computes, and it carries its own name: the dictionary declares what Dynawo provides, this
     function emits what the criteria compare.
-
-    Node2 sits behind the transformer of the unit, so a bolted fault at the connection point
-    does not take its voltage to zero, and the division has an answer however small that voltage
-    gets: the power vanishes with it and the quotient is the current all the same. A unit
-    without a transformer, whose Node2 is the connection point itself, has no such margin. Zero
-    is guarded against because nothing forbids it, not because it is expected.
 
     Parameters
     ----------
@@ -319,12 +317,11 @@ def _get_node2_curves(
         voltage_array = np.array(voltage, dtype=float)
 
         curves_dict[voltage_col] = voltage
-        valid_mask = np.isfinite(voltage_array) & (voltage_array != 0.0)
         curves_dict[f"{generator.id}_GEN_ActiveCurrentNode2"] = _current(
-            active_power, voltage_array, valid_mask
+            active_power, voltage_array
         )
         curves_dict[f"{generator.id}_GEN_ReactiveCurrentNode2"] = _current(
-            reactive_power, voltage_array, valid_mask
+            reactive_power, voltage_array
         )
 
         columns_to_remove.extend([voltage_col, active_power_col, reactive_power_col])
@@ -530,8 +527,6 @@ def build_output_curves(
     active_power_pu = _rebase(df_curves["Measurements_BUS_ActivePower"], s_nref, s_nom)
     reactive_power_pu = _rebase(df_curves["Measurements_BUS_ReactivePower"], s_nref, s_nom)
 
-    abs_tol = ABS_TOLERANCE_FACTOR * VOLTAGE_DIP_THRESHOLD
-
     curves_dict = {
         "time": df_curves_imported["time"].tolist(),
         "BusPDR_BUS_Voltage": voltage_pu.tolist(),
@@ -539,11 +534,8 @@ def build_output_curves(
         "BusPDR_BUS_ReactivePower": reactive_power_pu.tolist(),
     }
 
-    voltage_valid = np.abs(voltage_pu) > abs_tol
-    curves_dict["BusPDR_BUS_ActiveCurrent"] = _current(active_power_pu, voltage_pu, voltage_valid)
-    curves_dict["BusPDR_BUS_ReactiveCurrent"] = _current(
-        reactive_power_pu, voltage_pu, voltage_valid
-    )
+    curves_dict["BusPDR_BUS_ActiveCurrent"] = _current(active_power_pu, voltage_pu)
+    curves_dict["BusPDR_BUS_ReactiveCurrent"] = _current(reactive_power_pu, voltage_pu)
 
     _get_magnitude_controlled_by_avr(generators, df_curves, curves_dict)
     _get_node2_curves(s_nref, s_nom, generators, df_curves, curves_dict)

@@ -637,6 +637,12 @@ supplied without a model do not state it, and their captions stay without it (#9
   `PmaxMOISTunnel` (−0.95 when it sets neither), as the PCS of the tool that set them do, where it
   took 0.95: the envelopes of its SCR jumps, RoCoF tests and phase jumps of `calculator =
   PhaseJump` no longer stay at 0.95 pu where the power is below it (#774).
+- The currents at Node2 of a unit are zero where its voltage is within 2e-4 pu of zero, the
+  tolerance of a dip, as those at the connection point are. A bolted fault takes there the
+  terminal of a unit that has no transformer, or that blocks its current and so leaves its
+  transformer no drop, and the six decimals of the curves Dynawo writes leave its powers and
+  voltage no digits to divide: the currents of the Grid Forming example `BESS/GridFormingEpri`
+  swung between −20 and +40 pu, and it failed its own validation (#916).
 
 ## 1.3.0 — 2026-10-29
 
