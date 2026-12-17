@@ -1016,6 +1016,26 @@ def test_get_reached_time_of_an_event_after_the_curve_is_zero():
     assert ret_val == 0
 
 
+def test_get_reached_time_of_a_curve_starting_at_its_event_starts_from_its_first_value():
+    time = [0.0, 0.1, 0.2, 0.3, 0.4, 0.5]
+    curve = [0.0, 0.0, 0.5, 1.0, 1.0, 1.0]
+
+    ret_val, objective_value = common.get_reached_time(0.1, time, curve, sim_t_event_start=0.0)
+
+    assert ret_val == pytest.approx(0.2)
+    assert objective_value == pytest.approx(0.1)
+
+
+def test_get_rise_time_of_a_curve_starting_at_its_event():
+    time = [0.0, 0.1, 0.2, 0.3, 0.4, 0.5]
+    curve = [0.0, 0.0, 0.5, 1.0, 1.0, 1.0]
+
+    rise_time, target = common.get_rise_time(time, curve, sim_t_event_start=0.0)
+
+    assert rise_time == pytest.approx(0.1)
+    assert target == pytest.approx(0.9)
+
+
 def test_get_reached_time_raises_on_length_mismatch():
     with pytest.raises(ValueError, match="different length"):
         common.get_reached_time(0.9, [0, 1, 2], [1, 2], sim_t_event_start=1)

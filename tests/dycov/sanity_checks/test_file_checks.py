@@ -316,7 +316,8 @@ def test_a_storage_model_gets_the_index_of_a_storage_unit(tmp_path):
 
     index = _index(references / "Producer" / "CurvesFiles.ini")
     assert "PCS_RTE-I16z3.PSetPointStep.Inc40Injection" in index["Curves-Files"]
-    assert "PCS_RTE-I16z1.SetPointStep.ActiveConsumption" in index["Curves-Files"]
+    assert "PCS_RTE-I16z1.SetPointStep.Active" in index["Curves-Files"]
+    assert "PCS_RTE-I16z1.SetPointStep.ActiveConsumption" not in index["Curves-Files"]
 
 
 _FILLED_INDEX = "[Curves-Files]\nPCS_RTE-I16z1.SetPointStep.Active = Active\n"

@@ -26,7 +26,8 @@ from dycov.gfm.outputs import (
 )
 from dycov.gfm.parameters import DampingSet, GFMParameters
 from dycov.gfm.report import GFMTestReport
-from dycov.gfm.verification import curves_compliance
+from dycov.gfm.verification import curves_compliance, model_curves
+from dycov.gfm.verification.model_curves import SimulationFailed
 from dycov.logging import dycov_logging
 from dycov.model.compliance import Compliance
 
@@ -458,7 +459,9 @@ class GridForming:
         """
         curves_path = parameters.get_producer_curves_path()
         if curves_path is None:
-            return None
+            return self._check_simulated_curves(
+                working_path, parameters, producer_name, title, envelopes
+            )
 
         try:
             return curves_compliance.check(
@@ -476,6 +479,87 @@ class GridForming:
             # The envelopes are still delivered: only the producer curves cannot be judged
             LOGGER.error(f"The producer curves of {title} cannot be checked. {e}")
             return curves_compliance.CurvesCheck(Compliance.InvalidTest, None, None, [])
+
+    def _check_simulated_curves(
+        self,
+        working_path: Path,
+        parameters: GFMParameters,
+        producer_name: str,
+        title: str,
+        envelopes: Envelopes,
+    ) -> Optional[curves_compliance.CurvesCheck]:
+        """
+        Checks against its envelopes the test simulated on the model of the PGU, when the run
+        is given the Dynawo model of the installation.
+
+        Parameters
+        ----------
+        working_path : Path
+            The directory path for intermediate and final outputs.
+        parameters : GFMParameters
+            The parsed parameter configuration object.
+        producer_name : str
+            The name of the producer, that of the model of the installation.
+        title : str
+            The name of the test.
+        envelopes : Envelopes
+            The envelopes of the test.
+
+        Returns
+        -------
+        Optional[curves_compliance.CurvesCheck]
+            The result of the check, None when the run has no model to simulate.
+        """
+        simulation = parameters.get_model_simulation(producer_name)
+        if simulation is None:
+            return None
+
+        if not parameters.declares_unit_parameters():
+            LOGGER.error(
+                f"The test {title} cannot be simulated on the model of the PGU: it runs at the "
+                "operating point of the fiche, in pu of the Pnom of the PGU, which the "
+                "[GFM Parameters] section of the INI file of the producer is to declare"
+            )
+            return curves_compliance.CurvesCheck(Compliance.InvalidTest, None, None, [])
+
+        _, bm_name, oc_name = title.split(".")
+        try:
+            curves = simulation.simulate(
+                working_path,
+                bm_name,
+                oc_name,
+                model_curves.fiche_test(parameters),
+                envelopes.event_time,
+                envelopes.time[-1] - envelopes.event_time,
+            )
+        except SimulationFailed as e:
+            LOGGER.error(f"The test {title} cannot be simulated. {e}")
+            return curves_compliance.CurvesCheck(Compliance.FailedSimulation, None, None, [])
+        except (OSError, ValueError, KeyError, configparser.Error) as e:
+            LOGGER.error(f"The test {title} cannot be simulated on the model of the PGU: {e}")
+            return curves_compliance.CurvesCheck(Compliance.InvalidTest, None, None, [])
+        if curves is None:
+            LOGGER.info(
+                f"The Zone 1 of the Fiche I16 does not simulate {bm_name} at {oc_name}, where "
+                "the event moves no current"
+            )
+            return curves_compliance.CurvesCheck(Compliance.NotApplicableTest, None, None, [])
+        if parameters.is_curves_only():
+            return curves_compliance.CurvesCheck(
+                Compliance.Simulated,
+                curves_compliance.on_envelope_time(curves, envelopes.magnitude, envelopes.time),
+                None,
+                [],
+            )
+        return curves_compliance.check_curves(
+            curves,
+            envelopes.magnitude,
+            envelopes.time,
+            envelopes.event_time,
+            envelopes.event_duration,
+            envelopes.lower,
+            envelopes.upper,
+        )
 
     def _get_time(self, calculator_name: str) -> tuple[np.ndarray, float]:
         """

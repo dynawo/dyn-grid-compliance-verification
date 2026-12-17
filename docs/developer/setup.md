@@ -122,6 +122,18 @@ In practice, developers usually work with a **Dynawo nightly distribution**,
 as this is the reference used for ongoing developments and for alignment with
 current model and feature support.
 
+DyCoV is developed and tested with the build its release ships, which
+[installers/RELEASING.md](../../installers/RELEASING.md) names. No stable release of
+Dynawo will do yet: the tool reads variables of the IEC models that Dynawo's master
+added on 26 October 2026 (dynawo/dynawo#4282). Another build can stand in for it
+only if its models have every name the tool uses, which the tests under
+`tests/dycov/curves/dynawo/dictionary` check against the installation `DYNAWOPATH`
+points to:
+
+```bash
+DYNAWOPATH=/path/to/dynawo dycov_venv/bin/python -m pytest tests/dycov/curves/dynawo/dictionary
+```
+
 You may:
 - use a precompiled Dynawo distribution (for example, a nightly build), or
 - clone the Dynawo repository and build it yourself from source.

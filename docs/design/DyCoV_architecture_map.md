@@ -29,10 +29,11 @@ magnitude in the base of the producer — by `[Dynawo] divergence_voltage_limit`
 `divergence_power_limit` and catches a value that is not finite; a diverged attempt is retried,
 and the fault searches see it as a failed step (`SimulateOutcome.succeeded` is `usable`). The CCT
 search does not post-process the curves and keeps its own test on the internal angles.
-`timeline_error` carries the first error Dynawo logged, stripped of its timestamp and level
-(`find_timeline_error`, `runtime/_process.py`), so the retry message and the failure warning quote what
-Dynawo said instead of the fact that it said something; a run that reports nothing leaves no log file,
-which is the ordinary case and not worth a warning.
+`timeline_error` carries the first error Dynawo logged, stripped of its timestamp and level and with
+the lines it continues on joined to it, up to the next entry of the log (`find_timeline_error`,
+`runtime/_process.py`), so the retry message and the failure warning quote what Dynawo said instead of
+the fact that it said something; a run that reports nothing leaves no log file, which is the ordinary
+case and not worth a warning.
 
 ## Input file generation (io/)
 
@@ -50,12 +51,16 @@ All extend `FileVariables` (`io/file_variables.py`); fill template placeholders 
 Templates live in `src/dycov/model_lib/`; DyCoV **copies templates and fills placeholders** — it does NOT
 build network structure dynamically.
 
-**Dynawo version coupling** (DyCoV targets 2.0.0): DyCoV writes model names Dynawo owns in three
+**Dynawo version coupling** (DyCoV targets the 2.0.0 nightly of Dynawo's master at `3e41394`, the
+build the release ships, which `installers/RELEASING.md` names and `prepare_release.sh` checks:
+its version, `DYNAWO_BUILD`, and its names, with the tests below): DyCoV writes model names Dynawo owns in three
 places — the dictionaries (`curves/dynawo/dictionary/*.ini`, every parameter and variable DyCoV
 reads or writes; `tests/dycov/curves/dynawo/dictionary` checks that each names a variable or a
 parameter that is not read-only, which Dynawo ignores in a PAR, in the model descriptors of the
 installation `DYNAWOPATH` or the `dynawo.sh` on the PATH points to, and is skipped without one; a
-tap changer's starting ratio is derived from its starting tap, as Dynawo does), the TSO and Omega
+tap changer's starting ratio is derived from its starting tap, as Dynawo does; the IEC models
+give the powers and the voltage at Node2 on terminal 1 of their `elecSystem`, the one their
+generator system feeds, dynawo/dynawo#4282, which no stable Dynawo has), the TSO and Omega
 templates (`model_lib/`, whose parameter sets the same tests check against the descriptor of the
 model each set is for) and `files/omega_file.py` (the `DYNModelOmegaRef` connectors, `omega_grp_<n>_` /
 `omegaRef_grp_<n>_` / `running_grp_<n>_`: 2.0.0 drops the `_value` suffix and keeps the `_` that
@@ -295,7 +300,9 @@ each back as it draws it (`take_curves_back`), and `_validate_pcs` discards the 
 `has_required_curves` has written its curves: `Benchmark` gives it the outcome of the simulation
 (`Compliance.Simulated` or a failure) without running the checks, and `Validation` logs the summary
 (`report.log_summary`) without the figures or the PDF. The tree is the same minus `results.json` and the
-report, which is all the anonymizer needs; the curve regeneration of the examples runs this way.
+report, which is all the anonymizer needs; the curve regeneration of the examples runs this way. The
+Grid Forming tests of I18 simulated on a model stop at `Simulated` too, and keep the `results.json`
+and the figures of their envelopes.
 
 Output naming (`curves/naming.py`): internals use `BusPDR_BUS_*` everywhere, but Zone 1
 outputs (saved CSVs, report/figure labels) rename the bus to `InternalNode1` — PDR is
@@ -336,24 +343,34 @@ step-response appendix). `report.compile_pdf` runs pdflatex three times for both
 page per test the contents span several pages, and only a third pass numbers them right.
 
 **I18 in the performance**: `Validation` (`validate/validation.py`) adds the PCS of `gfm/BESS` to
-those of `performance/BESS` for a storage given its curves (`_GRID_FORMING_UNITS`,
-`__checks_grid_forming_curves`: a run on a model leaves them out, DyCoV does not simulate them)
-whose installation is of type C or D (`__takes_grid_forming_tests`, `get_generator_category` on
-`[DEFAULT]`), and gives each producer a `GFMParameters` of its own: its INI (`ModelProducer.get_producer_ini`,
-which describes the PGU: `[GFM Parameters]` with an optional `emt`, Pmin from
-`p_max_consumption`), its curves, and the envelopes of `-g` (`<dir>/<producer>/` or `<dir>`).
-`_validate_pcs` sends a GFM PCS to `_check_grid_forming_pcs`, which generates instead of
-simulating, turns each `GFMTestReport` into a `Summary` and writes the section for the tests with
-`show_report()`, with the criteria the user altered (`[GFM]` is a section of the norm, which
+those of `performance/BESS` for a storage given its curves, or its model when the model holds
+that of the PGU in `Zone1/` (`_GRID_FORMING_UNITS`, `__checks_grid_forming_curves`; without it a
+run on a model leaves them out), whose installation is of type C or D (`__takes_grid_forming_tests`,
+`get_generator_category` on `[DEFAULT]`), and gives each producer a `GFMParameters` of its own: its
+INI (`ModelProducer.get_producer_ini`, which describes the PGU: `[GFM Parameters]` with an optional
+`emt`, Pmin from `p_max_consumption`), its curves or its model, and the envelopes of `-g`
+(`<dir>/<producer>/` or `<dir>`). `_validate_pcs` sends a GFM PCS to `_check_grid_forming_pcs`,
+which generates its tests, turns each `GFMTestReport` into a `Summary` and writes the section for
+the tests with `show_report()`, with the criteria the user altered (`[GFM]` is a section of the norm, which
 `altered_criteria(grid_forming=True)` names for these tests alone). `GridForming._obtain_envelopes`
 checks the values of the unit (`check_producer_values`, which `generate_gfm_envelopes` also runs
-once) before each test, so a value no envelope can use makes it `InvalidTest`. Without
+once) before each test, so a value no envelope can use makes it `InvalidTest`. On a model,
+`GFMParameters.get_model_simulation` gives `gfm/verification/model_curves.Zone1Simulation`, which
+`GridForming._check_simulated_curves` calls instead of reading curves: it lays the model out as a
+model validation reads it (`Zone1`, the root files as `Zone3`), loads the layers of `PCS_RTE-I16z1`
+(Type C/D) with a user layer (`fiche_test`, `_write_test`) that gives the test its I18 operating
+point in pu of Pnom, its SCR rebased from Pnom to the SNom of the unit (in an SCR jump, the weaker
+ratio as `SCR` and the stronger as `switched_SCR`, the line the jump closes or opens), its event and a
+`[Dynawo] simulation_stop` at the end of the envelopes, no sooner than
+`parameter_checks.MIN_SIMULATION_DURATION`, runs `DynawoCurves.obtain_simulated_curve`,
+puts the layers back and hands `curves_compliance.check_curves` the unfiltered currents in pu of
+Pnom, its event at that of the envelopes (`Simulated` alone with `--curves-only`). Without
 envelopes nor `[GFM Parameters]` a test is `Compliance.WithoutEnvelopes`; curves missing U, Ip or
 Iq, or stopping before the end of the envelope without the unit settled (inside the final band
 over the last `[GFM] steady_state_duration`, after the event: `_settled`), are
 `WithoutProducerCurves`. `verification/curves_compliance.py` reads the curves through
-`CurvesImporter` (Zone 1 naming) and checks them unfiltered, the fiche setting no filter (which
-one is pending RTE): the envelope over the time both cover, and the damping of Ip and Iq with
+`CurvesImporter` (Zone 1 naming) and checks them unfiltered, the fiche setting no filter: the
+envelope over the time both cover, and the damping of Ip and Iq with
 `sigpro/matrix_pencil.py`, the Matrix Pencil method the fiche names, on the curve sampled every
 5 ms from 5 ms after the event to the end of the envelope or of the curve. Unlike RTE's
 implementation, which fits six poles whatever the curve holds, its pencil parameter is a third of

@@ -169,6 +169,12 @@ point the tool at it on each run with `-l`/`--launcher`:
 dycov validate -l /path/to/dynawo/dynawo.sh ...
 ```
 
+It has to be a recent nightly of Dynawo's master, as the one of the release is:
+no stable release of Dynawo has yet the variables of the IEC models the tool
+reads at Node2. With an older build, every test of an IEC model warns in the log
+that Dynawo did not provide those curves, and the checks that need them fail:
+the report then shows Non-compliant or Invalid tests that are not.
+
 ---
 
 ## 5. Environment activation

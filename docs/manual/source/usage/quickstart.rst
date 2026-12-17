@@ -71,8 +71,9 @@ simulations) or from producer-provided curves. You would use the command
 
 .. include:: helps/performance.rst
 
-Given the curves of a storage, it also checks the Grid Forming tests of the
-DTR Fiche I18, which are not simulated: their curves are checked against
+Given the curves of a storage, or its model with that of its PGU in a
+``Zone1`` subdirectory, it also checks the Grid Forming tests of the DTR Fiche
+I18: their curves, delivered or simulated on the PGU, are checked against
 envelopes, read from the output of ``dycov generate_gfm_envelopes`` given with
 ``-g`` or else generated from the INI file of the producer (see :ref:`Grid
 Forming tests in the performance verification <gfm_performance>`).

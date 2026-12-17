@@ -7,13 +7,13 @@
     \renewcommand{\DTRPcs}{ThreePhaseFault} % DTR pcs definition
     \renewcommand{\PCSname}{PCS_RTE-I16z1}
     \renewcommand{\DTRPcsLong}{Three Phase Fault}
-    \renewcommand{\OCname}{TransientBoltedSCR3QminInjection}
+    \renewcommand{\OCname}{PermanentHiZ}
 
 
-    \subsection{Transient fault in injection: full short-circuit ($Q_{min}, SCR=3, 150ms$)}
+    \subsection{Permanent fault: High-impedance fault ($SCR=10, V=0.5 U_{n}$)}
 
     Checks for compliant behavior of the generating unit under a grid scenario where there
-    is a transient three-phase earth fault.
+    is a high-impedance three-phase permanent fault to ground, causing a voltage dip of 0.5 $U_{n}$.
 
     \GridCircuitZoneFault
 
@@ -21,10 +21,9 @@
         \item Initial conditions used at InternalNode1:
         \begin{itemize}
             \item $P = P_\text{max\_injection\_unite}$
-            \item $Q = Q_\text{min}$
+            \item $Q = 0$
             \item $U = U_{n}$
-            \item $SCR = 3$
-            \item $T_\text{clear} = 150ms$
+            \item $SCR = 10$
         \end{itemize}
     \end{description}
 
@@ -36,7 +35,7 @@
             \toprule
            \textbf{Parameter} & \textbf{Value (default)} \\
             \midrule
-            \BLOCK{for row in solverPCSI16z1ThreePhaseFaultTransientBoltedSCR3QminInjection}
+            \BLOCK{for row in solverPCSI16z1ThreePhaseFaultPermanentHiZ}
             {{row[0]}}         & {{row[1]}}                         \\
             \BLOCK{endfor}
             \bottomrule
@@ -65,24 +64,24 @@
     }
     \GridCurvesZone
     \\[2\baselineskip]
-    Go to  {{ linkPCSI16z1ThreePhaseFaultTransientBoltedSCR3QminInjection }}
+    Go to  {{ linkPCSI16z1ThreePhaseFaultPermanentHiZ }}
 
     \subsubsection{Analysis of results}
 
-    \noindent Dynamic behaviour: {{ stabilizedPCSI16z1ThreePhaseFaultTransientBoltedSCR3QminInjection }}
+    \noindent Dynamic behaviour: {{ stabilizedPCSI16z1ThreePhaseFaultPermanentHiZ }}
 
     \noindent Analysis of results for PCS \DTRPcs. Values extracted
     from the simulation:
     \begin{center}
         \scriptsize
-        \begin{tabular}{@{}lccccccccc@{}}
+        \begin{tabular}{lcccccc}
             \toprule
-            & \multicolumn{3}{c}{Pre-event} & \multicolumn{3}{c}{Event} & \multicolumn{3}{c}{Post-event} \\
-            \cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(lr){8-10}
-            & {MXE}      & {ME}       & {MAE}      & {MXE}      & {ME}       & {MAE}      & {MXE}      & {ME}       & {MAE}      \\
+            & \multicolumn{3}{c}{Pre-event} & \multicolumn{3}{c}{Post-event} \\
+            \cmidrule(lr){2-4}\cmidrule(lr){5-7}
+            & {MXE}      & {ME}       & {MAE}      & {MXE}      & {ME}       & {MAE}      \\
             \midrule
-            \BLOCK{for row in rmPCSI16z1ThreePhaseFaultTransientBoltedSCR3QminInjection}
-            {{row[0]}} & {{row[1]}} & {{row[2]}} & {{row[3]}} & {{row[4]}} & {{row[5]}} & {{row[6]}} & {{row[7]}} & {{row[8]}} & {{row[9]}} \\
+            \BLOCK{for row in rmPCSI16z1ThreePhaseFaultPermanentHiZ}
+            {{row[0]}} & {{row[1]}} & {{row[2]}} & {{row[3]}} & {{row[4]}} & {{row[5]}} & {{row[6]}} \\
             \BLOCK{endfor}
             \bottomrule
         \end{tabular}
@@ -95,14 +94,14 @@
     \noindent Compliance thresholds on the curves:
     \begin{center}
         \scriptsize
-        \begin{tabular}{@{}lccccccccc@{}}
+        \begin{tabular}{lcccccc}
             \toprule
-            & \multicolumn{3}{c}{Pre-event} & \multicolumn{3}{c}{Event} & \multicolumn{3}{c}{Post-event} \\
-            \cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(lr){8-10}
-            & {MXE}      & {ME}       & {MAE}      & {MXE}      & {ME}       & {MAE}      & {MXE}      & {ME}       & {MAE}      \\
+            & \multicolumn{3}{c}{Pre-event} & \multicolumn{3}{c}{Post-event} \\
+            \cmidrule(lr){2-4}\cmidrule(lr){5-7}
+            & {MXE}      & {ME}       & {MAE}      & {MXE}      & {ME}       & {MAE}      \\
             \midrule
-            \BLOCK{for row in thmPCSI16z1ThreePhaseFaultTransientBoltedSCR3QminInjection}
-            {{row[0]}} & {{row[1]}} & {{row[2]}} & {{row[3]}} & {{row[4]}} & {{row[5]}} & {{row[6]}} & {{row[7]}} & {{row[8]}} & {{row[9]}} \\
+            \BLOCK{for row in thmPCSI16z1ThreePhaseFaultPermanentHiZ}
+            {{row[0]}} & {{row[1]}} & {{row[2]}} & {{row[3]}} & {{row[4]}} & {{row[5]}} & {{row[6]}} \\
             \BLOCK{endfor}
             \bottomrule
         \end{tabular}
@@ -111,14 +110,14 @@
     \noindent Compliance checks on the curves:
     \begin{center}
         \scriptsize
-        \begin{tabular}{@{}lcccccccccc@{}}
+        \begin{tabular}{lccccccc}
             \toprule
-            & \multicolumn{3}{c}{Pre-event} & \multicolumn{3}{c}{Event} & \multicolumn{3}{c}{Post-event} & \\
-            \cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(lr){8-10}
-            & {MXE}      & {ME}       & {MAE}      & {MXE}      & {ME}       & {MAE}      & {MXE}      & {ME}       & {MAE}      & Compl.      \\
+            & \multicolumn{3}{c}{Pre-event} & \multicolumn{3}{c}{Post-event} & \\
+            \cmidrule(lr){2-4}\cmidrule(lr){5-7}
+            & {MXE}      & {ME}       & {MAE}      & {MXE}      & {ME}       & {MAE}      & Compl.     \\
             \midrule
-            \BLOCK{for row in emPCSI16z1ThreePhaseFaultTransientBoltedSCR3QminInjection}
-            {{row[0]}} & {{row[1]}} & {{row[2]}} & {{row[3]}} & {{row[4]}} & {{row[5]}} & {{row[6]}} & {{row[7]}} & {{row[8]}} & {{row[9]}} & {{row[10]}} \\
+            \BLOCK{for row in emPCSI16z1ThreePhaseFaultPermanentHiZ}
+            {{row[0]}} & {{row[1]}} & {{row[2]}} & {{row[3]}} & {{row[4]}} & {{row[5]}} & {{row[6]}} & {{row[7]}} \\
             \BLOCK{endfor}
             \bottomrule
         \end{tabular}
@@ -131,7 +130,7 @@
             \toprule
             Variable   & Error      & Threshold   & Check      \\
             \midrule
-            \BLOCK{for row in aprPCSI16z1ThreePhaseFaultTransientBoltedSCR3QminInjection}
+            \BLOCK{for row in aprPCSI16z1ThreePhaseFaultPermanentHiZ}
             {{row[0]}} & {{row[1]}} & {{row[2]}}  & {{row[3]}} \\
             \BLOCK{endfor}
             \bottomrule
@@ -145,7 +144,7 @@
             \toprule
             Variable   & MAE        & Final Error & Compliance \\
             \midrule
-            \BLOCK{for row in ssemPCSI16z1ThreePhaseFaultTransientBoltedSCR3QminInjection}
+            \BLOCK{for row in ssemPCSI16z1ThreePhaseFaultPermanentHiZ}
             {{row[0]}} & {{row[1]}} & {{row[2]}}  & {{row[3]}} \\
             \BLOCK{endfor}
             \bottomrule

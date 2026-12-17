@@ -66,8 +66,8 @@ directory of its own, so that no local configuration filters what is verified, r
 performance mode the three models whose curves the Performance examples ship, anonymizes the
 results and writes whole every `ReferenceCurves` directory and `examples/Model/ProducerCurves`
 and `examples/Performance/ProducerCurves`, curves and dictionaries alike. It needs the
-virtualenv active and a Dynawo launcher
-(`-l` selects another one), and it runs every test of every example, so it is the longest step
+virtualenv active and a Dynawo launcher (`-l` selects another one), that of the build the
+release ships (see step 4), and it runs every test of every example, so it is the longest step
 of a release. See [../tools/scripts/README.md](../tools/scripts/README.md) for its options.
 
 Read its guard before trusting the outcome: the command compares the tests the run executed
@@ -108,12 +108,25 @@ clean.
 ./installers/prepare_release.sh v0.9.3 /path/to/dynawo
 ```
 
+`DYNAWO_DIR` is the directory of `dynawo.sh` of the Dynawo build DyCoV is developed and tested
+with, which the release ships twice: zipped for the Linux installation and inside the Docker
+image. It is the 2.0.0 nightly of Dynawo's master at `3e41394` (10 December 2026), which has the
+powers and the voltage at Node2 of the IEC models the tool reads (dynawo/dynawo#4282, of 26
+October 2026); `dynawo.sh version` prints `2.0.0 (rev:master-3e41394)` for it. Dynawo rebuilds
+its nightly from master and replaces the previous one, so keep the zip of that build until the
+release publishes it. Before building anything, the script checks that `DYNAWO_DIR` is that build,
+whose version it holds in `DYNAWO_BUILD` (change both when DyCoV moves to another build), and
+every Dynawo name the tool uses against its models, as the tests of
+`tests/dycov/curves/dynawo/dictionary` do: Dynawo drops a curve or a parameter its models do not
+have without failing, so a build that lacks one would ship and lose those curves silently.
+
 `--dry-run` skips the Git checks (tag, HEAD, clean tree) and the comparison of the package
 version with the tag, and is only meant for testing the script itself; everything else —
 including the Docker build — still runs.
 
-**Requirements on the build machine:** `docker`, `zip`, and `uv` (used to create the
-throw-away virtualenv for the manuals), plus a LaTeX toolchain for `make latexpdf`,
+**Requirements on the build machine:** `docker`, `zip`, `uv` (used to create the
+throw-away virtualenv for the manuals), the development virtualenv `dycov_venv` (whose `pytest`
+checks the Dynawo build), plus a LaTeX toolchain for `make latexpdf`,
 `dvisvgm` included: the manual draws its mathematics into the pages at build time so
 that it reads the same without a network. The manual is set in the TeX Gyre fonts of
 `tex-gyre`.
@@ -122,7 +135,7 @@ that it reads the same without a network. The manual is set in the TeX Gyre font
 
 | Step | Action |
 | :--- | :--- |
-| 0 | Verifies the Git state (tag exists, HEAD on the tag, clean tree), that the examples hold their curves and nothing else that Git ignores, and that every expected installer file is present. |
+| 0 | Verifies the Git state (tag exists, HEAD on the tag, clean tree), that the examples hold their curves and nothing else that Git ignores, that every expected installer file is present, and that `DYNAWO_DIR` is the build DyCoV is tested with and its models have every Dynawo name the tool uses. |
 | 1 | Zips `DYNAWO_DIR` into `Dynawo_omc_v2.0.0.zip` and places it in the output directory. |
 | 1b | Zips the examples into `dycov_examples.zip`: the tracked tree from Git, so no local artifact reaches the asset, and the curves from the working tree, which Git does not carry. |
 | 2 | Copies `linux_install.sh` to the output directory, pinning `TARGET_RELEASE` to the tag, so that it installs the sources and the assets of this release and not those of the latest one, and setting `DYNAWO_SHA256SUM` and `EXAMPLES_SHA256SUM` to the checksums of the zips from Steps 1 and 1b. |
