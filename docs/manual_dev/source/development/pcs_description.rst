@@ -304,7 +304,9 @@ The operating-condition section
   ``true`` when the tracked magnitude returns from its response to the event
   instead of stepping to a new value: its settling time and overshoot are then
   measured against the peak of the reference response, as are its tracking
-  errors, and the overshoot is taken in the direction of that peak. The phase jumps, the jumps of the
+  errors, the overshoot is taken in the direction of that peak, and its reaction
+  and rise times, if its PCS asks for them, aim at 10 % and 90 % of the peak of
+  each curve. The phase jumps, the jumps of the
   short-circuit ratio and the ramps of the frequency of the Fiche I18 declare
   it.
 
