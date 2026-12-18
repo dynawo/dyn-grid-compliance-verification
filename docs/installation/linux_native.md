@@ -171,9 +171,12 @@ dycov validate -l /path/to/dynawo/dynawo.sh ...
 
 It has to be a recent nightly of Dynawo's master, as the one of the release is:
 no stable release of Dynawo has yet the variables of the IEC models the tool
-reads at Node2. With an older build, every test of an IEC model warns in the log
+reads at Node2, nor the plant controller REPC-A of the WECC models as the tool
+writes it. With an older build, every test of an IEC model warns in the log
 that Dynawo did not provide those curves, and the checks that need them fail:
-the report then shows Non-compliant or Invalid tests that are not.
+the report then shows Non-compliant or Invalid tests that are not. A WECC model
+with a plant controller does not run at all: such a build takes `RefFlag` as a
+boolean and knows `VFrzPu` as `VFrz`.
 
 ---
 

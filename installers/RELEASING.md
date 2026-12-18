@@ -110,9 +110,10 @@ clean.
 
 `DYNAWO_DIR` is the directory of `dynawo.sh` of the Dynawo build DyCoV is developed and tested
 with, which the release ships twice: zipped for the Linux installation and inside the Docker
-image. It is the 2.0.0 nightly of Dynawo's master at `3e41394` (10 December 2026), which has the
+image. It is the 2.0.0 nightly of Dynawo's master at `be2ceb7` (17 December 2026), which has the
 powers and the voltage at Node2 of the IEC models the tool reads (dynawo/dynawo#4282, of 26
-October 2026); `dynawo.sh version` prints `2.0.0 (rev:master-3e41394)` for it. Dynawo rebuilds
+October 2026) and the plant controller REPC-A the examples are written for (dynawo/dynawo#3708, of
+17 December 2026); `dynawo.sh version` prints `2.0.0 (rev:master-be2ceb7)` for it. Dynawo rebuilds
 its nightly from master and replaces the previous one, so keep the zip of that build until the
 release publishes it. Before building anything, the script checks that `DYNAWO_DIR` is that build,
 whose version it holds in `DYNAWO_BUILD` (change both when DyCoV moves to another build), and
