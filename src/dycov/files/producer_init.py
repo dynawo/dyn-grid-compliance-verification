@@ -333,7 +333,7 @@ def _recalculate_voltage_ref(generator, voltage_droop_parameters) -> None:
             generator.use_voltage_droop = True
 
     if all(p in voltage_droop_parameters for p in ["RefFlag", "VCompFlag"]):
-        if voltage_droop_parameters["RefFlag"].lower() != "true":
+        if voltage_droop_parameters["RefFlag"] != "1":
             return
         if voltage_droop_parameters["VCompFlag"].lower() != "false":
             return
