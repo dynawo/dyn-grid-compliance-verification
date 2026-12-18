@@ -560,7 +560,13 @@ template states those defaults in the titles of the two tables, and the IEC
 A boolean parameter takes ``True`` or ``False`` from the list of its cell;
 ``vrai``/``faux``, ``oui``/``non`` and ``1``/``0`` are read as well, and any
 other value stops the conversion, naming the sheet and the parameter, since
-Dynawo would read it as false. The ``Signaux zone 1`` sheet asks for the active
+Dynawo would read it as false. ``RefFlag``, in the ``REPC`` sheet of the WECC
+template, is an integer instead, ``0`` for reactive power control and ``1`` for
+voltage control, from the list of its cell; ``VFrzPu`` is named so, and
+``FDbd1Pu``, the lower bound of the frequency deadband, is negative. A workbook
+that gives ``RefFlag`` as a boolean, ``VFrz`` or a positive ``FDbd1Pu``, as the
+Dynawo of earlier releases took them, stops the conversion, naming each one.
+The ``Signaux zone 1`` sheet asks for the active
 and reactive power at node 1 besides those at the point the converter controls:
 the report draws them, without comparing them, and the PDF does so when that
 point is node 2.

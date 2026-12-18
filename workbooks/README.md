@@ -21,7 +21,9 @@ its data into the template of the release.
 
 A boolean parameter takes `True` or `False` from the list of its cell. The tool also reads
 `vrai`/`faux`, `oui`/`non` and `1`/`0`, and stops at any other value, naming the sheet and the
-parameter, because Dynawo would read it as false.
+parameter, because Dynawo would read it as false. `RefFlag`, in the `REPC` sheet of the WECC
+template, is an integer instead: `0` for reactive power control and `1` for voltage control,
+from the list of its cell.
 
 The row labels of the `Signaux zone 1` and `Signaux zone 3` sheets are what the tool matches
 to know which curve each row describes: a label it does not recognise is dropped, and the

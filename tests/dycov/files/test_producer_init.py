@@ -352,7 +352,8 @@ def test_skip_voltage_droop_adjustment_of_the_global_section_keeps_the_mode(monk
 def _wecc_unit(par_root, flags):
     parset = etree.SubElement(par_root, f"{{{_NS}}}set", id="parGen")
     for name, value in flags.items():
-        etree.SubElement(parset, f"{{{_NS}}}par", type="BOOL", name=f"WTG4B_{name}", value=value)
+        kind = "INT" if name == "RefFlag" else "BOOL"
+        etree.SubElement(parset, f"{{{_NS}}}par", type=kind, name=f"WTG4B_{name}", value=value)
     generator = GenParams(
         id="Wind_Turbine",
         lib="WTG4BWeccCurrentSource",
@@ -378,12 +379,37 @@ def test_the_control_flags_are_read_as_dynawo_reads_them(monkeypatch):
     assert read == {"PfFlag": "false", "VFlag": "false", "QFlag": "false", "PFlag": "true"}
 
 
-def test_a_voltage_droop_whose_flags_dynawo_reads_as_false_is_not_used(monkeypatch):
+@pytest.mark.parametrize(
+    "ref_flag, v_comp_flag, droop",
+    [
+        ("1", "false", True),
+        ("0", "false", False),
+        ("1", "true", False),
+        ("1", "FALSE", True),
+    ],
+)
+def test_the_plant_runs_in_voltage_droop_under_voltage_control_without_compensation(
+    monkeypatch, ref_flag, v_comp_flag, droop
+):
     monkeypatch.setattr(par_access.dycov_logging, "warn_once", lambda *_: None)
-    generator, parset = _wecc_unit(_make_root(), {"RefFlag": "TRUE", "VCompFlag": "false"})
+    generator, parset = _wecc_unit(_make_root(), {"RefFlag": ref_flag, "VCompFlag": v_comp_flag})
 
-    droop = producer_init._get_voltage_droop_parameters(generator, parset, {"ns": _NS}, 3)
-    producer_init._recalculate_voltage_ref(generator, droop)
+    read = producer_init._get_voltage_droop_parameters(generator, parset, {"ns": _NS}, 3)
+    producer_init._recalculate_voltage_ref(generator, read)
 
-    assert droop == {"RefFlag": "false", "VCompFlag": "false"}
-    assert generator.use_voltage_droop is False
+    assert read == {"RefFlag": ref_flag, "VCompFlag": str(v_comp_flag == "true").lower()}
+    assert generator.use_voltage_droop is droop
+
+
+def test_the_voltage_droop_a_wecc_plant_is_given_writes_its_reference_flag_as_an_integer(
+    monkeypatch,
+):
+    monkeypatch.setattr(par_access.dycov_logging, "warn_once", lambda *_: None)
+    generator, parset = _wecc_unit(_make_root(), {"RefFlag": "0", "VCompFlag": "false"})
+
+    producer_init._validate_or_apply_default_voltage_droop(
+        generator, parset, {"ns": _NS}, "Others", {"RefFlag": "0", "VCompFlag": "false"}, 3
+    )
+
+    written = {par.get("name"): (par.get("type"), par.get("value")) for par in parset[0]}
+    assert written == {"WTG4B_RefFlag": ("INT", "1"), "WTG4B_VCompFlag": ("BOOL", "false")}

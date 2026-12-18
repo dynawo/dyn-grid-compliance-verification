@@ -70,7 +70,9 @@ current codebase.
 The tool is developed and tested with the build its release ships, a nightly of
 Dynawo's master: no stable release of Dynawo will do yet, since the tool reads
 variables of the IEC models that Dynawo's master added on 26 October 2026
-(dynawo/dynawo#4282). Another build can stand in for it only if its models have
+(dynawo/dynawo#4282), and writes the plant controller REPC-A of the WECC models as
+Dynawo's master takes it since 17 December 2026 (dynawo/dynawo#3708). Another
+build can stand in for it only if its models have
 every name the tool uses, which the tests under ``tests/dycov/curves/dynawo/dictionary``
 check against the installation ``DYNAWOPATH`` points to:
 

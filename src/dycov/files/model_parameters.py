@@ -29,6 +29,7 @@ from dycov.model.parameters import (
     Terminal,
     XfmrParams,
 )
+from dycov.sanity_checks.plant_controller_checks import check_plant_controller
 
 
 def find_bbmodels(producer_dyd_root: etree.Element) -> list:
@@ -265,6 +266,10 @@ def append_generator(
 
     connected_equipment = _get_connected_equipment(dyd_root, gen_id)
     parset = par_access.get_parset(par_root, par_id, nsmap)
+    par_file = par_root.getroottree().docinfo.URL or "the producer PAR"
+    check_plant_controller(
+        lib, par_access.parameters_of(parset, nsmap), f"The parameter set {par_id} of {par_file}"
+    )
 
     imax = _get_maximum_current(parset, nsmap, lib)
     P, Q = _get_generator_power_values(parset, nsmap, lib, gen_id, producer_ini)

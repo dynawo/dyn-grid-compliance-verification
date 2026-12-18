@@ -241,6 +241,14 @@ writes `true` or `false` from any of the values `[Boolean-Values]` lists; any ot
 the conversion, naming its sheet and parameter. `ConverterLVControl`, the boolean of the zone
 sheets, is held to the same values.
 
+**The plant controller follows the Dynawo the tool runs on.** REPC-A takes `RefFlag` as an
+integer, `VFrzPu` under that name and `FDbd1Pu` with its sign since dynawo/dynawo#3708, and the
+WECC template gives `RefFlag` a `0`/`1` list. Before writing anything, the conversion puts the
+Zone3 control parameters through the check a producer's PAR gets when a run starts
+(`sanity_checks/plant_controller_checks.py`), so a workbook written the earlier way stops,
+naming each parameter to change, where Dynawo would refuse the first two and run the third with a
+deadband that no longer holds the nominal frequency.
+
 **Resolution is unambiguous (injective).** The variant selection determines one model, so no
 separate model field is needed and technology (PV/BESS/Wind) is derived from the resolved `lib`,
 which also fixes the generator block's id (`PV_Array`, `Wind_Turbine`, `Bess`) and hence the names

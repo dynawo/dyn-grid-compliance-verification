@@ -34,6 +34,14 @@ def _find(parset, nsmap, lib, parameter_name):
     return sign, variable_name, found[0] if found else None
 
 
+def parameters_of(parset, nsmap) -> dict:
+    """``{name: (type, value)}`` of the parameters a set gives by value."""
+    return {
+        par.get("name"): (par.get("type"), par.get("value"))
+        for par in parset[0].xpath("ns:par", namespaces=nsmap)
+    }
+
+
 def get_parameter(parset, nsmap, lib, parameter_name):
     sign, _, element = _find(parset, nsmap, lib, parameter_name)
     return sign, element.get("value") if element is not None else None

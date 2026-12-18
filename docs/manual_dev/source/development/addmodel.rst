@@ -159,12 +159,18 @@ Setpoints (required for Model Validation):
 WECC family:
 
 * ``'RefFlag'``
-    Plant-level reactive control: reactive power (False) or voltage control
-    (True). Plant models only.
+    Plant-level reactive control, an integer: reactive power (0) or voltage
+    control (1). Plant models only.
 
 * ``'VCompFlag'``
-    Plant-level voltage compensation (when RefFlag is True): reactive droop
+    Plant-level voltage compensation (when RefFlag is 1): reactive droop
     (False) or line drop compensation (True). Plant models only.
+
+* ``'FDbd1Pu'`` and ``'VFrzPu'``
+    Lower bound of the frequency deadband, negative, and voltage that freezes
+    the Volt/VAR regulator of the plant controller REPC-A. With ``'RefFlag'``,
+    they let the tool stop on a model written for a Dynawo that took a boolean
+    RefFlag, a positive lower bound or ``VFrz``. Plant models only.
 
 * ``'VFlag'``
     Voltage control flag: voltage control (False) or Q control (True).
@@ -365,7 +371,7 @@ WECC plant configurations:
      - —
      - —
      - —
-     - True
+     - 1
      - False
      - —
      - —
@@ -373,7 +379,7 @@ WECC plant configurations:
      - False
      - True
      - True
-     - True
+     - 1
      - —
      - —
      - —
@@ -381,7 +387,7 @@ WECC plant configurations:
      - False
      - True
      - True
-     - False
+     - 0
      - —
      - —
      - —
@@ -389,7 +395,7 @@ WECC plant configurations:
      - False
      - —
      - False
-     - True
+     - 1
      - —
      - —
      - —
@@ -397,7 +403,7 @@ WECC plant configurations:
      - False
      - —
      - False
-     - False
+     - 0
      - —
      - —
      - —

@@ -140,6 +140,10 @@ or how the `Model Map` key is formed). It reads:
   `false`, from any value `[Boolean-Values]` lists, the `True`/`False` list of
   the templates among them; any other value stops the conversion, naming its
   sheet and parameter, since Dynawo reads whatever is not `true` as false.
+  The plant controller REPC-A of Zone3 is checked before anything is written:
+  a workbook that gives `RefFlag` as a boolean, `VFrz` or a positive
+  `FDbd1Pu`, as an earlier Dynawo took them, stops the conversion with the
+  check the producer's PAR gets when a run starts.
 - **INI** — the filled `Producer.ini` (PDR limits, per-generator P/Q sharing,
   topology).
 - **Protection table file** — the WECC voltage ride-through protection reads its

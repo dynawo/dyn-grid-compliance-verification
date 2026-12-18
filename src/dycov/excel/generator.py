@@ -38,6 +38,7 @@ from dycov.files.producer_dyd_file import (
 )
 from dycov.files.producer_par_file import write_producer_par_file
 from dycov.logging import dycov_logging
+from dycov.sanity_checks.plant_controller_checks import check_plant_controller
 
 # Base name of the Dynawo input files and of the reference-curve directory: DyCoV derives both
 # from the same producer name, so a rename travels through this one constant.
@@ -273,6 +274,9 @@ def generate(excel: Path, outdir: Path) -> str:
     )
     if not z1_control:
         raise ValueError(par.empty_zone1_reason(config))
+    check_plant_controller(
+        resolved["zone3_lib"], {p["name"]: (p["type"], p["value"]) for p in z3_control}, excel.name
+    )
 
     root = outdir / "Dynawo"
     for zone in ("Zone1", "Zone3"):
