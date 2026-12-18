@@ -70,14 +70,14 @@
     <par type="DOUBLE" name="WTG4A_lvpl1" value="1.22"/>
     <!-- Plant Control -->
     <par type="BOOL" name="WTG4A_FreqFlag" value="true"/>
-    <par type="BOOL" name="WTG4A_RefFlag" value="true"/>
+    <par type="INT" name="WTG4A_RefFlag" value="1"/>
     <par type="BOOL" name="WTG4A_VCompFlag" value="false"/>
     <par type="DOUBLE" name="WTG4A_DbdPu" value="0"/>
     <par type="DOUBLE" name="WTG4A_DDn" value="20"/>
     <par type="DOUBLE" name="WTG4A_DUp" value="20"/>
     <par type="DOUBLE" name="WTG4A_EMaxPu" value="0.5"/>
     <par type="DOUBLE" name="WTG4A_EMinPu" value="-0.5"/>
-    <par type="DOUBLE" name="WTG4A_FDbd1Pu" value="0.001"/>
+    <par type="DOUBLE" name="WTG4A_FDbd1Pu" value="-0.001"/>
     <par type="DOUBLE" name="WTG4A_FDbd2Pu" value="0.001"/>
     <par type="DOUBLE" name="WTG4A_FEMaxPu" value="999"/>
     <par type="DOUBLE" name="WTG4A_FEMinPu" value="-999"/>
@@ -101,7 +101,7 @@
     <par type="DOUBLE" name="WTG4A_PMinREPCPu" value="0"/>
     <par type="DOUBLE" name="WTG4A_QMaxREPCPu" value="0.8"/>
     <par type="DOUBLE" name="WTG4A_QMinREPCPu" value="-0.8"/>
-    <par type="DOUBLE" name="WTG4A_VFrz" value="0"/>
+    <par type="DOUBLE" name="WTG4A_VFrzPu" value="0"/>
     <!-- PLL Control -->
     <par type="DOUBLE" name="WTG4A_KiPLL" value="20"/>
     <par type="DOUBLE" name="WTG4A_KpPLL" value="3"/>
@@ -184,14 +184,14 @@
     <par type="DOUBLE" name="WTG4B_zerox" value="0.1"/>
     <!-- Plant Control -->
     <par type="BOOL" name="WTG4B_FreqFlag" value="true"/>
-    <par type="BOOL" name="WTG4B_RefFlag" value="true"/>
+    <par type="INT" name="WTG4B_RefFlag" value="1"/>
     <par type="BOOL" name="WTG4B_VCompFlag" value="false"/>
     <par type="DOUBLE" name="WTG4B_DDn" value="20"/>
     <par type="DOUBLE" name="WTG4B_DUp" value="20"/>
     <par type="DOUBLE" name="WTG4B_DbdPu" value="0"/>
     <par type="DOUBLE" name="WTG4B_EMaxPu" value="0.5"/>
     <par type="DOUBLE" name="WTG4B_EMinPu" value="-0.5"/>
-    <par type="DOUBLE" name="WTG4B_FDbd1Pu" value="0.001"/>
+    <par type="DOUBLE" name="WTG4B_FDbd1Pu" value="-0.001"/>
     <par type="DOUBLE" name="WTG4B_FDbd2Pu" value="0.001"/>
     <par type="DOUBLE" name="WTG4B_FEMaxPu" value="999"/>
     <par type="DOUBLE" name="WTG4B_FEMinPu" value="-999"/>
@@ -208,7 +208,7 @@
     <par type="DOUBLE" name="WTG4B_PMinREPCPu" value="0"/>
     <par type="DOUBLE" name="WTG4B_QMaxREPCPu" value="0.8"/>
     <par type="DOUBLE" name="WTG4B_QMinREPCPu" value="-0.8"/>
-    <par type="DOUBLE" name="WTG4B_VFrz" value="0"/>
+    <par type="DOUBLE" name="WTG4B_VFrzPu" value="0"/>
     <par type="DOUBLE" name="WTG4B_tFilterPC" value="0.04"/>
     <par type="DOUBLE" name="WTG4B_tFt" value="1e-5"/>
     <par type="DOUBLE" name="WTG4B_tFv" value="0.1"/>
