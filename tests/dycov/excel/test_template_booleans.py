@@ -7,8 +7,9 @@
 #     omsg@aia.es
 #     demiguelm@aia.es
 #
-"""What the workbooks offer the user to fill in: a True/False list on every boolean parameter,
-and the rows of the active and reactive power at node 1 in the signals of zone 1."""
+"""What the workbooks offer the user to fill in: a True/False list on every boolean parameter, a
+0/1 list on the flag of the WECC plant controller, an integer in Dynawo (#938), and the rows of
+the active and reactive power at node 1 in the signals of zone 1."""
 
 from __future__ import annotations
 
@@ -67,15 +68,15 @@ def _cells_of(sqref: str) -> set:
     return cells
 
 
-def _true_false_lists(path: Path) -> dict:
-    """``{sheet -> {cell}}`` the True/False lists of the workbook cover."""
+def _lists(path: Path, choices: str) -> dict:
+    """``{sheet -> {cell}}`` the lists of the workbook offering *choices* cover."""
     covered = {}
     with zipfile.ZipFile(path) as archive:
         for sheet, target in W._read_sheet_index(archive):
             root = ET.fromstring(archive.read(target))
             for validation in root.iter(f"{_MAIN}dataValidation"):
                 formula = validation.findtext(f"{_MAIN}formula1") or ""
-                if validation.get("type") == "list" and formula == '"True,False"':
+                if validation.get("type") == "list" and formula == f'"{choices}"':
                     covered.setdefault(sheet, set()).update(_cells_of(validation.get("sqref")))
     return covered
 
@@ -83,12 +84,36 @@ def _true_false_lists(path: Path) -> dict:
 @pytest.mark.parametrize("path", TEMPLATES + EXAMPLES, ids=lambda p: str(p.relative_to(ROOT)))
 def test_every_boolean_parameter_offers_true_or_false(path):
     booleans = _boolean_cells(W.read_workbook(path))
-    covered = _true_false_lists(path)
+    covered = _lists(path, "True,False")
 
     assert booleans
     assert {sheet: cells - covered.get(sheet, set()) for sheet, cells in booleans.items()} == {
         sheet: set() for sheet in booleans
     }
+
+
+def _with_plant_controller(paths: list) -> list:
+    with_sheet = []
+    for path in paths:
+        with zipfile.ZipFile(path) as archive:
+            if 'name="REPC"' in archive.read("xl/workbook.xml").decode():
+                with_sheet.append(path)
+    return with_sheet
+
+
+@pytest.mark.parametrize(
+    "path",
+    _with_plant_controller(TEMPLATES + EXAMPLES),
+    ids=lambda p: str(p.relative_to(ROOT)),
+)
+def test_the_reference_flag_of_the_plant_controller_offers_0_or_1(path):
+    repc = W.read_workbook(path)["REPC"]
+    row = next(index for index, cells in enumerate(repc) if cells[:1] == ["RefFlag"])
+    _, value, kind = repc[row][:3]
+
+    assert kind == "integer"
+    assert value in (None, "0", "1")
+    assert _lists(path, "0,1") == {"REPC": {f"B{row + 1}"}}
 
 
 @pytest.mark.parametrize("path", MODEL_EXAMPLES, ids=lambda p: str(p.relative_to(ROOT)))

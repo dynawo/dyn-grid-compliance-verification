@@ -35,7 +35,7 @@ DYNAWO_ZIP_NAME="Dynawo_omc_v2.0.0.zip"
 
 # The Dynawo build DyCoV is developed and tested with, as its `dynawo.sh version` prints it, which
 # installers/RELEASING.md names — update both when DyCoV moves to another build
-DYNAWO_BUILD="2.0.0 (rev:master-3e41394)"
+DYNAWO_BUILD="2.0.0 (rev:master-be2ceb7)"
 
 # The examples, with the curves this release ships. They are not versioned: this is how they
 # reach the user, and linux_install.sh downloads it as it downloads the Dynawo build.

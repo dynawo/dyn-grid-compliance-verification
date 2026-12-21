@@ -240,6 +240,19 @@ def test_generate_refuses_a_workbook_with_no_zone_column(tmp_path, monkeypatch):
         G.generate(tmp_path / "model.xlsx", tmp_path / "out")
 
 
+@pytest.mark.parametrize("kind, value", [("boolean", "true"), ("integer", "True")])
+def test_generate_refuses_a_plant_controller_written_for_an_earlier_dynawo(
+    tmp_path, monkeypatch, kind, value
+):
+    book = make_workbook()
+    book["REPC"] = variant_sheet("REPC_A", [("RefFlag", kind, value)])
+    monkeypatch.setattr(G.wb, "read_workbook", lambda _path: book)
+
+    with pytest.raises(ValueError, match="model.xlsx writes the plant controller REPC-A"):
+        G.generate(tmp_path / "model.xlsx", tmp_path / "out")
+    assert not (tmp_path / "out").exists()
+
+
 def test_generate_fails_when_zone1_blocks_have_no_values(tmp_path, monkeypatch):
     # An unfilled template: the Zone1 blocks exist and declare their zone, but every value
     # cell is empty — the error must say so instead of blaming the 'Zone' column.

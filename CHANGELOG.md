@@ -9,24 +9,30 @@ the issue each one points at holds the explanation.
 
 ### Built on a newer nightly of Dynawo 2.0.0
 
-This release ships the nightly of Dynawo's master of 10 December 2026, which `dynawo.sh version`
-prints as `2.0.0 (rev:master-3e41394)`, where 1.3.0 shipped that of 19 October. Its IEC models give
+This release ships the nightly of Dynawo's master of 17 December 2026, which `dynawo.sh version`
+prints as `2.0.0 (rev:master-be2ceb7)`, where 1.3.0 shipped that of 19 October. Its IEC models give
 the active and reactive power and the voltage at Node2, which the tool now reads where it computed
 them from the voltage and the current there: the curves are the same, to the precision Dynawo
-writes them with (#910). A producer model that ran on 1.3.0 runs unchanged.
+writes them with (#910). Its WECC models take three parameters of their plant controller
+differently, which a producer model with one has to follow (#938, see the next section); any
+other producer model that ran on 1.3.0 runs unchanged.
 
 A Dynawo of your own has to be this nightly or a later one: no stable release of Dynawo has those
-variables of the IEC models yet. On an older build, every test of an IEC model warns in the log
-that Dynawo did not provide the curves at Node2, and the checks that need them fail, so the report
-shows Non-compliant or Invalid tests that are not. A configuration that lists its own
-`[CurvesVariables]` no longer needs `CurrentNode2Re` and `CurrentNode2Im`.
+variables of the IEC models yet, nor that plant controller. On an older build, every test of an
+IEC model warns in the log that Dynawo did not provide the curves at Node2, and the checks that
+need them fail, so the report shows Non-compliant or Invalid tests that are not; a WECC model with
+a plant controller does not run at all. A configuration that lists its own `[CurvesVariables]` no
+longer needs `CurrentNode2Re` and `CurrentNode2Im`.
 
-The verdicts of the examples do not change, and their curves move by less than 1 %, most by less
-than 0.01 %. The newer OpenModelica and solvers of this Dynawo settle a few simulations
-differently. The deep voltage dips of the WECC models are retried more often. Of the faults of
-`Photovoltaics/WECCVoltageSource4`, the high-impedance one cleared in 500 ms now ends on the SIM
-solver, after IDA trips an assertion of the current limiter of the model, and the permanent bolted
-one, which ended on SIM after running out of time on IDA, now ends on IDA.
+The verdicts of the examples do not change, and their curves move by about 1 % at most, most by
+less than 0.01 %, but in the deepest voltage dip of the WECC plants: there they differ while the
+voltage recovers, where one build or the other rings for a few milliseconds, in at most 12 samples
+over at most 9 ms each time. The newer OpenModelica and solvers of this Dynawo settle a few
+simulations differently, and the deep voltage dips of the WECC models end after a different number
+of retries of the solver. Of the faults of `Photovoltaics/WECCVoltageSource4`, the high-impedance
+one cleared in 500 ms now ends on the SIM solver, after IDA trips an assertion of the current
+limiter of the model, and the permanent bolted one, which ended on SIM after running out of time on
+IDA, now ends on IDA.
 
 The Grid Forming examples, which have no curves yet, change more. The EPRI converter of
 `BESS/GridFormingEpri` runs on IDA its RoCoF tests and two faults it needed SIM for, and the droop
@@ -35,6 +41,34 @@ faults. The fault `S_Fault4` of the EPRI converter at OC3 with a short-circuit r
 SIM too, and leaves the converter at 1.5 pu after the fault, as `S_Fault5` and `S_Fault6` do at
 that point on IDA with either build; the IDA of the previous build brought it back to where it
 started.
+
+### The plant controller of the WECC models takes three parameters differently
+
+The Dynawo of this release changes three parameters of REPC-A, the plant controller of the WECC
+models (dynawo/dynawo#3708), and a producer model has to follow them:
+
+- `RefFlag` is an integer: `1` (voltage control) where it was `true`, `0` (reactive power
+  control) where it was `false`, and its type in the PAR is `INT`;
+- `VFrz` is now `VFrzPu`;
+- `FDbd1Pu`, the lower bound of the frequency deadband, takes its sign: the model used to negate
+  the value it was given, so `0.001` is now `-0.001`.
+
+Dynawo refuses a model that keeps either of the first two, but runs one that keeps a positive
+`FDbd1Pu` no larger than `FDbd2Pu`, with a frequency deadband that no longer holds the nominal
+frequency: at that frequency the plant leaves the active power it starts at, by 2 % of its nominal
+apparent power in the storage example, without a word. The tool stops on any of the three as it
+starts, naming each parameter and what to write (#938). The examples follow the new convention.
+
+In the WECC workbook, `RefFlag` is an `integer` with a list of `0` and `1`, and the row of `VFrz`
+is `VFrzPu`. `excel2inputs` stops in the same way on a workbook that keeps the previous
+convention: change those two rows and write `FDbd1Pu` with its sign, or copy the data into
+`workbooks/Producer_WECC.xlsx`. A `config.ini` that sets `RefFlag` itself, in the control-mode
+sections of the WECC plants, writes `1` for `True` and `0` for `False`.
+
+Dynawo ships the migration of this change as ticket 3583 of `sbin/updateXML`, which this build
+cannot run: its script stops with a `SyntaxError`, and as written it would leave `FDbd1Pu`
+positive in the plants of `WTG3WeccCurrentSource1`, `WTG3WeccCurrentSource2`,
+`WTG4AWeccCurrentSource` and `WTG4BWeccCurrentSource`.
 
 ### Storage installations of types C and D are validated against the Fiche I16.2
 

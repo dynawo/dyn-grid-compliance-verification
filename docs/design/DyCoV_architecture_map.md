@@ -51,7 +51,7 @@ All extend `FileVariables` (`io/file_variables.py`); fill template placeholders 
 Templates live in `src/dycov/model_lib/`; DyCoV **copies templates and fills placeholders** — it does NOT
 build network structure dynamically.
 
-**Dynawo version coupling** (DyCoV targets the 2.0.0 nightly of Dynawo's master at `3e41394`, the
+**Dynawo version coupling** (DyCoV targets the 2.0.0 nightly of Dynawo's master at `be2ceb7`, the
 build the release ships, which `installers/RELEASING.md` names and `prepare_release.sh` checks:
 its version, `DYNAWO_BUILD`, and its names, with the tests below): DyCoV writes model names Dynawo owns in three
 places — the dictionaries (`curves/dynawo/dictionary/*.ini`, every parameter and variable DyCoV
@@ -67,9 +67,14 @@ model each set is for) and `files/omega_file.py` (the `DYNModelOmegaRef` connect
 marks the array index, as Dynawo's own examples spell them). The rest of the names are the
 producer's, in its DYD and PAR, and a model written for an older Dynawo is migrated with the
 scripts Dynawo ships (`sbin/updateXML`), which are also the authoritative list of what a build
-changed. The WECC voltage ride-through protection is producer data like any other: Dynawo gives
-its eight `lhvrt_*` parameters no default, so the unit's set declares them, from the
-`Protection de tension` block of the workbook. Dynawo keeps that protection in a submodel of its
+changed. One such change Dynawo would run without a word: the plant controller REPC-A takes
+`FDbd1Pu` with its sign since dynawo/dynawo#3708, besides `RefFlag` as an integer and `VFrz` as
+`VFrzPu`, so `sanity_checks/plant_controller_checks.py` stops on a set written the old way,
+from `model_parameters.append_generator` and from `excel2inputs` on the REPC parameters, by
+the `RefFlag`, `FDbd1Pu` and `VFrzPu` the dictionaries name for each REPC-A model. The WECC
+voltage ride-through protection is producer data like any other: Dynawo gives its eight
+`lhvrt_*` parameters no default, so the unit's set declares them, from the `Protection de
+tension` block of the workbook. Dynawo keeps that protection in a submodel of its
 own, so its parameters take the `lhvrt_` prefix and not the model's — which is what
 `[Block-Prefixes]` of `excel/dictionary/excel_names.ini` says and `excel/par/control.py` applies.
 Its two capability curves are points of that same sheet: `excel/protection.py` writes them as the

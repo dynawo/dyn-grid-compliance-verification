@@ -512,6 +512,31 @@ def test_append_generator_takes_the_power_limits_of_an_iec_plant_from_its_power_
     assert generators[0].p_min == pytest.approx(0.1)
 
 
+def test_append_generator_stops_on_a_plant_controller_written_for_an_earlier_dynawo():
+    dyd_root = _make_root()
+    model_parameter = _add_bbmodel(dyd_root, "Wind_Turbine", "WTG4BWeccCurrentSource", "parGen")
+    par_root = _make_root()
+    parset = etree.SubElement(par_root, f"{{{_NS}}}set", id="parGen")
+    etree.SubElement(parset, f"{{{_NS}}}par", type="BOOL", name="WTG4B_RefFlag", value="true")
+
+    with pytest.raises(ValueError, match="The parameter set parGen of the producer PAR"):
+        model_parameters.append_generator(dyd_root, par_root, model_parameter, [])
+
+
+def test_the_check_of_the_plant_controller_names_the_par_file(tmp_path):
+    dyd_root = _make_root()
+    model_parameter = _add_bbmodel(dyd_root, "Wind_Turbine", "WTG4BWeccCurrentSource", "parGen")
+    par_root = _make_root()
+    parset = etree.SubElement(par_root, f"{{{_NS}}}set", id="parGen")
+    etree.SubElement(parset, f"{{{_NS}}}par", type="DOUBLE", name="WTG4B_VFrz", value="0")
+    _write_xml(par_root, tmp_path / "Producer.par")
+
+    with pytest.raises(ValueError, match=f"The parameter set parGen of {tmp_path}/Producer.par"):
+        model_parameters.append_generator(
+            dyd_root, etree.parse(tmp_path / "Producer.par").getroot(), model_parameter, []
+        )
+
+
 def _xfmr(id: str) -> SimpleNamespace:
     return SimpleNamespace(id=id)
 
