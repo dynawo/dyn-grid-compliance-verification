@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import os
 import re
-import signal
 import subprocess
 import time
 from collections import namedtuple
@@ -20,6 +19,7 @@ from collections.abc import Iterator
 from itertools import takewhile
 from pathlib import Path
 
+from dycov.core.child_processes import ProcessRegistry, kill_process, stop_processes
 from dycov.logging import dycov_logging
 
 ProcessOutcome = namedtuple("ProcessOutcome", "completed_successfully stderr elapsed_seconds")
@@ -28,37 +28,7 @@ _ERROR_MARKER = "| ERROR |"
 _LOG_ENTRY = re.compile(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} \| ")
 
 
-class _ProcRegistry:
-    """Simple process registry for DynawoSimulator child processes."""
-
-    def __init__(self) -> None:
-        self._procs: list[subprocess.Popen] = []
-
-    def add(self, p: subprocess.Popen) -> None:
-        self._procs.append(p)
-
-    def discard(self, p: subprocess.Popen) -> None:
-        try:
-            self._procs.remove(p)
-        except ValueError:
-            pass
-
-    def active(self) -> list[subprocess.Popen]:
-        return [p for p in list(self._procs) if p and p.poll() is None]
-
-
-_proc_registry = _ProcRegistry()
-
-
-def kill_process(proc: subprocess.Popen) -> None:
-    """Kill a process and all its children.
-
-    Parameters
-    ----------
-    proc : subprocess.Popen
-        The process to kill.
-    """
-    os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
+_proc_registry = ProcessRegistry()
 
 
 def run_dynawo_process(
@@ -161,39 +131,6 @@ def _rest_of_entry(lines: Iterator[str]) -> list[str]:
     return [line.strip() for line in rest if line.strip()]
 
 
-def _sigterm_all(procs: list[subprocess.Popen]) -> None:
-    for p in procs:
-        try:
-            os.killpg(os.getpgid(p.pid), signal.SIGTERM)
-        except Exception:
-            try:
-                p.terminate()
-            except Exception:
-                pass
-
-
-def _wait_with_deadline(procs: list[subprocess.Popen], timeout: float) -> None:
-    deadline = time.time() + max(0.0, timeout)
-    for p in procs:
-        rem = deadline - time.time()
-        if rem <= 0:
-            break
-        try:
-            p.wait(timeout=rem)
-        except Exception:
-            pass
-
-
-def _sigkill_survivors(procs: list[subprocess.Popen]) -> None:
-    for p in procs:
-        if p.poll() is not None:
-            continue
-        try:
-            kill_process(p)
-        except Exception:
-            pass
-
-
 def terminate_all_children(timeout: float = 5.0) -> None:
     """Gracefully stop all child processes started by DynawoSimulator.
     Idempotent and best-effort: never raises.
@@ -207,6 +144,4 @@ def terminate_all_children(timeout: float = 5.0) -> None:
     procs = _proc_registry.active()
     if not procs:
         return
-    _sigterm_all(procs)
-    _wait_with_deadline(procs, timeout)
-    _sigkill_survivors(procs)
+    stop_processes(procs, timeout)
