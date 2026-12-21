@@ -10,7 +10,7 @@
 from pathlib import Path
 from typing import Dict, List
 
-from jinja2 import Environment, FileSystemLoader, Template, meta
+from jinja2 import Environment, FileSystemLoader, Template, meta, nodes
 from lxml import etree
 
 from dycov.logging import dycov_logging
@@ -37,7 +37,8 @@ def get_all_variables(path: Path, template_file: str) -> dict:
     Returns
     -------
     dict
-        Dictionary with all variables in the file, initialized to 0
+        Dictionary with all variables in the file, in the order they first appear in it,
+        initialized to 0
     """
     if not (path / template_file).exists():
         return {}
@@ -46,8 +47,9 @@ def get_all_variables(path: Path, template_file: str) -> dict:
     env = Environment(loader=file_loader)
     template = env.loader.get_source(env, template_file)[0]
     content = env.parse(template)
-    variables = meta.find_undeclared_variables(content)
-    return dict.fromkeys(variables, 0)
+    undeclared = meta.find_undeclared_variables(content)
+    in_order = (node.name for node in content.find_all(nodes.Name) if node.name in undeclared)
+    return dict.fromkeys(in_order, 0)
 
 
 def dump_file(
