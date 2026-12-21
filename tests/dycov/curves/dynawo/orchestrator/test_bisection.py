@@ -104,26 +104,24 @@ class TestIsBisectionComplete:
         self.engine = _make_engine()
 
     def test_identical_values_complete(self):
-        assert self.engine._is_bisection_complete(1.0, 1.0, 1e-4, "BM", "OC") is True
+        assert self.engine._is_bisection_complete(1.0, 1.0, 1e-4) is True
 
     def test_far_apart_not_complete(self):
-        assert self.engine._is_bisection_complete(2.0, 1.0, 1e-4, "BM", "OC") is False
+        assert self.engine._is_bisection_complete(2.0, 1.0, 1e-4) is False
 
     def test_within_tolerance_complete(self):
         # 1.00001 vs 1.0 — rel diff ~1e-5, tolerance 1e-4 → complete
-        assert self.engine._is_bisection_complete(1.00001, 1.0, 1e-4, "BM", "OC") is True
+        assert self.engine._is_bisection_complete(1.00001, 1.0, 1e-4) is True
 
     def test_just_outside_tolerance_not_complete(self):
         # 1.01 vs 1.0 — rel diff ~1e-2, tolerance 1e-4 → not complete
-        assert self.engine._is_bisection_complete(1.01, 1.0, 1e-4, "BM", "OC") is False
+        assert self.engine._is_bisection_complete(1.01, 1.0, 1e-4) is False
 
     def test_uses_math_isclose(self):
         # Symmetry: math.isclose is symmetric
         engine = self.engine
         a, b, tol = 1.0001, 1.0, 1e-3
-        assert engine._is_bisection_complete(a, b, tol, "BM", "OC") == math.isclose(
-            a, b, rel_tol=tol
-        )
+        assert engine._is_bisection_complete(a, b, tol) == math.isclose(a, b, rel_tol=tol)
 
 
 # ---------------------------------------------------------------------------
@@ -894,7 +892,7 @@ class TestRunTimeCct:
     def test_returns_false_when_simulator_fails(self, mock_sim, mock_rp):
         engine = self._engine()
         mock_sim.run_simple.return_value = MagicMock(succeeded=False)
-        result = engine._run_time_cct(Path("/work"), Path("/jobs"), 0.2, "BM", "OC")
+        result = engine._run_time_cct(Path("/work"), Path("/jobs"), 0.2)
         assert result is False
 
     @patch("dycov.curves.dynawo.orchestrator.bisection.common")
@@ -912,7 +910,7 @@ class TestRunTimeCct:
         mock_pd.read_csv.return_value = fake_curves
         mock_common.is_stable.return_value = (True, None)
 
-        result = engine._run_time_cct(Path("/work"), Path("/jobs"), 0.2, "BM", "OC")
+        result = engine._run_time_cct(Path("/work"), Path("/jobs"), 0.2)
         assert result is True
 
     @patch("dycov.curves.dynawo.orchestrator.bisection.common")
@@ -930,7 +928,7 @@ class TestRunTimeCct:
         # GEN1 stable, GEN2 unstable
         mock_common.is_stable.side_effect = [(True, None), (False, None)]
 
-        result = engine._run_time_cct(Path("/work"), Path("/jobs"), 0.2, "BM", "OC")
+        result = engine._run_time_cct(Path("/work"), Path("/jobs"), 0.2)
         assert result is False
 
     @patch("dycov.curves.dynawo.orchestrator.bisection.replace_placeholders")
@@ -944,7 +942,7 @@ class TestRunTimeCct:
             MagicMock(succeeded=False),
         )[-1]
 
-        engine._run_time_cct(Path("/work"), Path("/jobs"), 0.2, "BM", "OC")
+        engine._run_time_cct(Path("/work"), Path("/jobs"), 0.2)
         assert call_order.index("fault_time") < call_order.index("run_simple")
 
     @patch("dycov.curves.dynawo.orchestrator.bisection.replace_placeholders")
@@ -954,7 +952,7 @@ class TestRunTimeCct:
         engine.sim_time = 30.0
         mock_sim.run_simple.return_value = MagicMock(succeeded=False)
 
-        engine._run_time_cct(Path("/work"), Path("/jobs"), 0.2, "BM", "OC")
+        engine._run_time_cct(Path("/work"), Path("/jobs"), 0.2)
         _, kwargs = mock_sim.run_simple.call_args
         assert kwargs.get("simulation_limit", mock_sim.run_simple.call_args[0][-1]) == 40.0
 
@@ -970,7 +968,7 @@ class TestFindMaxDuration:
         # Stable on first two calls, unstable on third
         engine._run_time_cct = MagicMock(side_effect=[True, True, False])
 
-        min_val, max_val = engine._find_max_duration(Path("/work"), Path("/jobs"), 0.1, "BM", "OC")
+        min_val, max_val = engine._find_max_duration(Path("/work"), Path("/jobs"), 0.1)
 
         assert engine._run_time_cct.call_count == 3
         # starts at 0.2, grows to 0.3, then 0.45 (unstable)
@@ -981,7 +979,7 @@ class TestFindMaxDuration:
         engine = _make_engine()
         engine._run_time_cct = MagicMock(return_value=False)
 
-        min_val, max_val = engine._find_max_duration(Path("/work"), Path("/jobs"), 0.1, "BM", "OC")
+        min_val, max_val = engine._find_max_duration(Path("/work"), Path("/jobs"), 0.1)
 
         engine._run_time_cct.assert_called_once()
         assert min_val == pytest.approx(0.1)
@@ -991,12 +989,12 @@ class TestFindMaxDuration:
         engine = _make_engine()
         calls = []
 
-        def capture_and_fail(work_dir, jobs_dir, duration, bm, oc):
+        def capture_and_fail(work_dir, jobs_dir, duration):
             calls.append(duration)
             return False
 
         engine._run_time_cct = MagicMock(side_effect=capture_and_fail)
-        engine._find_max_duration(Path("/work"), Path("/jobs"), 0.5, "BM", "OC")
+        engine._find_max_duration(Path("/work"), Path("/jobs"), 0.5)
 
         assert calls[0] == pytest.approx(1.0)  # 0.5 * 2
 
@@ -1020,7 +1018,7 @@ class TestFindCct:
 
         with _fake_isolated_copy(engine):
             with patch.object(engine, "_is_bisection_complete", return_value=True):
-                result = engine.find_cct(Path("/work"), Path("/jobs"), 0.149, "BM", "OC")
+                result = engine.find_cct(Path("/work"), Path("/jobs"), 0.149)
 
         expected = round((0.15 + 0.151) / 2, BISECTION_ROUND)
         assert result == pytest.approx(expected)
@@ -1034,7 +1032,7 @@ class TestFindCct:
 
         intervals = []
 
-        def capture_bisection(max_v, min_v, tol, bm, oc):
+        def capture_bisection(max_v, min_v, tol):
             intervals.append((min_v, max_v))
             return len(intervals) >= 2
 
@@ -1042,7 +1040,7 @@ class TestFindCct:
 
         with _fake_isolated_copy(engine):
             with patch.object(engine, "_is_bisection_complete", side_effect=capture_bisection):
-                engine.find_cct(Path("/work"), Path("/jobs"), 0.1, "BM", "OC")
+                engine.find_cct(Path("/work"), Path("/jobs"), 0.1)
 
         # After first stable step, min_val should have moved from 0.1 to 0.15
         first_min, _ = intervals[0]
@@ -1057,7 +1055,7 @@ class TestFindCct:
 
         intervals = []
 
-        def capture_bisection(max_v, min_v, tol, bm, oc):
+        def capture_bisection(max_v, min_v, tol):
             intervals.append((min_v, max_v))
             return len(intervals) >= 2
 
@@ -1065,7 +1063,7 @@ class TestFindCct:
 
         with _fake_isolated_copy(engine):
             with patch.object(engine, "_is_bisection_complete", side_effect=capture_bisection):
-                engine.find_cct(Path("/work"), Path("/jobs"), 0.1, "BM", "OC")
+                engine.find_cct(Path("/work"), Path("/jobs"), 0.1)
 
         # After first unstable step, max_val should have moved from 0.2 to 0.15
         _, first_max = intervals[0]
@@ -1081,7 +1079,7 @@ class TestFindCct:
 
         with _fake_isolated_copy(engine):
             with patch.object(engine, "_is_bisection_complete", return_value=True):
-                engine.find_cct(Path("/work"), Path("/jobs"), 0.1, "BM", "OC")
+                engine.find_cct(Path("/work"), Path("/jobs"), 0.1)
 
         mock_mf.remove_dir.assert_called_once_with(max_dir)
 
@@ -1101,7 +1099,7 @@ class TestFindCct:
 
         with _fake_isolated_copy(engine):
             with patch.object(engine, "_is_bisection_complete", side_effect=capture):
-                engine.find_cct(Path("/work"), Path("/jobs"), 0.1, "BM", "OC")
+                engine.find_cct(Path("/work"), Path("/jobs"), 0.1)
 
         assert all(t == CCT_REL_TOL for t in captured_tol)
 
@@ -1121,7 +1119,7 @@ class TestFindCctDebugRename:
         with patch.object(engine, "_find_max_duration", return_value=(0.1, 0.100005)):
             with patch.object(engine, "_run_time_cct", return_value=False):
                 with _fake_isolated_copy(engine):
-                    engine.find_cct(Path("/work"), Path("/jobs"), 0.1, "BM", "OC")
+                    engine.find_cct(Path("/work"), Path("/jobs"), 0.1)
 
         mock_mf.rename_path.assert_called_with(
             Path("/tmp/work"), Path("/work") / "bisection_last_failure"

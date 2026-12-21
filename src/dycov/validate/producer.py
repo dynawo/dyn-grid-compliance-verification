@@ -599,34 +599,6 @@ class ModelProducer(Producer):
         """Nominal apparent power in per-unit of s_nref."""
         return self.s_nom / self._s_nref
 
-    def get_element(self, id: str) -> tuple[str | None, str | None]:
-        """Get element information by id
-
-        Parameters
-        ----------
-        id: str
-            Element Id
-
-        Returns
-        -------
-        str | None
-            Element id
-        str | None
-            Dynamic model library
-        """
-        for gen in self._generators:
-            if id == gen.id:
-                return gen.id, gen.lib
-
-        for xmfr in self._group_xfmrs:
-            if id == xmfr.id:
-                return xmfr.id, xmfr.lib
-
-        if self._main_xfmr and id == self._main_xfmr.id:
-            return self._main_xfmr.id, self._main_xfmr.lib
-
-        return None, None
-
     def get_producer_path(self) -> Path:
         """Get the Producer directory.
 
@@ -880,31 +852,6 @@ class ModelProducer(Producer):
             Generators obtained from producer curves or model parsing.
         """
         self._generators = generators
-
-    def get_generators(self) -> list:
-        """Gets the Producer model generators.
-
-        Returns
-        -------
-        list
-            Generators defined in the producer model
-        """
-        return self._generators
-
-    def get_xfmrs(self) -> list:
-        """Gets the Producer model transformers.
-
-        Returns
-        -------
-        list
-            Transformers defined in the producer model
-        """
-        xfmrs = self._group_xfmrs
-        if self._auxload_xfmr:
-            xfmrs.append(self._auxload_xfmr)
-        if self._main_xfmr:
-            xfmrs.append(self._main_xfmr)
-        return xfmrs
 
     def set_is_field_measurements(self, is_field_measurements: bool) -> None:
         """Sets if the curves are field measurements.

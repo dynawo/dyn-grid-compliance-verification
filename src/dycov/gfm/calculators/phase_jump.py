@@ -215,7 +215,6 @@ class PhaseJump(GFMCalculator):
         lower_envelope, upper_envelope = self._limit_power_envelopes(
             lower_env_unlimited,
             upper_env_unlimited,
-            self._get_tunnel(p_peak_array),
             self._initial_active_power,
             self._max_active_power,
             self._min_active_power,

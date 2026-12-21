@@ -376,20 +376,6 @@ def _get_default_voltage_droop_parameters(generator, generator_voltage_droop, zo
     return parameters
 
 
-def _get_default_control_mode_parameters(generator, generator_control_mode, zone) -> dict:
-    family = dynawo_translator.get_generator_family(generator)
-    parameters = {}
-    section = f"{generator_control_mode}_{family}_Zone{zone}"
-    if config.has_option(section, "control_option"):
-        control_option = config.get_int(section, "control_option", 1)
-        parameters = dynawo_translator.get_control_mode(section, control_option)
-    else:
-        options = config.get_options(section)
-        for option in options:
-            parameters[option] = config.get_value(section, option)
-    return parameters
-
-
 def _set_parameters(generator, parset, nsmap, parameters: dict):
     for name, value in parameters.items():
         _, dynawo_name = dynawo_translator.get_dynawo_variable(generator.lib, name)

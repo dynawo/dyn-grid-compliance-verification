@@ -25,7 +25,6 @@ from dycov.model.parameters import (
     GenParams,
     LineParams,
     LoadParams,
-    PdrEquipments,
     Terminal,
     XfmrParams,
 )
@@ -63,33 +62,6 @@ def find_bbmodel_by_type(producer_dyd_root: etree.Element, model_type: str) -> l
         All the blackbox models in the producer model
     """
     return [b for b in find_bbmodels(producer_dyd_root) if model_type == b.get("lib")]
-
-
-def get_connected_to_pdr(producer_dyd: Path) -> list:
-    """Gets the list of equipment connected to the PDR bus in the producer DYD model.
-
-    Parameters
-    ----------
-    producer_dyd: Path
-        Path to the producer DYD file
-
-    Returns
-    -------
-    list
-        List of Pdr_equipments objects representing equipment connected to the PDR bus
-    """
-    producer_dyd_tree = etree.parse(producer_dyd, etree.XMLParser(remove_blank_text=True))
-    producer_dyd_root = producer_dyd_tree.getroot()
-
-    connected_to_pdr = []
-    nsmap = {"ns": etree.QName(producer_dyd_root).namespace}
-    for connect in producer_dyd_root.xpath("//ns:connect", namespaces=nsmap):
-        if "BusPDR" in connect.get("id1") and "terminal" in connect.get("var2"):
-            connected_to_pdr.append(PdrEquipments(connect.get("id2"), connect.get("var2")))
-        if "BusPDR" in connect.get("id2") and "terminal" in connect.get("var1"):
-            connected_to_pdr.append(PdrEquipments(connect.get("id1"), connect.get("var1")))
-
-    return connected_to_pdr
 
 
 GROUP_XFMR_ROLE = "Group_Xfmr"
@@ -268,9 +240,7 @@ def append_generator(
 
     imax = _get_maximum_current(parset, nsmap, lib)
     P, Q = _get_generator_power_values(parset, nsmap, lib, gen_id, producer_ini)
-    p_max, p_min, q_max, q_min = _get_generator_power_limits(
-        parset, nsmap, lib, gen_id, producer_ini
-    )
+    p_max, p_min, q_max, q_min = _get_generator_power_limits(parset, nsmap, lib)
     droop_value, s_nom = _get_generator_droop_and_snom(parset, nsmap, lib)
     ppc_local = _get_generator_ppc_local(parset, nsmap, lib)
 
@@ -368,7 +338,7 @@ def _get_generator_power_values(parset, nsmap, lib, gen_id, producer_ini):
     return P, Q
 
 
-def _get_generator_power_limits(parset, nsmap, lib, gen_id, producer_ini):
+def _get_generator_power_limits(parset, nsmap, lib):
     _, P_max_str = par_access.get_parameter(parset, nsmap, lib, "MaxActivePowerPu")
     _, P_min_str = par_access.get_parameter(parset, nsmap, lib, "MinActivePowerPu")
     _, Q_max_str = par_access.get_parameter(parset, nsmap, lib, "MaxReactivePowerPu")

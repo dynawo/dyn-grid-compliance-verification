@@ -229,9 +229,6 @@ class CurvesManager:
 
         curves_to_save.to_csv(path, sep=";", float_format="%.9g", index=False)
 
-    def __get_signal_processing_windows(self, curve: str, windows: str) -> tuple[float, float]:
-        return self._windows[curve]["sigpro"][windows]
-
     def __get_validation_windows(self, curve: str, windows: str) -> tuple[float, float]:
         return self._windows[curve]["validate"][windows]
 
@@ -389,6 +386,8 @@ class CurvesManager:
             * First resampling: for ensuring a constant time-step (uses monotone interp.).
               Note that each set of signals is interpolated to its own minimum observed step,
               in order to preserve their original time-resolution.
+            * Alignment: shift the calculated curves so that their event happens at the instant
+              of the event of the reference curves.
             * Windowing: calculate curve metadata about the validation windows specified by the
               test and the exclusion zones at the boundaries of each of those windows.
             * Filtering: apply a low-pass filter to the signal (normally performed separately
@@ -398,8 +397,6 @@ class CurvesManager:
               have a samplig rate higher than 2fc), therefore this step needs to be done
               _after_ low-pass filtering, to ensure there's no aliasing.
         """
-        # TODO: refactor this function so that it really adheres to the Method described above.
-
         csv_calculated_curves = self.__get_before_filters_curves("calculated")
         if csv_calculated_curves is None:
             dycov_logging.get_logger("Curves Manager").warning(

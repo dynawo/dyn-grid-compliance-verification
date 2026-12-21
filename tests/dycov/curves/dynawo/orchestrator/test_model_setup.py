@@ -1255,7 +1255,7 @@ class TestCompleteLoads:
         load = MagicMock(id="L1", p="0.4", q="0.1", u="20.0", u_phase="0.5")
         setup.tso_loads = [load]
 
-        result = setup._complete_loads("SEC", "BM1", "OC1", u_dim=20.0)
+        result = setup._complete_loads("SEC", u_dim=20.0)
 
         assert len(result) == 1
         load_init = result[0]
@@ -1272,7 +1272,7 @@ class TestCompleteLoads:
         setup.tso_loads = [load]
         mock_config.get_value.return_value = "0.5*Pmax"
 
-        result = setup._complete_loads("SEC", "BM1", "OC1", u_dim=20.0)
+        result = setup._complete_loads("SEC", u_dim=20.0)
 
         assert result[0].p0 == pytest.approx(0.4)
 
@@ -1283,7 +1283,7 @@ class TestCompleteLoads:
         setup.tso_loads = [load]
         mock_config.get_value.return_value = "0.5*Snom"
 
-        result = setup._complete_loads("SEC", "BM1", "OC1", u_dim=20.0)
+        result = setup._complete_loads("SEC", u_dim=20.0)
 
         # s_nom_pu = 180 / 100 = 1.8
         assert result[0].p0 == pytest.approx(0.9)
@@ -1295,7 +1295,7 @@ class TestCompleteLoads:
         setup.tso_loads = [load]
         mock_config.get_value.return_value = "0.95*Unom"
 
-        result = setup._complete_loads("SEC", "BM1", "OC1", u_dim=20.0)
+        result = setup._complete_loads("SEC", u_dim=20.0)
 
         assert result[0].u0 == pytest.approx(0.95)
 

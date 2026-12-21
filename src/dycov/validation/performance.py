@@ -715,16 +715,6 @@ class PerformanceValidator(Validator):
                 config.get_threshold("GridCode", "thr_time_10Pfloor_clear", 2.0),
             )
 
-        if compliance_list.contains_key(["time_85U_10P"], self._validations):
-            results["time_85U"] = compliance_values["time_85u"]
-            results["time_10P"] = compliance_values["time_10p"]
-            _check_compliance(
-                results,
-                compliance_values["time_10p"] - compliance_values["time_85u"],
-                "time_85U_10P",
-                config.get_threshold("GridCode", "thr_time_85U_10P", 5.0),
-            )
-
     def __check_times(
         self,
         results: dict,
@@ -925,8 +915,6 @@ class PerformanceValidator(Validator):
                     voltage (if applicable)
                 'time_10Pfloor_clear': float,  # Time for 10% active power floor deviation after
                     clearing (if applicable)
-                'time_85U_10P': float,  # Time for 85% voltage deviation at 10% active power
-                    (if applicable)
                 'no_disconnection_gen': bool,  # No generator disconnection (if applicable)
                 'no_disconnection_load': bool,  # No load disconnection (if applicable)
                 'static_diff': float,  # Static difference (if applicable)

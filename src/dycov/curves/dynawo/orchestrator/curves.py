@@ -195,8 +195,6 @@ class DynawoCurves(ProducerCurves):
         output_dir: Path | None,
         working_oc_dir: Path,
         jobs_output_dir: Path,
-        bm_name: str,
-        oc_name: str,
         disable_retry_logs: bool = False,
         *,
         stop_time: float,
@@ -218,10 +216,6 @@ class DynawoCurves(ProducerCurves):
             Copy of the working directory the step runs in, whose JOBS file it changes.
         jobs_output_dir : Path
             Output sub-directory declared in the job file.
-        bm_name : str
-            Benchmark name.
-        oc_name : str
-            Operating Condition name.
         stop_time : float
             Instant the step stops, in seconds.
         solver_lib : str | None
@@ -237,8 +231,6 @@ class DynawoCurves(ProducerCurves):
             output_dir,
             working_oc_dir,
             jobs_output_dir,
-            bm_name,
-            oc_name,
             disable_retry_logs=disable_retry_logs,
             solver_flip=not repeated,
         )
@@ -256,8 +248,6 @@ class DynawoCurves(ProducerCurves):
             output_dir,
             working_oc_dir,
             jobs_output_dir,
-            bm_name,
-            oc_name,
             disable_retry_logs=disable_retry_logs,
             solver_flip=False,
         )
@@ -359,8 +349,6 @@ class DynawoCurves(ProducerCurves):
         output_dir: Path | None,
         working_oc_dir: Path,
         jobs_output_dir: Path,
-        bm_name: str,
-        oc_name: str,
         max_sim_time: float | None = None,
         disable_retry_logs: bool = False,
         solver_flip: bool = True,
@@ -377,10 +365,6 @@ class DynawoCurves(ProducerCurves):
             Working directory for the current run.
         jobs_output_dir : Path
             Output sub-directory declared in the job file.
-        bm_name : str
-            Benchmark name.
-        oc_name : str
-            Operating Condition name.
         max_sim_time : float | None
             Simulation time limit override; defaults to config value.
         solver_flip : bool
@@ -398,8 +382,6 @@ class DynawoCurves(ProducerCurves):
             output_dir=output_dir,
             working_oc_dir=working_oc_dir,
             jobs_output_dir=jobs_output_dir,
-            bm_name=bm_name,
-            oc_name=oc_name,
             max_sim_time=max_sim_time,
         )
         if attempt.usable:
@@ -411,8 +393,6 @@ class DynawoCurves(ProducerCurves):
         output_dir: Path | None,
         working_oc_dir: Path,
         jobs_output_dir: Path,
-        bm_name: str,
-        oc_name: str,
         disable_retry_logs: bool = False,
         solver_flip: bool = True,
     ) -> SimulateOutcome:
@@ -430,17 +410,11 @@ class DynawoCurves(ProducerCurves):
             Working directory for the current run.
         jobs_output_dir : Path
             Output sub-directory declared in the job file.
-        bm_name : str
-            Benchmark name.
-        oc_name : str
-            Operating Condition name.
         """
         attempt = self.__execute_simulation(
             output_dir,
             working_oc_dir,
             jobs_output_dir,
-            bm_name,
-            oc_name,
             disable_retry_logs=disable_retry_logs,
             solver_flip=solver_flip,
         )
@@ -620,9 +594,7 @@ class DynawoCurves(ProducerCurves):
                     simulate_fn=simulate_fault_search_step,
                     reset_solver_fn=self.__reset_solver,
                 )
-            outcome = self.__simulate(
-                output_dir, working_oc_dir, jobs_output_dir, bm_name, oc_name
-            )
+            outcome = self.__simulate(output_dir, working_oc_dir, jobs_output_dir)
             dycov_logging.get_logger("ProducerCurves").info(
                 f"Dynawo ran in {outcome.sim_time:.1f}s"
             )
@@ -688,9 +660,7 @@ class DynawoCurves(ProducerCurves):
             The critical clearing time (CCT).
         """
         self._bisection.sim_time = self._sim_time
-        return self._bisection.find_cct(
-            working_oc_dir, jobs_output_dir, fault_duration, bm_name, oc_name
-        )
+        return self._bisection.find_cct(working_oc_dir, jobs_output_dir, fault_duration)
 
     def get_disconnection_model(self) -> DisconnectionModel:
         """

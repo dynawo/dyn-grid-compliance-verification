@@ -391,7 +391,7 @@ class TestDycovInitializer:
             "[dycov]\nversion = 1.0.0.RC\ntype = basic\n[Global]\nfile_log_level = 40\n"
         )
 
-        dycov_initializer._write_updated_config(config_dir / "config.ini", user_config)
+        dycov_initializer._write_updated_config(user_config)
 
         # A strict parse would raise on any duplicated option.
         written = configparser.ConfigParser(inline_comment_prefixes=("#",))

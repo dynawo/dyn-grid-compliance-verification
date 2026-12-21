@@ -44,7 +44,6 @@ class Validator(ABC):
         self._declared_units: set = set()
         self._disconnection_model: DisconnectionModel | None = None
         self._setpoint_variation: float = 0.0
-        self._oc_name: str | None = None
 
     def _get_calculated_curves(self) -> pd.DataFrame:
         return self._curves_manager.get_curves("calculated")
@@ -65,16 +64,6 @@ class Validator(ABC):
 
     def _get_curves_by_windows(self, windows: str) -> tuple[pd.DataFrame, pd.DataFrame]:
         return self._curves_manager.get_curves_by_windows(windows)
-
-    def set_oc_name(self, oc_name: str) -> None:
-        """Set the operating condition name.
-
-        Parameters
-        ----------
-        oc_name: str
-            The name of the operating condition.
-        """
-        self._oc_name = oc_name
 
     def has_validations(self) -> bool:
         """Check if any validations are defined.

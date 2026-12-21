@@ -59,9 +59,7 @@ def get_curves_reader(path: Path, filename: str, time_name: str) -> CurvesReader
     return reader
 
 
-def read_sep_values(
-    line: str, sep: str, expected: int = UNLIMITED_COLUMNS, default: str = ""
-) -> list:
+def read_sep_values(line: str, sep: str, expected: int = UNLIMITED_COLUMNS) -> list:
     """Split a line in several columns.
 
     Parameters
@@ -72,8 +70,6 @@ def read_sep_values(
         Separator string/character
     expected: int
         Expected number of columns
-    default: str
-        Default text if column do not exists
 
     Returns
     -------

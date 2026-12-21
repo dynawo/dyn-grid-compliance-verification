@@ -103,7 +103,7 @@ class DycovCLI:
         self.initializer.init(args.user_config, dynawo_launcher_path, args.debug)
         self.logger.debug("DycovInitializer completed initialization.")
 
-        self._select_dtr_revision(parser, args)
+        self._select_dtr_revision(parser)
 
         # Dispatch the command to the appropriate handler function.
         return self._dispatch_command(parser, args, dynawo_launcher_path)
@@ -140,7 +140,7 @@ class DycovCLI:
         config.set_value("Global", "parallel_pcs_validation", "false")
         config.set_value("Global", "parallel_num_processes", "1")
 
-    def _select_dtr_revision(self, parser, args) -> None:
+    def _select_dtr_revision(self, parser) -> None:
         """Fixes the revision of the DTR the run validates against, which the configuration
         declares, and stops when it declares none or one the tool does not implement.
 

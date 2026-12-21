@@ -388,7 +388,7 @@ class ModelSetup:
             (PDR-side load, grid-side load) aggregates; None when absent.
         """
         config_section = self._cfg_section(pcs_name, bm_name, oc_name, ".Model")
-        init_loads = self._complete_loads(config_section, bm_name, oc_name, u_dim)
+        init_loads = self._complete_loads(config_section, u_dim)
         connected_to = {load.id: load.terminals[0].connected_equipment for load in self.tso_loads}
         pdr_bus_equipment = ("BusPDR", "Measurements")
         pdr_loads = [load for load in init_loads if connected_to.get(load.id) in pdr_bus_equipment]
@@ -403,8 +403,6 @@ class ModelSetup:
     def _complete_loads(
         self,
         config_section: str,
-        bm_name: str,
-        oc_name: str,
         u_dim: float,
     ) -> list:
         """
@@ -414,10 +412,6 @@ class ModelSetup:
         ----------
         config_section : str
             Configuration section for the model.
-        bm_name : str
-            Benchmark name.
-        oc_name : str
-            Operating Condition name.
         u_dim : float
             Dimensionless voltage.
 

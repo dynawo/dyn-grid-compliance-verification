@@ -418,23 +418,23 @@ class Benchmark:
         pcs_benchmark_name = self._pcs_name + CASE_SEPARATOR + self._name
         self._figures_description = []
         self.__init_figures_v(validations, pcs_benchmark_name)
-        self.__init_figures_uit(validations, pcs_benchmark_name)
+        self.__init_figures_uit(pcs_benchmark_name)
         self.__init_figures_p(validations, pcs_benchmark_name)
-        self.__init_figures_q(validations, pcs_benchmark_name)
+        self.__init_figures_q(pcs_benchmark_name)
         self.__init_figures_internal_node1(pcs_benchmark_name)
-        self.__init_figures_ip(validations, pcs_benchmark_name)
-        self.__init_figures_iq(validations, pcs_benchmark_name)
+        self.__init_figures_ip(pcs_benchmark_name)
+        self.__init_figures_iq(pcs_benchmark_name)
         self.__init_figures_i(validations, pcs_benchmark_name)
-        self.__init_figures_w(validations, pcs_benchmark_name)
+        self.__init_figures_w(pcs_benchmark_name)
         self.__init_figures_wref(validations, pcs_benchmark_name)
         self.__init_figures_ustator(validations, pcs_benchmark_name)
-        self.__init_figures_theta(validations, pcs_benchmark_name)
-        self.__init_figures_tap(validations, pcs_benchmark_name)
-        self.__init_figures_sync_cond_p(validations, pcs_benchmark_name)
-        self.__init_figures_sync_cond_q(validations, pcs_benchmark_name)
+        self.__init_figures_theta(pcs_benchmark_name)
+        self.__init_figures_tap(pcs_benchmark_name)
+        self.__init_figures_sync_cond_p(pcs_benchmark_name)
+        self.__init_figures_sync_cond_q(pcs_benchmark_name)
         self.__init_figures_sync_cond_freq(validations, pcs_benchmark_name)
-        self.__init_figures_load_p(validations, pcs_benchmark_name)
-        self.__init_figures_load_q(validations, pcs_benchmark_name)
+        self.__init_figures_load_p(pcs_benchmark_name)
+        self.__init_figures_load_q(pcs_benchmark_name)
 
     def __init_figures_v(self, validations: list, pcs_benchmark_name: str) -> None:
         fig_V = config.get_list("ReportCurves", "fig_V")
@@ -495,7 +495,7 @@ class Benchmark:
             )
         )
 
-    def __init_figures_q(self, validations: list, pcs_benchmark_name: str) -> None:
+    def __init_figures_q(self, pcs_benchmark_name: str) -> None:
         fig_Q = config.get_list("ReportCurves", "fig_Q")
         if pcs_benchmark_name not in fig_Q:
             return
@@ -548,7 +548,7 @@ class Benchmark:
             return f"{magnitude} (pu base Snom = {self._producer.s_nom}MVA)"
         return f"{magnitude} (pu base Snom)"
 
-    def __init_figures_ip(self, validations: list, pcs_benchmark_name: str) -> None:
+    def __init_figures_ip(self, pcs_benchmark_name: str) -> None:
         fig_Ip = config.get_list("ReportCurves", "fig_Ip")
         if pcs_benchmark_name not in fig_Ip:
             return
@@ -568,7 +568,7 @@ class Benchmark:
             )
         )
 
-    def __init_figures_iq(self, validations: list, pcs_benchmark_name: str) -> None:
+    def __init_figures_iq(self, pcs_benchmark_name: str) -> None:
         fig_Iq = config.get_list("ReportCurves", "fig_Iq")
         if pcs_benchmark_name not in fig_Iq:
             return
@@ -588,7 +588,7 @@ class Benchmark:
             )
         )
 
-    def __init_figures_w(self, validations: list, pcs_benchmark_name: str) -> None:
+    def __init_figures_w(self, pcs_benchmark_name: str) -> None:
         fig_W = config.get_list("ReportCurves", "fig_W")
         if pcs_benchmark_name not in fig_W:
             return
@@ -651,7 +651,7 @@ class Benchmark:
             )
         )
 
-    def __init_figures_uit(self, validations: list, pcs_benchmark_name: str) -> None:
+    def __init_figures_uit(self, pcs_benchmark_name: str) -> None:
         fig_UIt = config.get_list("ReportCurves", "fig_UIt")
         if pcs_benchmark_name not in fig_UIt:
             return
@@ -688,7 +688,7 @@ class Benchmark:
             )
         )
 
-    def __init_figures_theta(self, validations: list, pcs_benchmark_name: str) -> None:
+    def __init_figures_theta(self, pcs_benchmark_name: str) -> None:
         fig_Theta = config.get_list("ReportCurves", "fig_Theta")
         if pcs_benchmark_name not in fig_Theta:
             return
@@ -701,7 +701,7 @@ class Benchmark:
             )
         )
 
-    def __init_figures_tap(self, validations: list, pcs_benchmark_name: str) -> None:
+    def __init_figures_tap(self, pcs_benchmark_name: str) -> None:
         fig_Tap = config.get_list("ReportCurves", "fig_Tap")
         if pcs_benchmark_name not in fig_Tap:
             return
@@ -714,7 +714,7 @@ class Benchmark:
             )
         )
 
-    def __init_figures_sync_cond_p(self, validations: list, pcs_benchmark_name: str) -> None:
+    def __init_figures_sync_cond_p(self, pcs_benchmark_name: str) -> None:
         fig_SyncCondP = config.get_list("ReportCurves", "fig_SyncCondP")
         if pcs_benchmark_name not in fig_SyncCondP:
             return
@@ -732,7 +732,7 @@ class Benchmark:
             )
         )
 
-    def __init_figures_sync_cond_q(self, validations: list, pcs_benchmark_name: str) -> None:
+    def __init_figures_sync_cond_q(self, pcs_benchmark_name: str) -> None:
         fig_SyncCondQ = config.get_list("ReportCurves", "fig_SyncCondQ")
         if pcs_benchmark_name not in fig_SyncCondQ:
             return
@@ -772,7 +772,7 @@ class Benchmark:
             )
         )
 
-    def __init_figures_load_p(self, validations: list, pcs_benchmark_name: str) -> None:
+    def __init_figures_load_p(self, pcs_benchmark_name: str) -> None:
         fig_LoadP = config.get_list("ReportCurves", "fig_LoadP")
         if pcs_benchmark_name not in fig_LoadP:
             return
@@ -790,7 +790,7 @@ class Benchmark:
             )
         )
 
-    def __init_figures_load_q(self, validations: list, pcs_benchmark_name: str) -> None:
+    def __init_figures_load_q(self, pcs_benchmark_name: str) -> None:
         fig_LoadQ = config.get_list("ReportCurves", "fig_LoadQ")
         if pcs_benchmark_name not in fig_LoadQ:
             return
