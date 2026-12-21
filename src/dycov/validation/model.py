@@ -172,12 +172,14 @@ class ModelValidator(Validator):
                 list(self._get_calculated_curve_by_name(("time"))),
                 list(self._get_calculated_curve_by_name((measurement_name))),
                 start_event,
+                transient,
             )
             ref_reaction_time, ref_reaction_target = common.get_reached_time(
                 0.1,
                 list(self._get_reference_curve_by_name(("time"))),
                 list(self._get_reference_curve_by_name((measurement_name))),
                 start_event,
+                transient,
             )
             results["calc_reaction_time"] = res_reaction_time
             results["ref_reaction_time"] = ref_reaction_time
@@ -188,11 +190,13 @@ class ModelValidator(Validator):
                 list(self._get_calculated_curve_by_name(("time"))),
                 list(self._get_calculated_curve_by_name((measurement_name))),
                 start_event,
+                transient,
             )
             ref_rise_time, ref_rise_target = common.get_rise_time(
                 list(self._get_reference_curve_by_name(("time"))),
                 list(self._get_reference_curve_by_name((measurement_name))),
                 start_event,
+                transient,
             )
             results["calc_rise_time"] = res_rise_time
             results["ref_rise_time"] = ref_rise_time

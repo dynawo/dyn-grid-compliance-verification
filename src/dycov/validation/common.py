@@ -856,21 +856,35 @@ def get_settling_time(
     return ret_val, pos, mean_val_min, mean_val_max, curve[pos]
 
 
+def _peak_change(response: list, pre_event: float) -> float:
+    """The change from the value before the event to the point of the response farthest from
+    it, with its sign."""
+    changes = np.asarray(response, dtype=float) - pre_event
+    return float(changes[np.argmax(np.abs(changes))])
+
+
 def get_reached_time(
-    percentage: float, time: list, curve: list, sim_t_event_start: float
+    percentage: float,
+    time: list,
+    curve: list,
+    sim_t_event_start: float,
+    transient: bool = False,
 ) -> tuple[float, float]:
     """Gets the time when the curve reaches a given threshold.
 
     Parameters
     ----------
     percentage: float
-        Percentage of the final value that the curve must reach
+        Percentage of the change of the curve that it must reach: from its value before the
+        event to its final value or, for a transient it returns from, to its peak
     time: list
         List of time instants that make up the curve
     curve: list
         List of values that make up the curve
     sim_t_event_start: float
         Instant of time when the event is triggered
+    transient: bool
+        True for a transient the curve returns from: its final value gives it no change
 
     Returns
     -------
@@ -886,11 +900,13 @@ def get_reached_time(
 
     stable_value = curve[max(pos_t_event - 1, 0)]
 
-    difference_val = curve[-1] - stable_value
-    if abs(difference_val) < ATOL:
-        objective_value = stable_value + percentage
+    if transient:
+        difference_val = _peak_change(curve[pos_t_event:], stable_value)
     else:
-        objective_value = stable_value + percentage * difference_val
+        difference_val = curve[-1] - stable_value
+    if difference_val == 0:
+        return 0.0, stable_value
+    objective_value = stable_value + percentage * difference_val
 
     # Cut list values
     time = time[pos_t_event:]
@@ -914,7 +930,9 @@ def get_reached_time(
     return ret_val, objective_value
 
 
-def get_rise_time(time: list, curve: list, sim_t_event_start: float) -> tuple[float, float]:
+def get_rise_time(
+    time: list, curve: list, sim_t_event_start: float, transient: bool = False
+) -> tuple[float, float]:
     """Gets the time the curve takes from 10 % to 90 % of its variation after the event.
 
     Parameters
@@ -925,6 +943,8 @@ def get_rise_time(time: list, curve: list, sim_t_event_start: float) -> tuple[fl
         List of values that make up the curve
     sim_t_event_start: float
         Instant of time when the event is triggered
+    transient: bool
+        True for a transient the curve returns from, whose variation is its peak
 
     Returns
     -------
@@ -933,8 +953,8 @@ def get_rise_time(time: list, curve: list, sim_t_event_start: float) -> tuple[fl
     float
         Target value of the 90 % crossing
     """
-    reaction_time, _ = get_reached_time(0.1, time, curve, sim_t_event_start)
-    reached_time, target = get_reached_time(0.9, time, curve, sim_t_event_start)
+    reaction_time, _ = get_reached_time(0.1, time, curve, sim_t_event_start, transient)
+    reached_time, target = get_reached_time(0.9, time, curve, sim_t_event_start, transient)
     return reached_time - reaction_time, target
 
 
@@ -968,11 +988,8 @@ def get_overshoot(
     response = np.asarray(curve[pos_t_event:], dtype=float)
     final_value = response[-1]
     pre_event = curve[max(pos_t_event - 1, 0)]
-    if transient:
-        peak = response[np.argmax(np.abs(response - pre_event))]
-        direction = -1.0 if peak < pre_event else 1.0
-    else:
-        direction = -1.0 if final_value < pre_event else 1.0
+    change = _peak_change(response, pre_event) if transient else final_value - pre_event
+    direction = -1.0 if change < 0 else 1.0
     return float(max(direction * (response - final_value)))
 
 
@@ -1005,7 +1022,7 @@ def get_response_step(
     response = np.asarray(curve[pos_t_event:], dtype=float)
     pre_event = curve[max(pos_t_event - 1, 0)]
     if transient:
-        return float(np.max(np.abs(response - pre_event)))
+        return abs(_peak_change(response, pre_event))
     return float(abs(response[-1] - pre_event))
 
 

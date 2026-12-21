@@ -485,6 +485,32 @@ def test_a_transient_without_a_setpoint_is_measured_against_the_peak_of_the_refe
     assert results["calc_overshoot"] == pytest.approx(0.2)
 
 
+def test_the_reaction_and_rise_times_of_a_transient_aim_at_the_peak_of_each_curve():
+    time = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0]
+    name = "BusPDR_BUS_ActiveCurrent"
+    reference = pd.DataFrame({"time": time, name: [0.5, 0.5, 0.8, 0.55, 0.5, 0.499]})
+    calculated = pd.DataFrame({"time": time, name: [0.5, 0.5, 0.7, 0.52, 0.5, 0.499]})
+    validator = _make_validator(
+        validations=["reaction_time", "rise_time"],
+        curves_manager=DummyCurvesManager(calculated=calculated, reference=reference),
+    )
+    results = {}
+
+    validator._ModelValidator__compare_event_times(
+        measurement_name=name,
+        start_event=1.0,
+        setpoint_variation=0.3,
+        results=results,
+        transient=True,
+    )
+
+    assert results["calc_reaction_time"] == pytest.approx(1.0)
+    assert results["ref_reaction_time"] == pytest.approx(1.0)
+    assert results["calc_reaction_target"] == {name: pytest.approx(0.52)}
+    assert results["calc_rise_time"] == pytest.approx(0.0)
+    assert results["calc_rise_target"] == {name: pytest.approx(0.68)}
+
+
 @pytest.mark.parametrize(
     "setpoint_variation, tracks_response, transient, step",
     [
