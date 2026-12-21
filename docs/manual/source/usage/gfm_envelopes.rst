@@ -458,7 +458,12 @@ invalid test.
 Every test is in the summary of the report, and the tests whose curves were
 judged have a page in the section of the PCS: the parameters of the test, the
 figure of the envelopes with the curve, and the envelope and damping
-checks with their verdict. The results of each test are under
+checks with their verdict. The figure of a simulated test also draws the
+simulated curve before the event, over the share of the time it shows after
+the event that ``graph_preevent_trange_pct`` of ``[Figures]`` gives, as the
+figures of the other tests do. The envelopes and the response of the ideal
+source start where the figure started them before, and the checks, the CSV file
+and ``results.json`` cover the time of the envelopes alone. The results of each test are under
 ``Results/<producer>/PCS_RTE-I18z1/S_<Scenario>/OC<k>/``, as for the envelope
 generation, and its ``results.json`` adds the compliance, how far the curve
 leaves the envelope and over which time they are compared, and every
