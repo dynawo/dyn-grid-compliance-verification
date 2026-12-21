@@ -21,6 +21,7 @@ import pytest
 
 import dycov
 from dycov.configuration.cfg import config
+from dycov.gfm import gfm
 from dycov.gfm.gfm import GridForming
 from dycov.gfm.parameters import DampingSet, GFMParameters
 from dycov.gfm.producer import GFMProducer
@@ -131,6 +132,115 @@ def test_envelopes_read_back_check_the_curves_as_the_generated_ones(tmp_path, i1
     assert checked.compliance == Compliance.Compliant
     assert checked.parameters == generated.parameters
     assert (validation / "Producer" / _PCS / _BM / _OC / f"{_TEST}.png").exists()
+
+
+_BEFORE_THE_EVENT = 20.0
+
+
+class _Simulation:
+    """The simulation of a test on the model of the PGU, which gives the ideal response of its
+    envelopes after the event and, before it, the starting value of that response."""
+
+    def __init__(self, envelopes_csv: Path):
+        envelopes = pd.read_csv(envelopes_csv, sep=";")
+        self._time = envelopes["Time (s)"].to_numpy()
+        self._response = envelopes["Ip PGU (pu)"].to_numpy()
+
+    def simulate(self, *args):
+        before = np.linspace(-_BEFORE_THE_EVENT, self._time[0], 2001)[:-1]
+        return pd.DataFrame(
+            {
+                "time": np.concatenate([before, self._time]),
+                "BusPDR_BUS_ActiveCurrent": np.concatenate(
+                    [np.full_like(before, self._response[0]), self._response]
+                ),
+                "BusPDR_BUS_ReactiveCurrent": 0.0,
+                "BusPDR_BUS_Voltage": 1.0,
+            }
+        )
+
+
+def _generate_drawing(monkeypatch, parameters, working_path):
+    """Generates a test and gives what its figure was asked to draw."""
+    figures = []
+    monkeypatch.setattr(gfm, "plot_results", lambda **kwargs: figures.append(kwargs))
+    test_report = _generate(parameters, working_path)
+    (figure,) = figures
+    return test_report, figure
+
+
+@pytest.fixture
+def simulated_test(tmp_path, monkeypatch, i18_description):
+    """A test simulated on the model of the PGU: its report, what its figure was asked to draw,
+    its directory and the simulation."""
+
+    def generate(curves_only=False):
+        generation = tmp_path / "generation"
+        _generate(_parameters(generation, _UNIT + _GFM_PARAMETERS), generation / _PCS / _BM / _OC)
+        simulation = _Simulation(generation / _PCS / _BM / _OC / f"{_TEST}.csv")
+        parameters = _parameters(tmp_path / "validation", _UNIT + _GFM_PARAMETERS)
+        parameters.get_model_simulation = lambda producer_name: simulation
+        parameters.is_curves_only = lambda: curves_only
+        test_path = tmp_path / "validation" / "Producer" / _PCS / _BM / _OC
+        test_report, figure = _generate_drawing(monkeypatch, parameters, test_path)
+        return test_report, figure, test_path, simulation
+
+    return generate
+
+
+def test_the_figure_of_a_simulated_test_draws_the_curve_from_before_the_event(simulated_test):
+    test_report, figure, _, simulation = simulated_test()
+
+    before = np.array([-1.0, -0.5, -0.01])
+    assert test_report.compliance == Compliance.Compliant
+    assert figure["producer_curve"](before) == pytest.approx(
+        np.full_like(before, simulation._response[0])
+    )
+    assert np.isnan(figure["producer_curve"](np.array([-_BEFORE_THE_EVENT - 1]))).all()
+
+
+@pytest.mark.parametrize("curves_only", [False, True])
+def test_the_check_and_the_outputs_of_a_simulated_test_keep_the_time_of_the_envelopes(
+    simulated_test, curves_only
+):
+    test_report, figure, test_path, _ = simulated_test(curves_only=curves_only)
+
+    outputs = pd.read_csv(test_path / f"{_TEST}.csv", sep=";")
+    results = json.loads((test_path / "results.json").read_text())
+    assert test_report.compliance == (
+        Compliance.Simulated if curves_only else Compliance.Compliant
+    )
+    assert results["compliance"] == test_report.compliance.to_str()
+    assert outputs["Time (s)"].to_numpy() == pytest.approx(figure["time_array"], abs=1e-3)
+    assert outputs["Time (s)"].iloc[0] >= 0.0
+    assert outputs["Ip producer (pu)"].to_numpy() == pytest.approx(
+        figure["producer_signal"], abs=1e-3
+    )
+    assert figure["producer_curve"] is not None
+    if not curves_only:
+        assert results["envelope"]["t_from"] == pytest.approx(figure["time_array"][0])
+
+
+def test_the_figure_of_producer_curves_draws_them_on_the_time_of_the_envelopes(
+    tmp_path, monkeypatch, i18_description
+):
+    generation = tmp_path / "generation"
+    _generate(_parameters(generation, _UNIT + _GFM_PARAMETERS), generation / _PCS / _BM / _OC)
+    _write_producer_curves(
+        tmp_path / "Curves" / "Producer", generation / _PCS / _BM / _OC / f"{_TEST}.csv"
+    )
+
+    test_report, figure = _generate_drawing(
+        monkeypatch,
+        _parameters(
+            tmp_path / "validation", _UNIT + _GFM_PARAMETERS, producer_curves=tmp_path / "Curves"
+        ),
+        tmp_path / "validation" / "Producer" / _PCS / _BM / _OC,
+    )
+
+    assert test_report.compliance == Compliance.Compliant
+    assert figure["producer_signal"] is not None
+    assert figure["producer_curve"] is None
 
 
 def test_a_unit_without_parameters_nor_envelopes_has_no_envelopes(tmp_path, i18_description):

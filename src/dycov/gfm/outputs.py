@@ -7,12 +7,14 @@
 #     demiguelm@aia.es
 
 import configparser
+import dataclasses
 import importlib.metadata
 import json
+import math
 from collections import namedtuple
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Optional, TextIO
+from typing import Any, Callable, Optional, TextIO
 
 import numpy as np
 import pandas as pd
@@ -192,7 +194,9 @@ def _check_same_length(
 
 @dataclass
 class _Window:
-    """The part of the signals the figures draw, around the transient."""
+    """The part of the signals the figures draw, around the transient, and the time of the
+    producer curve, which starts before it when the figures draw that curve from before the
+    event."""
 
     time: np.ndarray
     pcc: np.ndarray
@@ -200,6 +204,11 @@ class _Window:
     upper: np.ndarray
     extra: dict[str, np.ndarray]
     producer: Optional[np.ndarray]
+    producer_time: Optional[np.ndarray]
+
+    @property
+    def start(self) -> float:
+        return self.time[0] if self.producer_time is None else self.producer_time[0]
 
 
 def plot_results(
@@ -217,6 +226,7 @@ def plot_results(
     extra_envelopes: Optional[dict[str, np.ndarray]] = None,
     producer_signal: Optional[np.ndarray] = None,
     response_name: Optional[str] = None,
+    producer_curve: Optional[Callable[[np.ndarray], np.ndarray]] = None,
 ) -> None:
     """
     Renders and exports simulation results graphically.
@@ -254,6 +264,13 @@ def plot_results(
     response_name : str, optional
         The name of the set whose response pcc_signal is, which its label then gives.
         Defaults to None.
+    producer_curve : Callable[[np.ndarray], np.ndarray], optional
+        The producer curve at any time values, NaN where it does not reach, when it covers the
+        time before the event, as a curve simulated on the model does. The figures then draw it
+        from before the event too, as the figures of the Dynawo tests draw their curves: over
+        the share of the time they show after the event that ``graph_preevent_trange_pct`` of
+        ``[Figures]`` gives, of a second at the least. Defaults to None, when the figures draw
+        the producer curve over the time of the envelopes alone.
 
     Raises
     ------
@@ -270,6 +287,8 @@ def plot_results(
     window = _transient_window(
         time_array, pcc_signal, lower_envelope, upper_envelope, extra_envelopes, producer_signal
     )
+    if producer_curve is not None and window.producer is not None:
+        window = _from_before_the_event(window, time_array, event_time, producer_curve)
     event_x = event_time + shift_time / 1000
     watermark_text = _watermark_text()
 
@@ -348,6 +367,28 @@ def _transient_window(
         upper=upper_envelope[window],
         extra={name: signal[window] for name, signal in (extra_envelopes or {}).items()},
         producer=producer_signal[window] if producer_signal is not None else None,
+        producer_time=time_array[window] if producer_signal is not None else None,
+    )
+
+
+def _from_before_the_event(
+    window: _Window,
+    time_array: np.ndarray,
+    event_time: float,
+    producer_curve: Callable[[np.ndarray], np.ndarray],
+) -> _Window:
+    """The window with the producer curve drawn from before the event, on the time step of the
+    envelopes, which keep their own time."""
+    share = config.get_float("Figures", "graph_preevent_trange_pct", 15) / 100.0
+    start = event_time - share * max(1.0, window.time[-1] - event_time)
+    if start >= window.time[0] or len(time_array) < 2:
+        return window
+    steps = math.ceil((window.time[0] - start) / (time_array[1] - time_array[0]))
+    lead_in = np.linspace(start, window.time[0], steps + 1)[:-1]
+    return dataclasses.replace(
+        window,
+        producer=np.concatenate([producer_curve(lead_in), window.producer]),
+        producer_time=np.concatenate([lead_in, window.time]),
     )
 
 
@@ -420,7 +461,11 @@ def _plot_png(
     plt.plot(window.time, window.upper, linewidth=2, color="red")
     if window.producer is not None:
         plt.plot(
-            window.time, window.producer, label=f"{magnitude} producer", linewidth=2, color="green"
+            window.producer_time,
+            window.producer,
+            label=f"{magnitude} producer",
+            linewidth=2,
+            color="green",
         )
 
     plt.xlabel("Time (s)")
@@ -454,7 +499,7 @@ def _plot_png(
 
     plt.legend(loc="center left", bbox_to_anchor=(1, 0.5), fontsize="small")
     plt.grid(True, linestyle="--", alpha=0.6)
-    plt.xlim(window.time[0], window.time[-1])
+    plt.xlim(window.start, window.time[-1])
     plt.tight_layout()
     plt.savefig(path, bbox_inches="tight", dpi=300)
     plt.close()
@@ -538,7 +583,7 @@ def _plot_html(
     if window.producer is not None:
         fig.add_trace(
             go.Scatter(
-                x=window.time,
+                x=window.producer_time,
                 y=window.producer,
                 mode="lines",
                 line=dict(color="green", width=2),

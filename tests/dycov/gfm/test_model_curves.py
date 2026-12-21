@@ -325,7 +325,7 @@ def _envelopes() -> Envelopes:
     )
 
 
-def _check(tmp_path, outcome, **kwargs):
+def _checked(tmp_path, outcome, **kwargs):
     return GridForming()._check_simulated_curves(
         tmp_path,
         _Parameters(outcome, **kwargs),
@@ -333,6 +333,10 @@ def _check(tmp_path, outcome, **kwargs):
         "PCS_RTE-I18z1.S_VolAngStep1.OC2",
         _envelopes(),
     )
+
+
+def _check(tmp_path, outcome, **kwargs):
+    return _checked(tmp_path, outcome, **kwargs).check
 
 
 def _curves_at(active_current: float) -> pd.DataFrame:
@@ -392,6 +396,23 @@ def test_a_run_for_the_curves_only_stops_once_the_test_is_simulated(tmp_path):
     assert check.compliance == Compliance.Simulated
     assert check.signal[-1] == pytest.approx(0.7)
     assert check.envelope is None
+
+
+@pytest.mark.parametrize("curves_only", [False, True])
+def test_a_simulated_test_gives_its_curves_to_its_figure(tmp_path, curves_only):
+    curves = _curves_at(0.5)
+
+    checked = _checked(tmp_path, curves, curves_only=curves_only)
+
+    assert checked.simulated is curves
+
+
+@pytest.mark.parametrize(
+    "outcome, kwargs",
+    [(SimulationFailed("diverged"), {}), (None, {}), (_curves_at(0.5), {"declares_unit": False})],
+)
+def test_a_test_without_a_simulation_gives_no_curves_to_its_figure(tmp_path, outcome, kwargs):
+    assert _checked(tmp_path, outcome, **kwargs).simulated is None
 
 
 class _FicheParameters:

@@ -11,6 +11,8 @@
 import numpy as np
 import pytest
 
+from dycov.configuration.cfg import config
+from dycov.gfm import outputs
 from dycov.gfm.outputs import find_end_trim_index, find_start_trim_index, plot_results
 
 
@@ -88,3 +90,169 @@ def test_plot_names_the_response_of_every_set(tmp_path):
     assert '"name":"P PGU, Dmin"' in html
     assert '"name":"Upper Dmin"' in html
     assert (tmp_path / "figure.png").is_file()
+
+
+_SIMULATED = 0.3
+
+
+@pytest.fixture
+def figures(monkeypatch):
+    """What the PNG and the HTML figures draw: the time range of the PNG and, by label, the time
+    and the values of each curve of either figure."""
+    drawn = {}
+
+    def save_png(*args, **kwargs):
+        axes = outputs.plt.gca()
+        drawn["png_xlim"] = axes.get_xlim()
+        drawn["png"] = {
+            line.get_label(): (np.asarray(line.get_xdata()), np.asarray(line.get_ydata()))
+            for line in axes.get_lines()
+        }
+
+    def save_html(figure, *args, **kwargs):
+        drawn["html"] = {
+            trace.name: (np.asarray(trace.x), np.asarray(trace.y))
+            for trace in figure.data
+            if trace.name
+        }
+
+    monkeypatch.setattr(outputs.plt, "savefig", save_png)
+    monkeypatch.setattr(outputs.go.Figure, "write_html", save_html)
+    return drawn
+
+
+@pytest.fixture
+def preevent_share():
+    """Sets the share of the time after the event the figures show before it, and puts back the
+    one the configuration had."""
+    kept = config.get_value("Figures", "graph_preevent_trange_pct", "15")
+    yield lambda pct: config.set_value("Figures", "graph_preevent_trange_pct", str(pct))
+    config.set_value("Figures", "graph_preevent_trange_pct", kept)
+
+
+def _plot_simulated(path, **options):
+    """A figure of the response to an event at 0, whose envelopes start at the event, with the
+    producer curve on their time and, simulated, from before the event."""
+    time = np.linspace(0.0, 5.0, 501)
+    signal = 1.0 - np.exp(-time)
+    arguments = dict(
+        time_array=time,
+        event_time=0.0,
+        pcc_signal=signal,
+        lower_envelope=signal - 0.1,
+        upper_envelope=signal + 0.1,
+        producer_signal=signal,
+        producer_curve=lambda times: np.where(times < 0, _SIMULATED, np.nan),
+    )
+    arguments.update(options)
+    _plot(path, **arguments)
+
+
+@pytest.mark.parametrize("figure", ["png", "html"])
+def test_a_simulated_curve_is_drawn_from_before_the_event(tmp_path, figures, figure):
+    _plot_simulated(tmp_path)
+
+    time, values = figures[figure]["P producer"]
+    assert time[0] == pytest.approx(-0.75)
+    assert np.all(np.diff(time) > 0)
+    assert values[time < 0] == pytest.approx(np.full(np.sum(time < 0), _SIMULATED))
+    assert np.sum(time < 0) == 75
+    assert values[time >= 0] == pytest.approx(1.0 - np.exp(-time[time >= 0]))
+
+
+def test_the_png_figure_starts_where_the_simulated_curve_does(tmp_path, figures):
+    _plot_simulated(tmp_path)
+
+    assert figures["png_xlim"] == pytest.approx((-0.75, 5.0))
+
+
+@pytest.mark.parametrize("figure", ["png", "html"])
+def test_the_envelopes_keep_their_time_before_a_simulated_curve(tmp_path, figures, figure):
+    _plot_simulated(tmp_path)
+
+    for name in ("P envelopes", "P at PGU" if figure == "png" else "P PGU"):
+        time, _ = figures[figure][name]
+        assert time[0] == pytest.approx(0.0)
+
+
+def test_the_time_before_the_event_is_the_share_the_figures_are_given(
+    tmp_path, figures, preevent_share
+):
+    preevent_share(50)
+
+    _plot_simulated(tmp_path)
+
+    time, _ = figures["png"]["P producer"]
+    assert time[0] == pytest.approx(-2.5)
+
+
+def test_the_time_before_the_event_is_that_of_a_second_after_it_at_the_least(tmp_path, figures):
+    time = np.linspace(0.0, 0.5, 51)
+    signal = 1.0 - np.exp(-10 * time)
+
+    _plot_simulated(
+        tmp_path,
+        time_array=time,
+        pcc_signal=signal,
+        lower_envelope=signal - 0.1,
+        upper_envelope=signal + 0.1,
+        producer_signal=signal,
+    )
+
+    time, _ = figures["png"]["P producer"]
+    assert time[0] == pytest.approx(-0.15)
+
+
+def test_the_time_before_the_event_is_a_share_of_the_time_drawn_after_it(tmp_path, figures):
+    time = np.linspace(0.0, 5.0, 501)
+    # Settled at 2 s, so the figure ends 10 steps later, at 2.09 s, before its envelopes do
+    signal = np.minimum(time, 2.0)
+
+    _plot_simulated(
+        tmp_path,
+        pcc_signal=signal,
+        lower_envelope=signal - 0.1,
+        upper_envelope=signal + 0.1,
+        producer_signal=signal,
+    )
+
+    time, _ = figures["png"]["P producer"]
+    assert figures["png_xlim"] == pytest.approx((-0.15 * 2.09, 2.09))
+    assert time[0] == pytest.approx(-0.15 * 2.09)
+
+
+def test_a_figure_that_starts_before_that_time_draws_the_curve_on_the_time_of_the_envelopes(
+    tmp_path, figures
+):
+    time = np.linspace(-1.0, 5.0, 601)
+    signal = np.sin(time)
+
+    _plot_simulated(
+        tmp_path,
+        time_array=time,
+        pcc_signal=signal,
+        lower_envelope=signal - 0.1,
+        upper_envelope=signal + 0.1,
+        producer_signal=signal,
+    )
+
+    producer_time, values = figures["png"]["P producer"]
+    assert producer_time == pytest.approx(time)
+    assert values == pytest.approx(signal)
+
+
+@pytest.mark.parametrize("figure", ["png", "html"])
+def test_a_producer_curve_that_is_not_simulated_is_drawn_from_the_event(tmp_path, figures, figure):
+    _plot_simulated(tmp_path, producer_curve=None)
+
+    time, _ = figures[figure]["P producer"]
+    assert time[0] == pytest.approx(0.0)
+    assert figures["png_xlim"] == pytest.approx((0.0, 5.0))
+
+
+def test_without_a_producer_signal_the_simulated_curve_is_not_drawn(tmp_path, figures):
+    _plot_simulated(tmp_path, producer_signal=None)
+
+    assert "P producer" not in figures["png"]
+    assert "P producer" not in figures["html"]
+    assert figures["png_xlim"] == pytest.approx((0.0, 5.0))
