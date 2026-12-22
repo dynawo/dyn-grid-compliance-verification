@@ -145,7 +145,10 @@ latex_elements = {
     # 'pointsize': '10pt',
     # Additional stuff for the LaTeX preamble.
     #
-    # 'preamble': '',
+    "preamble": (
+        r"\DeclareUnicodeCharacter{0394}{\ensuremath{\Delta}}"
+        r"\DeclareUnicodeCharacter{03B8}{\ensuremath{\theta}}"
+    ),
     # Latex figure (float) alignment
     #
     # 'figure_align': 'htbp',
