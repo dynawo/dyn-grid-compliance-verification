@@ -7,6 +7,8 @@ the issue each one points at holds the explanation.
 
 ## Unreleased
 
+## 1.4.0 — 2026-12-22
+
 ### Built on a newer nightly of Dynawo 2.0.0
 
 This release ships the nightly of Dynawo's master of 17 December 2026, which `dynawo.sh version`
@@ -34,7 +36,7 @@ one cleared in 500 ms now ends on the SIM solver, after IDA trips an assertion o
 limiter of the model, and the permanent bolted one, which ended on SIM after running out of time on
 IDA, now ends on IDA.
 
-The Grid Forming examples, which have no curves yet, change more. The EPRI converter of
+The two Grid Forming storage examples, new in this release, change more. The EPRI converter of
 `BESS/GridFormingEpri` runs on IDA its RoCoF tests and two faults it needed SIM for, and the droop
 converter of `BESS/GridFormingDroop` ends one fault on SIM, which changes their curves during those
 faults. The fault `S_Fault4` of the EPRI converter at OC3 with a short-circuit ratio of 2 ends on
@@ -153,8 +155,8 @@ model of the PGU, which the `Zone1` subdirectory of the model holds as in a mode
 the Zone 1 of the Fiche I16.2 simulates their events, at the operating points of the fiche in pu
 of `Pnom` (#897); without that directory it leaves them out, as does a run on an earlier revision
 or for an installation of another type. The curves of a test hold the active and
-reactive currents and the voltage at the terminals of the converter (the PGU), unfiltered, since
-the fiche sets no filter for them (which one it should take is pending RTE). They cover the whole
+reactive currents and the voltage at Node 1, the terminals of the PGU, unfiltered, since the
+fiche sets no filter for them. They cover the whole
 envelope, or stop once they show the steady state of the unit, inside the final band of the
 envelope over their last second (`steady_state_duration` of `[GFM]`), and are then checked over
 the time they cover. As in the Fiche I16.2, the tests run at OC2 and OC3, and at the operating points the fiche
@@ -398,6 +400,18 @@ you replaced them, or a later change of the packaged ones will not reach your re
 In the report of a Zone 1 Dynawo model, the figures of the active and reactive power at the point
 the converter controls name that node in their caption, InternalNode1 or InternalNode2. Curves
 supplied without a model do not state it, and their captions stay without it (#902).
+
+### The Grid Forming figures say what each curve is
+
+The legend of the Grid Forming figures names each curve for what it is: `Ideal response`,
+`Envelopes`, and `Provided curve` or `Simulated`, as the curve comes from the producer or from a
+simulation of the model; when the unit gives two dampings, the response and the envelopes of each
+are named after it. The magnitude is on the axis, and every curve is at Node 1, the terminals of
+the PGU, which the caption of each test page says; the parameters of the figure, and
+`results.json`, give the steps of the voltage and of its angle there as `ΔV_Node1` and `Δθ_Node1`
+(#943). The figure of a test of the Fiche I18 simulated on the model also draws the curve before
+the event, over the share of the figure that `graph_preevent_trange_pct` of `[Figures]` gives the
+Dynawo figures; the checks, the CSV file and `results.json` keep the time of the envelopes (#940).
 
 ### Fixed
 
