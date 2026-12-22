@@ -193,10 +193,11 @@ def test_the_figure_of_a_simulated_test_draws_the_curve_from_before_the_event(si
 
     before = np.array([-1.0, -0.5, -0.01])
     assert test_report.compliance == Compliance.Compliant
-    assert figure["producer_curve"](before) == pytest.approx(
+    assert test_report.simulated
+    assert figure["simulated_curve"](before) == pytest.approx(
         np.full_like(before, simulation._response[0])
     )
-    assert np.isnan(figure["producer_curve"](np.array([-_BEFORE_THE_EVENT - 1]))).all()
+    assert np.isnan(figure["simulated_curve"](np.array([-_BEFORE_THE_EVENT - 1]))).all()
 
 
 @pytest.mark.parametrize("curves_only", [False, True])
@@ -216,7 +217,7 @@ def test_the_check_and_the_outputs_of_a_simulated_test_keep_the_time_of_the_enve
     assert outputs["Ip producer (pu)"].to_numpy() == pytest.approx(
         figure["producer_signal"], abs=1e-3
     )
-    assert figure["producer_curve"] is not None
+    assert figure["simulated_curve"] is not None
     if not curves_only:
         assert results["envelope"]["t_from"] == pytest.approx(figure["time_array"][0])
 
@@ -240,7 +241,8 @@ def test_the_figure_of_producer_curves_draws_them_on_the_time_of_the_envelopes(
 
     assert test_report.compliance == Compliance.Compliant
     assert figure["producer_signal"] is not None
-    assert figure["producer_curve"] is None
+    assert figure["simulated_curve"] is None
+    assert not test_report.simulated
 
 
 def test_a_unit_without_parameters_nor_envelopes_has_no_envelopes(tmp_path, i18_description):
@@ -535,6 +537,25 @@ class _Parameters(GFMParameters):
     def __init__(self, f_nom: float):
         self._producer = _Producer(f_nom)
         self._eval_sections = (_SECTION,)
+
+
+class _StepParameters(_Parameters):
+    def get_voltage_step_at_pdr(self):
+        return 4.1
+
+    def get_delta_step(self):
+        return 4.641
+
+
+def test_figures_give_the_steps_at_node_1():
+    lines = GridForming()._get_params_plot_info(
+        _StepParameters(50.0),
+        ["VoltageStepAtPDR", "AngleStepAtPDR"],
+        calculator=None,
+        damping_sets=[],
+    )
+
+    assert lines == ["ΔV_Node1 = 0.041 pu", "Δθ_Node1 = 4.641°"]
 
 
 @pytest.fixture
