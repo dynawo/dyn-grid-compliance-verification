@@ -448,7 +448,7 @@ The following roadmap outlines the main development directions currently guiding
 * ~~Support for multiple DTR versions~~ — *available since v1.3.0*
 * ~~Update of fiches according to DTR 2025 revisions (I5)~~ — *available since v1.3.0*
 * ~~Implementation of fiche F16~~ — *available since v1.3.0*
-* New GFM-related fiches (I18) with PPM/BESS differentiation
+* ~~New GFM-related fiches (I18) with PPM/BESS differentiation~~ — *available since v1.4.0*
 
 ---
 
