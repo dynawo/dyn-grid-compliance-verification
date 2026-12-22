@@ -30,8 +30,9 @@
         \includegraphics[width=0.9\textwidth]{%
 {{ figure }}%
 }
-        \caption{Envelopes of the test and the response of the ideal voltage source behind the
-        effective reactance\BLOCK{if envelope}, with the producer curve\BLOCK{endif}.}
+        \caption{Envelopes of the test and ideal response, that of the voltage source behind
+        the effective reactance\BLOCK{if curve}, with the {{ curve }}\BLOCK{endif}, all at
+        Node~1.}
     \end{figure}
 
     Go to {{ link }}
@@ -39,7 +40,7 @@
     \BLOCK{if checked}
     \subsubsection*{Compliance checks}
 
-    \noindent The producer curve, unfiltered, must stay inside the envelopes over the time both
+    \noindent The curve, unfiltered, must stay inside the envelopes over the time both
     cover, with a tolerance of {{ tolerance }}~pu:
     \begin{center}
         \scriptsize

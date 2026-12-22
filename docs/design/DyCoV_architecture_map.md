@@ -379,7 +379,10 @@ puts the layers back and hands `curves_compliance.check_curves` the unfiltered c
 Pnom, its event at that of the envelopes (`Simulated` alone with `--curves-only`). The check,
 the CSV and `results.json` keep the time of the envelopes; only the figure draws the simulated
 curve from before the event too (`_CheckedCurves.simulated`, `outputs._from_before_the_event`),
-over the `[Figures] graph_preevent_trange_pct` the Dynawo figures take. Without
+over the `[Figures] graph_preevent_trange_pct` the Dynawo figures take. The legend says what
+each curve is (`Ideal response`, `Envelopes`, `Provided curve` or `Simulated`, by
+`simulated_curve`), and the caption of the report page that they are all at Node 1, naming
+the curve simulated or provided by `GFMTestReport.simulated`. Without
 envelopes nor `[GFM Parameters]` a test is `Compliance.WithoutEnvelopes`; curves missing U, Ip or
 Iq, or stopping before the end of the envelope without the unit settled (inside the final band
 over the last `[GFM] steady_state_duration`, after the event: `_settled`), are

@@ -59,9 +59,9 @@ _PLOT_PARAMETERS = (
         "VoltageStepAtGrid", "ΔV_Grid = {:.3f} pu", lambda p: p.get_voltage_step_at_grid() / 100
     ),
     _PlotParameter(
-        "VoltageStepAtPDR", "ΔV_PGU = {:.3f} pu", lambda p: p.get_voltage_step_at_pdr() / 100
+        "VoltageStepAtPDR", "ΔV_Node1 = {:.3f} pu", lambda p: p.get_voltage_step_at_pdr() / 100
     ),
-    _PlotParameter("AngleStepAtPDR", "Δθ_PGU = {:.3f}°", lambda p: p.get_delta_step()),
+    _PlotParameter("AngleStepAtPDR", "Δθ_Node1 = {:.3f}°", lambda p: p.get_delta_step()),
     _PlotParameter("SCRinitial", "SCR_initial = {:.3f}", lambda p: p.get_initial_scr()),
     _PlotParameter("SCRfinal", "SCR_final = {:.3f}", lambda p: p.get_final_scr()),
     _PlotParameter(
@@ -195,6 +195,7 @@ class GridForming:
             compliance=curves_check.compliance if curves_check else None,
             envelope=curves_check.envelope if curves_check else None,
             modes=curves_check.modes if curves_check else [],
+            simulated=checked.simulated is not None,
         )
 
     def _obtain_envelopes(
@@ -777,7 +778,7 @@ class GridForming:
             extra_envelopes=_plot_signals(envelopes),
             producer_signal=producer_signal,
             response_name=envelopes.response_name,
-            producer_curve=(
+            simulated_curve=(
                 functools.partial(
                     curves_compliance.on_envelope_time, simulated, envelopes.magnitude
                 )
