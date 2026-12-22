@@ -540,7 +540,9 @@ the window from the event to the point where all curves have settled, plus a
 small margin before the event. The key parameters are:
 
 * ``graph_preevent_trange_pct`` (default: 15%) — the pre-event margin, as a
-  percentage of the ``[t_event, t_SS]`` window.
+  percentage of the ``[t_event, t_SS]`` window. The figure of a Grid Forming
+  test simulated on the model draws the simulated curve over the same share of
+  the time it shows after the event, of a second at the least.
 * ``graph_postevent_trange_pct`` (default: 20%) — the post-settling margin,
   as a percentage of the same window.
 

@@ -7,11 +7,13 @@
 #     demiguelm@aia.es
 
 import configparser
+import functools
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, NamedTuple, Optional
 
 import numpy as np
+import pandas as pd
 
 from dycov.gfm import constants
 from dycov.gfm.calculators import calculator_factory
@@ -57,9 +59,9 @@ _PLOT_PARAMETERS = (
         "VoltageStepAtGrid", "ΔV_Grid = {:.3f} pu", lambda p: p.get_voltage_step_at_grid() / 100
     ),
     _PlotParameter(
-        "VoltageStepAtPDR", "ΔV_PGU = {:.3f} pu", lambda p: p.get_voltage_step_at_pdr() / 100
+        "VoltageStepAtPDR", "ΔV_Node1 = {:.3f} pu", lambda p: p.get_voltage_step_at_pdr() / 100
     ),
-    _PlotParameter("AngleStepAtPDR", "Δθ_PGU = {:.3f}°", lambda p: p.get_delta_step()),
+    _PlotParameter("AngleStepAtPDR", "Δθ_Node1 = {:.3f}°", lambda p: p.get_delta_step()),
     _PlotParameter("SCRinitial", "SCR_initial = {:.3f}", lambda p: p.get_initial_scr()),
     _PlotParameter("SCRfinal", "SCR_final = {:.3f}", lambda p: p.get_final_scr()),
     _PlotParameter(
@@ -79,6 +81,14 @@ _PLOT_PARAMETERS = (
     ),
     _PlotParameter("Xeff", "Xeff = {:.3f} pu", lambda p: p.get_effective_reactance()),
 )
+
+
+class _CheckedCurves(NamedTuple):
+    """The check of the producer curves of a test and, for a test simulated on the model of the
+    PGU, the simulated curves, which cover the time before the event too."""
+
+    check: Optional[curves_compliance.CurvesCheck]
+    simulated: Optional[pd.DataFrame] = None
 
 
 @dataclass
@@ -165,14 +175,15 @@ class GridForming:
                 modes=[],
             )
 
-        curves_check = self._check_producer_curves(
+        checked = self._check_producer_curves(
             working_path, parameters, producer_name, title, envelopes
         )
+        curves_check = checked.check
         producer_signal = curves_check.signal if curves_check else None
 
         self._export_csv(working_path, title, envelopes, producer_signal)
         save_results(working_path / "results.json", envelopes, curves_check)
-        self._plot(working_path, title, envelopes, producer_signal)
+        self._plot(working_path, title, envelopes, producer_signal, checked.simulated)
 
         return GFMTestReport(
             producer_name=producer_name,
@@ -184,6 +195,7 @@ class GridForming:
             compliance=curves_check.compliance if curves_check else None,
             envelope=curves_check.envelope if curves_check else None,
             modes=curves_check.modes if curves_check else [],
+            simulated=checked.simulated is not None,
         )
 
     def _obtain_envelopes(
@@ -435,7 +447,7 @@ class GridForming:
         producer_name: str,
         title: str,
         envelopes: Envelopes,
-    ) -> Optional[curves_compliance.CurvesCheck]:
+    ) -> _CheckedCurves:
         """
         Checks the producer curves of the test against its envelopes, when they are given.
 
@@ -454,8 +466,9 @@ class GridForming:
 
         Returns
         -------
-        Optional[curves_compliance.CurvesCheck]
-            The result of the check, None when no producer curves are given.
+        _CheckedCurves
+            The result of the check, whose check is None when no producer curves are given,
+            and the curves of a test simulated on the model of the PGU.
         """
         curves_path = parameters.get_producer_curves_path()
         if curves_path is None:
@@ -464,21 +477,25 @@ class GridForming:
             )
 
         try:
-            return curves_compliance.check(
-                curves_path / producer_name,
-                working_path,
-                title,
-                envelopes.magnitude,
-                envelopes.time,
-                envelopes.event_time,
-                envelopes.event_duration,
-                envelopes.lower,
-                envelopes.upper,
+            return _CheckedCurves(
+                curves_compliance.check(
+                    curves_path / producer_name,
+                    working_path,
+                    title,
+                    envelopes.magnitude,
+                    envelopes.time,
+                    envelopes.event_time,
+                    envelopes.event_duration,
+                    envelopes.lower,
+                    envelopes.upper,
+                )
             )
         except (OSError, ValueError, TypeError, KeyError, configparser.Error) as e:
             # The envelopes are still delivered: only the producer curves cannot be judged
             LOGGER.error(f"The producer curves of {title} cannot be checked. {e}")
-            return curves_compliance.CurvesCheck(Compliance.InvalidTest, None, None, [])
+            return _CheckedCurves(
+                curves_compliance.CurvesCheck(Compliance.InvalidTest, None, None, [])
+            )
 
     def _check_simulated_curves(
         self,
@@ -487,7 +504,7 @@ class GridForming:
         producer_name: str,
         title: str,
         envelopes: Envelopes,
-    ) -> Optional[curves_compliance.CurvesCheck]:
+    ) -> _CheckedCurves:
         """
         Checks against its envelopes the test simulated on the model of the PGU, when the run
         is given the Dynawo model of the installation.
@@ -507,12 +524,13 @@ class GridForming:
 
         Returns
         -------
-        Optional[curves_compliance.CurvesCheck]
-            The result of the check, None when the run has no model to simulate.
+        _CheckedCurves
+            The result of the check, whose check is None when the run has no model to
+            simulate, and the simulated curves when the simulation gives them.
         """
         simulation = parameters.get_model_simulation(producer_name)
         if simulation is None:
-            return None
+            return _CheckedCurves(None)
 
         if not parameters.declares_unit_parameters():
             LOGGER.error(
@@ -520,7 +538,9 @@ class GridForming:
                 "operating point of the fiche, in pu of the Pnom of the PGU, which the "
                 "[GFM Parameters] section of the INI file of the producer is to declare"
             )
-            return curves_compliance.CurvesCheck(Compliance.InvalidTest, None, None, [])
+            return _CheckedCurves(
+                curves_compliance.CurvesCheck(Compliance.InvalidTest, None, None, [])
+            )
 
         _, bm_name, oc_name = title.split(".")
         try:
@@ -534,31 +554,45 @@ class GridForming:
             )
         except SimulationFailed as e:
             LOGGER.error(f"The test {title} cannot be simulated. {e}")
-            return curves_compliance.CurvesCheck(Compliance.FailedSimulation, None, None, [])
+            return _CheckedCurves(
+                curves_compliance.CurvesCheck(Compliance.FailedSimulation, None, None, [])
+            )
         except (OSError, ValueError, KeyError, configparser.Error) as e:
             LOGGER.error(f"The test {title} cannot be simulated on the model of the PGU: {e}")
-            return curves_compliance.CurvesCheck(Compliance.InvalidTest, None, None, [])
+            return _CheckedCurves(
+                curves_compliance.CurvesCheck(Compliance.InvalidTest, None, None, [])
+            )
         if curves is None:
             LOGGER.info(
                 f"The Zone 1 of the Fiche I16 does not simulate {bm_name} at {oc_name}, where "
                 "the event moves no current"
             )
-            return curves_compliance.CurvesCheck(Compliance.NotApplicableTest, None, None, [])
-        if parameters.is_curves_only():
-            return curves_compliance.CurvesCheck(
-                Compliance.Simulated,
-                curves_compliance.on_envelope_time(curves, envelopes.magnitude, envelopes.time),
-                None,
-                [],
+            return _CheckedCurves(
+                curves_compliance.CurvesCheck(Compliance.NotApplicableTest, None, None, [])
             )
-        return curves_compliance.check_curves(
+        if parameters.is_curves_only():
+            return _CheckedCurves(
+                curves_compliance.CurvesCheck(
+                    Compliance.Simulated,
+                    curves_compliance.on_envelope_time(
+                        curves, envelopes.magnitude, envelopes.time
+                    ),
+                    None,
+                    [],
+                ),
+                curves,
+            )
+        return _CheckedCurves(
+            curves_compliance.check_curves(
+                curves,
+                envelopes.magnitude,
+                envelopes.time,
+                envelopes.event_time,
+                envelopes.event_duration,
+                envelopes.lower,
+                envelopes.upper,
+            ),
             curves,
-            envelopes.magnitude,
-            envelopes.time,
-            envelopes.event_time,
-            envelopes.event_duration,
-            envelopes.lower,
-            envelopes.upper,
         )
 
     def _get_time(self, calculator_name: str) -> tuple[np.ndarray, float]:
@@ -710,6 +744,7 @@ class GridForming:
         title: str,
         envelopes: Envelopes,
         producer_signal: np.ndarray = None,
+        simulated: Optional[pd.DataFrame] = None,
     ) -> None:
         """
         Dispatches variables to render visual plots in PNG and HTML format.
@@ -724,6 +759,9 @@ class GridForming:
             The envelopes of the test, with the response of every other set of D and H.
         producer_signal : np.ndarray, optional
             The producer curve on the same time values.
+        simulated : pd.DataFrame, optional
+            The curves of a test simulated on the model of the PGU, whose curve the figures
+            draw from before the event too.
         """
         plot_results(
             path=png_path / f"{title}.png",
@@ -740,6 +778,13 @@ class GridForming:
             extra_envelopes=_plot_signals(envelopes),
             producer_signal=producer_signal,
             response_name=envelopes.response_name,
+            simulated_curve=(
+                functools.partial(
+                    curves_compliance.on_envelope_time, simulated, envelopes.magnitude
+                )
+                if simulated is not None
+                else None
+            ),
         )
 
 

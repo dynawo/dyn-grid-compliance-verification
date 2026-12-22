@@ -282,10 +282,14 @@ For each combination of PCS, scenario, and operating condition:
   ``lower_Dmax``, ``upper_Dmin`` and ``lower_Dmin``); the response at ``Dmin``
   is only in the figure.
 
-* **PNG figure** — a static visualization of the envelopes alongside the PCC
-  signal, the response of the unit at ``Dmax``. With two dampings it also draws
-  the response at ``Dmin``, and the envelopes of each when they are saved, and
-  its parameters give both dampings.
+* **PNG figure** — a static visualization of the envelopes (``Envelopes``)
+  alongside the ideal response (``Ideal response``), the response of the unit at
+  ``Dmax``. With two dampings it also draws the response at ``Dmin``, and the
+  envelopes of each when they are saved, each named after its damping, and its
+  parameters give both dampings. The legend names what each curve is: the
+  magnitude is on the axis, and every curve is at Node 1, the PGU terminals,
+  which is also where the parameters give the steps of the voltage and of its
+  angle (``ΔV_Node1``, ``Δθ_Node1``).
 
 * **HTML file** — an interactive version of the same figure (powered by
   Plotly), allowing zooming, panning, and detailed data inspection.
@@ -457,8 +461,15 @@ invalid test.
 
 Every test is in the summary of the report, and the tests whose curves were
 judged have a page in the section of the PCS: the parameters of the test, the
-figure of the envelopes with the curve, and the envelope and damping
-checks with their verdict. The results of each test are under
+figure of the envelopes with the curve, named ``Provided curve`` when the
+producer delivers it and ``Simulated`` when it is simulated on the model, and
+the envelope and damping checks with their verdict. The figure of a simulated
+test also draws the
+simulated curve before the event, over the share of the time it shows after
+the event that ``graph_preevent_trange_pct`` of ``[Figures]`` gives, as the
+figures of the other tests do. The envelopes and the response of the ideal
+source start where the figure started them before, and the checks, the CSV file
+and ``results.json`` cover the time of the envelopes alone. The results of each test are under
 ``Results/<producer>/PCS_RTE-I18z1/S_<Scenario>/OC<k>/``, as for the envelope
 generation, and its ``results.json`` adds the compliance, how far the curve
 leaves the envelope and over which time they are compared, and every

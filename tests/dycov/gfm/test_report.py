@@ -25,7 +25,9 @@ def _fiche_i18_revision(dtr_revision):
     dtr_revision("20260723")
 
 
-def _test(compliance=None, envelope=None, modes=(), benchmark="S_VolAngStep1", oc="OC2"):
+def _test(
+    compliance=None, envelope=None, modes=(), benchmark="S_VolAngStep1", oc="OC2", simulated=False
+):
     return GFMTestReport(
         producer_name="Producer",
         pcs="PCS_RTE-I18z1",
@@ -36,6 +38,7 @@ def _test(compliance=None, envelope=None, modes=(), benchmark="S_VolAngStep1", o
         compliance=compliance,
         envelope=envelope,
         modes=list(modes),
+        simulated=simulated,
     )
 
 
@@ -119,6 +122,47 @@ def test_page_of_a_checked_test():
     assert "run:../Producer/PCS_RTE-I18z1/S_VolAngStep1/OC2/" in values["link"]
 
 
+@pytest.mark.parametrize(
+    "test, curve",
+    [
+        (_test(), ""),
+        (_test(Compliance.Compliant, EnvelopeCheck(True, 0.0, 0.0, 4.998)), "provided curve"),
+        (
+            _test(Compliance.Compliant, EnvelopeCheck(True, 0.0, 0.0, 4.998), simulated=True),
+            "simulated curve",
+        ),
+    ],
+)
+def test_the_caption_names_the_curve_checked(test, curve):
+    assert gfm_report._test_map(test, outputs_by_producer=True)["curve"] == curve
+
+
+@pytest.mark.parametrize(
+    "test, caption",
+    [
+        (_test(), "behind the effective reactance, all at Node~1."),
+        (
+            _test(Compliance.Compliant, EnvelopeCheck(True, 0.0, 0.0, 4.998)),
+            "behind the effective reactance, with the provided curve, all at Node~1.",
+        ),
+        (
+            _test(Compliance.Compliant, EnvelopeCheck(True, 0.0, 0.0, 4.998), simulated=True),
+            "behind the effective reactance, with the simulated curve, all at Node~1.",
+        ),
+    ],
+)
+def test_the_caption_puts_every_curve_at_node_1(tmp_path, test, caption):
+    gfm_report.prepare_pcs_report(
+        PcsReport("Producer", "PCS_RTE-I18z1", "report.RTE-I18z1.tex", [test]),
+        tmp_path,
+        "gfm/BESS",
+        outputs_by_producer=True,
+    )
+
+    page = (tmp_path / "Producer.report.PCS_RTE-I18z1.S_VolAngStep1.OC2.tex").read_text()
+    assert caption in " ".join(page.split())
+
+
 def test_create_pdf_renders_every_test_of_every_pcs(monkeypatch, tmp_path):
     compiled = []
 
@@ -147,6 +191,7 @@ def test_create_pdf_renders_every_test_of_every_pcs(monkeypatch, tmp_path):
     assert "step_response_characteristics" not in main
     assert r"\input{Producer.report.PCS_RTE-I18z1.S_VolAngStep1.OC3}" in section
     assert r"\section{Results for PCS I18 (Producer)}" in section
+    assert "a current at Node~1:" in section
     assert (latex_path / "Producer.report.PCS_RTE-I18z1.S_VolAngStep1.OC2.tex").exists()
 
 
@@ -236,3 +281,16 @@ def test_the_page_of_a_test_is_copied_once_whole_from_the_last_layer_that_has_it
     assert len(copies) == 1
     page = (latex_path / "report.GFMTest.tex").read_text()
     assert (page == "user page") == users_own
+
+
+@pytest.mark.parametrize("pcs", ["IGFM1", "IGFM2", "IGFM3", "IGFM4"])
+def test_the_sections_of_the_power_park_modules_put_the_envelopes_at_node_1(pcs):
+    section = (
+        Path(gfm_report.__file__).parent.parent
+        / "templates/reports/gfm/PPM"
+        / f"PCS_RTE-{pcs}"
+        / f"report.RTE-{pcs}.tex"
+    ).read_text()
+
+    assert "at Node~1." in section
+    assert "PGU" not in section

@@ -32,7 +32,8 @@ from dycov.report import printable, report
 from dycov.report.LatexReportException import LatexReportException
 from dycov.report.tables import summary
 
-# What the report shows of a test; the names of its first fields are those of the summary table
+# What the report shows of a test; the names of its first fields are those of the summary table,
+# and the last says whether the curve checked was simulated on the model or provided
 GFMTestReport = namedtuple(
     "GFMTestReport",
     [
@@ -45,7 +46,9 @@ GFMTestReport = namedtuple(
         "compliance",
         "envelope",
         "modes",
+        "simulated",
     ],
+    defaults=(False,),
 )
 PcsReport = namedtuple("PcsReport", ["producer_name", "pcs", "report_name", "tests"])
 
@@ -228,6 +231,7 @@ def _test_map(test: GFMTestReport, outputs_by_producer: bool) -> dict:
         "link": f"\\href{{run:../{html_figure.as_posix()}}}{{html figures}}",
         "checked": test.compliance is not None,
         "envelope": _envelope_row(test),
+        "curve": _curve_name(test),
         "modes": _mode_rows(test),
         "tolerance": config.get_float("GFM", "envelope_tolerance", 0.005),
         "threshold": config.get_float("GFM", "thr_damping_ratio", 0.40),
@@ -239,6 +243,14 @@ def _test_map(test: GFMTestReport, outputs_by_producer: bool) -> dict:
         "fmax": config.get_float("GFM", "damping_f_max", 10.0),
         "compliance": summary.translate_compliance(test.compliance) if test.compliance else "",
     }
+
+
+def _curve_name(test: GFMTestReport) -> str:
+    """The curve checked against the envelopes, as the caption of the figure names it; empty
+    when none is."""
+    if test.envelope is None:
+        return ""
+    return "simulated curve" if test.simulated else "provided curve"
 
 
 def _parameter_row(parameter: str) -> list[str]:
