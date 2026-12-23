@@ -41,8 +41,8 @@ _TSO_DYD = "TSOModel.dyd"
 
 def compute_rx_from_scr(scr: float, x_over_r: float = 10.0) -> tuple[float, float]:
     """
-    Compute R and X from SCR assuming:
-      R^2 + X^2 = 1 / SCR^2
+    Compute R and X, in pu of Pn, from SCR as the DTR gives them:
+      X = 1 / SCR
       X / R = x_over_r
     Returns (R, X)
 
@@ -58,9 +58,8 @@ def compute_rx_from_scr(scr: float, x_over_r: float = 10.0) -> tuple[float, floa
     tuple[float, float]
         (R, X) values corresponding to the given SCR and X/R ratio.
     """
-    factor = math.sqrt(1 + x_over_r**2)
-    R = 1.0 / (factor * scr)
-    X = x_over_r * R
+    X = 1.0 / scr
+    R = X / x_over_r if x_over_r != 0.0 else 0.0
     return R, X
 
 
@@ -201,8 +200,8 @@ class ModelSetup:
             scr_r_factor = config.get_float("GridCode", "SCR_r_factor", 0.0)
             if scr != 0:
                 line_rpu, line_xpu = compute_rx_from_scr(scr, x_over_r=scr_r_factor)
-                line_rpu *= self._s_nref / producer.s_nom
-                line_xpu *= self._s_nref / producer.s_nom
+                line_rpu *= self._s_nref / self._pn()
+                line_xpu *= self._s_nref / self._pn()
                 x_grid = 1 / scr
             self.switched_line = self._get_switched_line(
                 config_section, complex(line_rpu, line_xpu), scr_r_factor
@@ -223,7 +222,7 @@ class ModelSetup:
                 line_rpu = line_xpu / ztanphi
 
         if self.has_line and x_grid is None:
-            x_grid = line_xpu * producer.s_nom / self._s_nref
+            x_grid = line_xpu * self._pn() / self._s_nref
         self._owner.complete_unit_characteristics(
             line_xpu, x_grid, x_eff=self._fixed_x_eff(pcs_name)
         )
@@ -254,8 +253,13 @@ class ModelSetup:
         switched_scr = config.get_float(config_section, "switched_SCR", 0.0)
         dycov_logging.get_logger("ModelSetup").debug(f"\tswitched_SCR={switched_scr}")
         r_pu, x_pu = compute_rx_from_scr(switched_scr, x_over_r=x_over_r)
-        both_zpu = complex(r_pu, x_pu) * self._s_nref / self._owner.get_producer().s_nom
+        both_zpu = complex(r_pu, x_pu) * self._s_nref / self._pn()
         return line_zpu * both_zpu / (line_zpu - both_zpu)
+
+    def _pn(self) -> float:
+        """Pn, in MW, the base the DTR gives the short-circuit ratio of the grid in: the maximum
+        active power of the unit, or its maximum at consumption in a test run at it."""
+        return abs(self._owner.get_producer().p_max_pu) * self._s_nref
 
     def _technology(self) -> str:
         """SM, PPM or BESS: the capability specifications of the DTR give the reactances of the

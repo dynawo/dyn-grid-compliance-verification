@@ -133,7 +133,7 @@ def unit_characteristics(
 
     The exceptions are the two reactances the DTR Fiche I18 sizes its events with, ``Xeff``,
     the effective reactance of a Grid Forming unit, and ``Xgrid``, that of the grid it is
-    tested against: they are in the base of the nominal apparent power of the unit, the one
+    tested against: they are in the base of Pn, the maximum active power of the unit, the one
     the fiche adds them in. Each one is only there when it is known: ``Xeff`` when the
     producer declares it, ``Xgrid`` once the grid of the test is.
 
@@ -147,8 +147,8 @@ def unit_characteristics(
     line_Xpu : float
         Connection line reactance in pu.
     x_grid : Optional[float]
-        Short-circuit reactance of the grid of the test, in pu of the nominal apparent power
-        of the unit.
+        Short-circuit reactance of the grid of the test, in pu of the maximum active power of
+        the unit.
 
     Returns
     -------

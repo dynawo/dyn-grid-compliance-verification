@@ -132,11 +132,11 @@ class ProducerCurves:
         line_Xpu: float
             Line reactance in per unit.
         x_grid: Optional[float]
-            Short-circuit reactance of the grid of the test, in pu of the nominal apparent
-            power of the unit, None when the test has no grid impedance.
+            Short-circuit reactance of the grid of the test, in pu of the maximum active power
+            of the unit, None when the test has no grid impedance.
         x_eff: Optional[float]
-            Effective reactance the PCS of the test fixes, in pu of the nominal apparent power
-            of the unit, in place of the one the producer declares; None when it fixes none.
+            Effective reactance the PCS of the test fixes, in pu of the maximum active power of
+            the unit, in place of the one the producer declares; None when it fixes none.
         """
         self._line_Xpu = line_Xpu
         self._x_grid = x_grid
