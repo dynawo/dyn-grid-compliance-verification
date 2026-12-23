@@ -660,7 +660,41 @@ class TestGetLine:
 
         line = complex(line_rpu, line_xpu)
         both = line * setup.switched_line / (line + setup.switched_line)
-        assert abs(both) == pytest.approx(1 / 20.0)
+        assert both.imag == pytest.approx(1 / 20.0)
+
+    @pytest.mark.parametrize("p_max_pu", [0.8, -0.6])
+    @patch(f"{_MS}.config")
+    def test_the_grid_of_a_scr_is_on_the_maximum_active_power_of_the_test(
+        self, mock_config, p_max_pu
+    ):
+        mock_config.has_option.side_effect = lambda section, key: key in ("SCR", "switched_SCR")
+        mock_config.get_float.side_effect = lambda s, k, d=None: {
+            "SCR": 2.0,
+            "switched_SCR": 20.0,
+            "SCR_r_factor": 10.0,
+        }.get(k, d)
+        setup = _make_setup(_make_owner(_make_producer(s_nom=120.0, p_max_pu=p_max_pu)))
+
+        line_rpu, line_xpu = setup._get_line("PCS1", "BM1", "OC1")
+
+        assert line_xpu == pytest.approx(1 / (2.0 * abs(p_max_pu)))
+        assert line_rpu == pytest.approx(line_xpu / 10.0)
+        line = complex(line_rpu, line_xpu)
+        both = line * setup.switched_line / (line + setup.switched_line)
+        assert both.imag == pytest.approx(1 / (20.0 * abs(p_max_pu)))
+        _, x_grid = setup._owner.complete_unit_characteristics.call_args.args
+        assert x_grid == pytest.approx(1 / 2.0)
+
+    @patch(f"{_MS}.config")
+    def test_the_grid_reactance_of_a_line_is_on_the_maximum_active_power(self, mock_config):
+        mock_config.has_option.side_effect = lambda section, key: key == "line_XPu"
+        mock_config.get_value.return_value = "0.2"
+        setup = _make_setup(_make_owner(_make_producer(s_nom=120.0, p_max_pu=0.8)))
+
+        setup._get_line("PCS1", "BM1", "OC1")
+
+        _, x_grid = setup._owner.complete_unit_characteristics.call_args.args
+        assert x_grid == pytest.approx(0.2 * 0.8)
 
     @patch(f"{_MS}.config")
     def test_complete_unit_characteristics_called(self, mock_config):
@@ -1075,11 +1109,19 @@ class TestCompleteModel:
 
 
 class TestComputeRxFromScr:
-    def test_impedance_magnitude_matches_scr(self):
+    def test_the_reactance_is_the_inverse_of_the_scr(self):
         from dycov.curves.dynawo.orchestrator.model_setup import compute_rx_from_scr
 
         r, x = compute_rx_from_scr(3.0)
-        assert math.hypot(r, x) == pytest.approx(1.0 / 3.0)
+        assert x == pytest.approx(1.0 / 3.0)
+        assert r == pytest.approx(1.0 / 30.0)
+
+    def test_no_ratio_leaves_the_grid_without_resistance(self):
+        from dycov.curves.dynawo.orchestrator.model_setup import compute_rx_from_scr
+
+        r, x = compute_rx_from_scr(3.0, x_over_r=0.0)
+        assert r == 0.0
+        assert x == pytest.approx(1.0 / 3.0)
 
     def test_x_over_r_ratio_respected(self):
         from dycov.curves.dynawo.orchestrator.model_setup import compute_rx_from_scr
@@ -1143,9 +1185,8 @@ class TestGetLineBranches:
 
         rpu, xpu = setup._get_line("PCS1", "BM1", "OC1")
 
-        factor = math.sqrt(1 + 10.0**2)
-        assert rpu == pytest.approx(1.0 / (factor * 3.0))
-        assert xpu == pytest.approx(10.0 / (factor * 3.0))
+        assert rpu == pytest.approx(1.0 / 30.0)
+        assert xpu == pytest.approx(1.0 / 3.0)
 
     @pytest.mark.parametrize("zcc_voltage, uc_pu", [("Udim", 235.0 / 225.0), ("Unom", 1.0)])
     @patch(f"{_MS}.generator_variables")

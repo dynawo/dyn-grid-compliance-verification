@@ -197,7 +197,7 @@ class Zone1Simulation:
     ) -> None:
         """Loads the description of the Zone 1 of the Fiche I16, with the test of the Fiche I18
         as the description of the user."""
-        _write_test(layer, bm_name, oc_name, test, producer.s_nom, simulation_stop)
+        _write_test(layer, bm_name, oc_name, test, producer.p_max_injection_pu, simulation_stop)
         config.load_pcs_config(
             *pcs_layers.description_layers(
                 _SIMULATING_PCS, _SIM_TYPE, producer.get_installation_category(), layer
@@ -257,15 +257,15 @@ def _write_test(
     bm_name: str,
     oc_name: str,
     test: FicheTest,
-    s_nom: float,
+    p_max_pu: float,
     simulation_stop: Optional[float],
 ) -> None:
     """Writes the test of the Fiche I18 as a description of the user of the Zone 1 of the Fiche
     I16. The Dynawo model takes the operating point in pu of its base power, and the Zone 1 the
-    short-circuit ratio in the base of the nominal apparent power of the unit, where the fiche
+    short-circuit ratio in the base of the maximum active power of the unit, where the fiche
     takes it in that of Pnom."""
     s_nref = config.get_float("Dynawo", "s_nref", 100.0)
-    to_unit_base = test.pnom / s_nom
+    to_unit_base = test.pnom / (p_max_pu * s_nref)
     description = configparser.ConfigParser()
     description.optionxform = str
     model = {

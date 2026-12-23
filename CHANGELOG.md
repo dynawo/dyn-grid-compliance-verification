@@ -7,6 +7,13 @@ the issue each one points at holds the explanation.
 
 ## Unreleased
 
+### Fixed
+
+- A grid given by its short-circuit ratio, as those of the Zone 1 tests of the Fiche I16, has the
+  reactance the DTR gives it, Un²/(SCR·Pn), Pn being the maximum active power of the unit, or its
+  maximum at consumption in a test run at it, where that value, computed on the SNom of the unit,
+  was its impedance (#942).
+
 ## 1.4.0 — 2026-12-22
 
 ### Built on a newer nightly of Dynawo 2.0.0

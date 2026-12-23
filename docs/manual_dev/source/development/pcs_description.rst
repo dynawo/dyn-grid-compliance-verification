@@ -80,7 +80,7 @@ the fiche, in the version Type C/D of the Fiche I16) or else the one the INI
 file of ``Zone1/`` of the producer declares in its ``[GFM Parameters]``
 section, and by ``Xgrid``, the short-circuit reactance of the grid of the operating
 condition (``1/SCR``, or that of its line when it gives no ``SCR``), both in
-pu of the nominal apparent power of the unit, the base the fiche adds them in;
+pu of Pn, the maximum active power of the unit, the base the fiche adds them in;
 each one is only a magnitude when it is known. ``Pmax`` and its two aliases
 resolve to the same value; writing ``PmaxConsumption`` in ``pdr_P`` marks the
 operating condition as a consumption one, which flips the sign of every
@@ -133,7 +133,7 @@ The PCS section
   the *Compliance tests* chapter of the user manual.
 
 ``Xeff``
-  Effective reactance, in pu of the nominal apparent power of the unit, that
+  Effective reactance, in pu of Pn, the maximum active power of the unit, that
   sizes the events whose definitions name ``Xeff``, in place of the one the INI
   file of the producer declares in its ``[GFM Parameters]`` section: 0.27, that
   of the ideal converter of the Fiche I18, in the version Type C/D of the Fiche

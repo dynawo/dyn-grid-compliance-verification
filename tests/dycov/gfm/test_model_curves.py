@@ -27,6 +27,7 @@ from dycov.model.compliance import Compliance
 
 _EXAMPLE = MODEL / "BESS" / "GridFormingDroop" / "Dynawo"
 _UNIT_S_NOM = 5.0
+_UNIT_P_MAX = 4.5
 _PNOM = 4.5
 _EVENT_IN_SIMULATION = 20.0
 
@@ -140,12 +141,22 @@ def test_the_test_is_simulated_at_its_operating_point_in_pu_of_pnom(tmp_path, mo
 def test_the_grid_and_the_event_are_those_of_the_test_of_the_fiche(tmp_path, model, dynawo):
     _simulate(tmp_path, model)
 
-    # The fiche takes the short-circuit ratio in the base of Pnom, the Zone 1 in that of SNom
-    assert float(dynawo.settings["SCR"]) == pytest.approx(10.0 * _PNOM / _UNIT_S_NOM)
+    # The fiche takes the short-circuit ratio in the base of Pnom, the Zone 1 in that of Pmax
+    assert float(dynawo.settings["SCR"]) == pytest.approx(10.0 * _PNOM / _UNIT_P_MAX)
     assert dynawo.settings["switched_SCR"] is None
     assert float(dynawo.settings["grid_phase_jump"]) == pytest.approx(0.111)
     # The simulation lasts as long as the envelopes, though no less than the tool's shortest
     assert float(dynawo.settings["simulation_stop"]) == pytest.approx(60.0)
+
+
+def test_the_short_circuit_ratio_is_rebased_from_pnom_to_the_pmax_of_the_unit(
+    tmp_path, model, dynawo
+):
+    test = FicheTest(0.5, 0.0, 4.0, 10.0, None, {"grid_phase_jump": 0.111})
+
+    _simulate(tmp_path, model, test=test)
+
+    assert float(dynawo.settings["SCR"]) == pytest.approx(10.0 * 4.0 / _UNIT_P_MAX)
 
 
 def test_a_simulation_lasts_as_long_as_the_envelopes_after_the_event(tmp_path, model, dynawo):
@@ -168,8 +179,8 @@ def test_an_scr_jump_switches_the_line_that_gives_the_stronger_grid(
     _simulate(tmp_path, model, bm_name, "OC2", test)
 
     # The line in parallel is closed by a jump up and opened by a jump down
-    assert float(dynawo.settings["SCR"]) == pytest.approx(2.0 * _PNOM / _UNIT_S_NOM)
-    assert float(dynawo.settings["switched_SCR"]) == pytest.approx(20.0 * _PNOM / _UNIT_S_NOM)
+    assert float(dynawo.settings["SCR"]) == pytest.approx(2.0 * _PNOM / _UNIT_P_MAX)
+    assert float(dynawo.settings["switched_SCR"]) == pytest.approx(20.0 * _PNOM / _UNIT_P_MAX)
 
 
 def test_the_event_of_a_rocof_test_is_that_of_the_fiche(tmp_path, model, dynawo):
