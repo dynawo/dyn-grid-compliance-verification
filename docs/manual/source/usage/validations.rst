@@ -448,7 +448,7 @@ The operating points are OC1 (:math:`P = 0`), OC2 (:math:`0.5\,P_n`), OC3
 :math:`X_{eff}` is the effective reactance of the ideal converter of the Fiche
 I18, 0.27 pu, which the PCS fixes as ``Xeff`` whatever the unit's (a
 description of the user may give it another value), and
-:math:`X_{grid} = 1/SCR`, both in pu of the nominal apparent power of the unit.
+:math:`X_{grid} = 1/SCR`, both in pu of :math:`P_n`.
 The fiche asks for every test with OC2 and OC3, and for the others only when
 they drive the unit into current limitation, which the tool does not check on
 a model: the PCS runs them at OC1, OC4 and OC5, and at OC6 and OC7 of the steps

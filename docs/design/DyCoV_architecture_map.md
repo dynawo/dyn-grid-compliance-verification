@@ -87,7 +87,7 @@ magnitudes (`Pmax`/`PmaxInjection`/`PmaxConsumption`/`Qmax`/`Qmin`/`Snom`/`Udim`
 powers in s_nref pu, voltage in Unom pu; plus `Xeff` (the PCS's own `Xeff`, which
 `ModelSetup._fixed_x_eff` hands `complete_unit_characteristics`, else `[GFM Parameters]` of the
 producer) and
-`Xgrid` (the `1/SCR` of the OC or its line's reactance), in the unit's Snom pu, only when known);
+`Xgrid` (the `1/SCR` of the OC or its line's reactance), in pu of the Pn of the test, only when known);
 `resolve_value_definition(defn, chars, sign, origin)` evaluates `[±mult*]Name`|`[±mult*](Name+Name)`
 |numeric against it; `origin=(section, key)` makes a rejected definition name its config file+line
 (`config.describe_option`). Every
@@ -371,7 +371,7 @@ once) before each test, so a value no envelope can use makes it `InvalidTest`. O
 `GridForming._check_simulated_curves` calls instead of reading curves: it lays the model out as a
 model validation reads it (`Zone1`, the root files as `Zone3`), loads the layers of `PCS_RTE-I16z1`
 (Type C/D) with a user layer (`fiche_test`, `_write_test`) that gives the test its I18 operating
-point in pu of Pnom, its SCR rebased from Pnom to the SNom of the unit (in an SCR jump, the weaker
+point in pu of Pnom, its SCR rebased from Pnom to the Pmax of the unit (in an SCR jump, the weaker
 ratio as `SCR` and the stronger as `switched_SCR`, the line the jump closes or opens), its event and a
 `[Dynawo] simulation_stop` at the end of the envelopes, no sooner than
 `parameter_checks.MIN_SIMULATION_DURATION`, runs `DynawoCurves.obtain_simulated_curve`,
